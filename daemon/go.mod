@@ -7,6 +7,9 @@ require (
 	github.com/modelcontextprotocol/go-sdk v1.8.0
 	github.com/oapi-codegen/runtime v1.10.0
 	github.com/robfig/cron/v3 v3.0.1
+	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
+	golang.org/x/sys v0.50.0
+	modernc.org/sqlite v1.64.0
 	gopkg.in/yaml.v3 v3.0.1
 	zbot/engine/einohand v0.0.0-00010101000000-000000000000
 	zbot/shard/memory v0.0.0-00010101000000-000000000000
@@ -45,7 +48,6 @@ require (
 	github.com/go-openapi/jsonpointer v1.0.2 // indirect
 	// Pinned to the donor's generator: a newer oapi-codegen rewrites interface{} as any — drift that is not a contract change.
 	github.com/oapi-codegen/oapi-codegen/v2 v2.8.2 // indirect
-	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3 // indirect
 	go.yaml.in/yaml/v4 v4.0.0 // indirect
 	golang.org/x/mod v0.43.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
@@ -97,12 +99,10 @@ require (
 	golang.org/x/exp v0.0.0-20260112195511-716be5621a96 // indirect
 	golang.org/x/oauth2 v0.35.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
-	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/time v0.15.0 // indirect
 	modernc.org/libc v1.80.1 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.12.1 // indirect
-	modernc.org/sqlite v1.64.0 // indirect
 	zbot/shard/tools v0.0.0
 )
 

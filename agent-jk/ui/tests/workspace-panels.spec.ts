@@ -120,20 +120,20 @@ test('the grid reserves the primary navigation and preserves the chat and inspec
   await mockEvents(page, []);
   await page.goto('/');
   const workspace = page.locator('.workspace');
-  await expect(workspace).toHaveCSS('grid-template-columns', /^418px /);
-  expect(await trackWidth(page, '#left-sidebar')).toBe(260);
-  expect(await trackWidth(page, '.main-column')).toBe(1440 - 158 - 260);
+  await expect(workspace).toHaveCSS('grid-template-columns', /^296px /);
+  expect(await trackWidth(page, '#left-sidebar')).toBe(214);
+  expect(await trackWidth(page, '.main-column')).toBe(1440 - 82 - 214 - 8);
   await page.getByRole('button', { name: 'Toggle right sidebar' }).click();
-  await expect(trackWidth(page, '#right-sidebar')).resolves.toBe(320);
-  await expect(trackWidth(page, '.main-column')).resolves.toBe(1440 - 158 - 260 - 320);
+  await expect(trackWidth(page, '#right-sidebar')).resolves.toBe(255);
+  await expect(trackWidth(page, '.main-column')).resolves.toBe(1440 - 82 - 214 - 255 - 8);
   // Below 1280 the right panel is a drawer: closed → no track at all.
   await page.setViewportSize({ width: 1024, height: 800 });
   await expect(page.getByRole('complementary', { name: 'Session context' })).toHaveCount(0);
-  await widthIs(page, '.main-column', 1024 - 158 - 260);
+  await widthIs(page, '.main-column', 1024 - 82 - 214 - 8);
   // 768 is the left docking boundary: the left still docks.
   await page.setViewportSize({ width: 768, height: 800 });
-  await widthIs(page, '#left-sidebar', 260);
-  await widthIs(page, '.main-column', 768 - 260);
+  await widthIs(page, '#left-sidebar', 214);
+  await widthIs(page, '.main-column', 768 - 82 - 214 - 8);
   // Below it, the left is a drawer: the preference (expanded) is untouched.
   await page.setViewportSize({ width: 767, height: 800 });
   await expect(page.locator('#left-sidebar')).toHaveCount(0);
@@ -141,8 +141,62 @@ test('the grid reserves the primary navigation and preserves the chat and inspec
   await expect(page.getByRole('dialog', { name: 'Workspace navigation' })).toBeVisible();
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(page.getByRole('dialog')).toHaveCount(0); // breakpoint crossing closes the drawer
-  await widthIs(page, '#left-sidebar', 260);
+  await widthIs(page, '#left-sidebar', 214);
   await expect(page.getByRole('button', { name: 'Toggle left sidebar' })).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('one rounded frame spans Chats, the conversation, and docked context beside the rail', async ({ page }) => {
+  await mockBase(page);
+  await mockSessions(page);
+  await mockTranscripts(page);
+  await mockStates(page);
+  await mockEvents(page, []);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await page.getByRole('button', { name: /Toggle right sidebar/ }).click();
+  const frame = page.locator('.workspace-frame');
+  const left = (await page.locator('#left-sidebar').boundingBox())!;
+  const right = (await page.locator('#right-sidebar').boundingBox())!;
+  const nav = (await page.locator('.nav-footer').boundingBox())!;
+  const box = (await frame.boundingBox())!;
+  expect(box.x).toBe(left.x);
+  expect(box.x).toBeGreaterThanOrEqual(nav.x + nav.width);
+  expect(box.x + box.width).toBe(right.x + right.width);
+  expect(box.x + box.width).toBe(1440 - 8);
+  expect(box.y).toBe(left.y);
+  expect(box.y + box.height).toBe(right.y + right.height);
+  expect(await frame.evaluate((el) => parseFloat(getComputedStyle(el, '::before').borderRadius))).toBeGreaterThan(0);
+  await expect(frame).toHaveCSS('pointer-events', 'none');
+  await page.getByRole('button', { name: 'Toggle left sidebar' }).click();
+  await expect(frame).toHaveCSS('inset-inline-start', '48px');
+  await page.getByRole('button', { name: 'Toggle left sidebar' }).click();
+  await page.setViewportSize({ width: 768, height: 800 });
+  const separator = page.getByRole('separator', { name: 'Resize left sidebar' });
+  for (let step = 0; step < 7; step++) await separator.press('ArrowRight');
+  await expect(frame).toHaveCSS('inset-inline-end', '0px');
+  await widthIs(page, '.main-column', 360);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const smallestCentre = await separator.evaluate((handle) => new Promise<number>((resolve) => {
+    const centre = document.querySelector('.main-column')!;
+    let smallest = centre.getBoundingClientRect().width;
+    const start = performance.now();
+    handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    function sample(now: number) {
+      smallest = Math.min(smallest, centre.getBoundingClientRect().width);
+      if (now - start < 240) requestAnimationFrame(sample);
+      else resolve(smallest);
+    }
+    requestAnimationFrame(sample);
+  }));
+  expect(smallestCentre).toBeGreaterThanOrEqual(359.95);
+  await expect(frame).toHaveCSS('inset-inline-end', '8px');
+  await page.setViewportSize({ width: 800, height: 800 });
+  await page.getByRole('separator', { name: 'Resize left sidebar' }).press('End');
+  await expect(frame).toBeHidden();
+  await page.setViewportSize({ width: 390, height: 800 });
+  await expect(frame).toBeHidden();
+  await page.getByRole('button', { name: 'Toggle left sidebar' }).click();
+  await expect(page.getByRole('dialog', { name: 'Workspace navigation' })).toBeVisible();
 });
 
 test('the compact rail keeps named destinations and Chats reopens the conversation list', async ({ page }) => {
@@ -163,7 +217,7 @@ test('the compact rail keeps named destinations and Chats reopens the conversati
   await expect(nav.locator('.wordmark')).toBeVisible();
   await expect(nav.locator('.wordmark .brand-text')).toBeHidden();
   await nav.getByRole('button', { name: 'Chats', exact: true }).click();
-  await widthIs(page, '#left-sidebar', 260);
+  await widthIs(page, '#left-sidebar', 214);
   await expect(nav.getByRole('button', { name: 'New chat', exact: true })).toBeVisible();
   await expect(nav.getByRole('button', { name: /Quick Chat/ })).toHaveAttribute('aria-current', 'true');
   const shortcuts = nav.getByRole('group', { name: 'Chat shortcuts' });
@@ -206,7 +260,7 @@ test('the header toggles recover focus: a docked panel that hides under focus ha
   await page.getByRole('button', { name: 'Toggle right sidebar' }).click();
   const panel = page.getByRole('complementary', { name: 'Session context' });
   await expect(panel).toBeVisible();
-  await panel.getByRole('tab', { name: /Work/ }).focus();
+  await panel.getByRole('tab', { name: /Log/ }).focus();
   await page.getByRole('button', { name: 'Toggle right sidebar' }).click({ force: true });
   await expect(panel).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Toggle right sidebar' })).toBeFocused();
@@ -225,7 +279,7 @@ function navRow(page: Page, name: RegExp) {
   return page.getByRole('navigation', { name: 'Workspace navigation' }).getByRole('button', { name });
 }
 
-test('Work/Context tabs follow the APG contract: roving tabindex, arrows wrap, Home/End, activation follows focus', async ({ page }) => {
+test('Outputs/Log tabs follow the APG contract: roving tabindex, arrows wrap, Home/End, activation follows focus', async ({ page }) => {
   await mockBase(page);
   await mockSessions(page);
   await mockTranscripts(page);
@@ -234,33 +288,24 @@ test('Work/Context tabs follow the APG contract: roving tabindex, arrows wrap, H
   await openStock(page);
   const panel = page.getByRole('complementary', { name: 'Session context' });
   await expect(panel).toBeVisible(); // research auto-docks the panel
-  const work = panel.getByRole('tab', { name: /Work/ });
-  const context = panel.getByRole('tab', { name: 'Context' });
-  await expect(work).toHaveAttribute('aria-selected', 'true');
-  await expect(work).toHaveAttribute('tabindex', '0');
-  await expect(context).toHaveAttribute('tabindex', '-1');
-  // Per the Modern Web Guidance tabs guide, tabs carry no aria-controls
-  // (no screen reader uses it); the panel is identified by its name.
-  await expect(work).not.toHaveAttribute('aria-controls');
-  await expect(panel.getByRole('tabpanel', { name: 'Work' })).toHaveAttribute('id', 'right-panel-work');
-  await work.focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(context).toBeFocused();
-  await expect(context).toHaveAttribute('aria-selected', 'true');
-  await expect(context).toHaveAttribute('tabindex', '0');
+  const work = panel.getByRole('tab', { name: 'Log' });
+  const outputs = panel.getByRole('tab', { name: 'Outputs' });
+  await expect(outputs).toHaveAttribute('aria-selected', 'true');
+  await expect(outputs).toHaveAttribute('tabindex', '0');
   await expect(work).toHaveAttribute('tabindex', '-1');
-  await expect(panel.getByRole('tabpanel', { name: 'Context' })).toBeVisible();
-  await page.keyboard.press('ArrowRight'); // wraps
+  await outputs.focus();
+  await page.keyboard.press('ArrowRight');
   await expect(work).toBeFocused();
-  await expect(panel.getByRole('tabpanel', { name: 'Work' })).toBeVisible();
+  await expect(work).toHaveAttribute('aria-selected', 'true');
+  await expect(panel.getByRole('tabpanel', { name: 'Log' })).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await expect(outputs).toBeFocused();
   await page.keyboard.press('End');
-  await expect(context).toBeFocused();
-  await page.keyboard.press('Home');
   await expect(work).toBeFocused();
-  // The tablist is one Tab stop: Tab leaves it for the panel itself (the
-  // docked header carries no duplicate resize/close controls).
+  await page.keyboard.press('Home');
+  await expect(outputs).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(panel.getByRole('tabpanel', { name: 'Work' })).toBeFocused();
+  await expect(panel.getByRole('tabpanel', { name: 'Outputs' })).toBeFocused();
 });
 
 test('ONE session stream: opening and closing the right panel never opens a second EventSource', async ({ page }) => {
@@ -271,22 +316,22 @@ test('ONE session stream: opening and closing the right panel never opens a seco
   await mockEvents(page, null); // a connection that stays open
   const built = await countEventSources(page);
   await page.goto('/');
-  expect(await built()).toBe(0); // the quick chat never connects
+  await expect.poll(built).toBe(1); // Quick Chat also receives context telemetry
   await openStock(page);
-  await expect.poll(built).toBe(1);
+  await expect.poll(built).toBe(2);
   const toggle = page.getByRole('button', { name: 'Toggle right sidebar' });
   for (let i = 0; i < 3; i++) {
     await toggle.click();
     await expect(page.getByRole('complementary', { name: 'Session context' })).toHaveCount(0);
     await toggle.click();
     await expect(page.getByRole('complementary', { name: 'Session context' })).toBeVisible();
-    expect(await built()).toBe(1);
+    expect(await built()).toBe(2);
   }
   // Switching to the quick chat drops the stream; back to research → one new connection for that session.
   await navRow(page, /Quick Chat/).click();
-  await expect.poll(built).toBe(1);
+  await expect.poll(built).toBe(3);
   await navRow(page, /Stock analysis/).click();
-  await expect.poll(built).toBe(2);
+  await expect.poll(built).toBe(4);
 });
 
 test('collapsing the right panel during a stream loses nothing: a frame that lands while it is closed shows when it reopens, on the same connection', async ({ page }) => {
@@ -309,6 +354,7 @@ test('collapsing the right panel during a stream loses nothing: a frame that lan
   const built = await countEventSources(page);
   await openStock(page);
   const panel = page.getByRole('complementary', { name: 'Session context' });
+  await panel.getByRole('tab', { name: 'Log' }).click();
   await expect(panel).toContainText('researcher');
   const before = await built();
   await page.getByRole('button', { name: 'Toggle right sidebar' }).click();
@@ -324,7 +370,7 @@ test('collapsing the right panel during a stream loses nothing: a frame that lan
   expect(await built()).toBe(before);
 });
 
-test('the right panel tab is a global preference: research opens on Work; once Context is chosen it stays Context across research sessions', async ({ page }) => {
+test('the right panel tab is a global preference: Outputs is the default across research sessions', async ({ page }) => {
   await mockBase(page);
   await mockSessions(page);
   await mockTranscripts(page);
@@ -332,24 +378,24 @@ test('the right panel tab is a global preference: research opens on Work; once C
   await mockEvents(page, []);
   await openStock(page);
   const panel = page.getByRole('complementary', { name: 'Session context' });
-  await expect(panel.getByRole('tab', { name: 'Context' })).toHaveAttribute('aria-selected', 'false');
-  await panel.getByRole('tab', { name: 'Context' }).click();
-  await expect(panel.getByRole('tabpanel', { name: 'Context' })).toBeVisible();
+  await expect(panel.getByRole('tab', { name: 'Outputs' })).toHaveAttribute('aria-selected', 'true');
+  await panel.getByRole('tab', { name: 'Outputs' }).click();
+  await expect(panel.getByRole('tabpanel', { name: 'Outputs' })).toBeVisible();
   // Another research session: the preference wins over the session-type default.
   await navRow(page, /Cloud Pricing/).click();
   await expect(page.getByRole('textbox', { name: 'Research question' })).toBeVisible();
-  await expect(panel.getByRole('tab', { name: 'Context' })).toHaveAttribute('aria-selected', 'true');
+  await expect(panel.getByRole('tab', { name: 'Outputs' })).toHaveAttribute('aria-selected', 'true');
   // Back on the ward's session: still Context (the preference), until Work is chosen.
   await navRow(page, /Stock analysis/).click();
-  await expect(panel.getByRole('tab', { name: 'Context' })).toHaveAttribute('aria-selected', 'true');
-  await panel.getByRole('tab', { name: /Work/ }).click();
+  await expect(panel.getByRole('tab', { name: 'Outputs' })).toHaveAttribute('aria-selected', 'true');
+  await panel.getByRole('tab', { name: /Log/ }).click();
   // Closing and reopening the panel keeps the tab and the expanded steps (state lives above the view).
   const step = panel.getByRole('button', { name: /Entered ward stock-analysis/ });
   await step.click();
   await expect(step).toHaveAttribute('aria-expanded', 'true');
   await page.getByRole('button', { name: 'Toggle right sidebar' }).click();
   await page.getByRole('button', { name: 'Toggle right sidebar' }).click();
-  await expect(panel.getByRole('tab', { name: /Work/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(panel.getByRole('tab', { name: /Log/ })).toHaveAttribute('aria-selected', 'true');
   await expect(panel.getByRole('button', { name: /Entered ward stock-analysis/ })).toHaveAttribute('aria-expanded', 'true');
 });
 
@@ -371,7 +417,7 @@ test('running indicators are static (WCAG 2.2.2) and named "working"', async ({ 
   // made the tab "Work working" (unmatchable by name, and noise to a
   // screen reader). The tab keeps the stable name "Work" and announces
   // "working" as state (2026-12-02).
-  const workTab = page.getByRole('complementary', { name: 'Session context' }).getByRole('tab', { name: 'Work', exact: true });
+  const workTab = page.getByRole('complementary', { name: 'Session context' }).getByRole('tab', { name: 'Log', exact: true });
   await expect(workTab).toHaveAccessibleDescription('working');
   const tabDot = workTab.locator('.live-dot');
   await expect(tabDot).toHaveAttribute('aria-hidden', 'true');
@@ -381,8 +427,8 @@ test('running indicators are static (WCAG 2.2.2) and named "working"', async ({ 
   const rows = [{ id: 'u1', seq: 1, role: 'user', content: 'hi', created_at: NOW }, { id: 'a1', seq: 2, role: 'assistant', content: 'the answer', created_at: NOW }];
   await page.route('**/api/chat/send', (route) => route.fulfill({ status: 200, contentType: 'text/event-stream', body: 'event: chat_exchange\ndata: ' + JSON.stringify({ messages: rows, end_cursor: 2 }) + '\n\n' }));
   await navRow(page, /Quick Chat/).click();
-  await page.getByRole('textbox', { name: 'Message Karta' }).fill('hi');
-  await page.getByRole('textbox', { name: 'Message Karta' }).press('Enter');
+  await page.getByRole('textbox', { name: 'Message Botworks' }).fill('hi');
+  await page.getByRole('textbox', { name: 'Message Botworks' }).press('Enter');
   await expect(page.locator('[aria-live="polite"]')).toContainText('Reply complete.');
 });
 
@@ -455,16 +501,16 @@ test('separators: ARIA value/bounds, arrows ±16 (⇧ ±4), Home/End at the effe
   await expect(sep).toHaveAttribute('aria-controls', 'left-sidebar');
   await expect(sep).toHaveAttribute('aria-valuemin', '200');
   await expect(sep).toHaveAttribute('aria-valuemax', '480');
-  await expect(sep).toHaveAttribute('aria-valuenow', '260');
+  await expect(sep).toHaveAttribute('aria-valuenow', '214');
   // No separator on the right while it is closed; none on the rail.
   await expect(rightSep(page)).toHaveCount(0);
   // Keyboard: → +16, ⇧← −4, End = max, Home = min, Enter = default.
   await sep.focus();
   await page.keyboard.press('ArrowRight');
-  await expect(sep).toHaveAttribute('aria-valuenow', '276');
-  await widthIs(page, '#left-sidebar', 276);
+  await expect(sep).toHaveAttribute('aria-valuenow', '230');
+  await widthIs(page, '#left-sidebar', 230);
   await page.keyboard.press('Shift+ArrowLeft');
-  await expect(sep).toHaveAttribute('aria-valuenow', '272');
+  await expect(sep).toHaveAttribute('aria-valuenow', '226');
   await page.keyboard.press('End');
   await expect(sep).toHaveAttribute('aria-valuenow', '480');
   await page.keyboard.press('Home');
@@ -473,30 +519,30 @@ test('separators: ARIA value/bounds, arrows ±16 (⇧ ±4), Home/End at the effe
   await expect(sep).toHaveAttribute('aria-valuenow', '200');
   await page.keyboard.press('End');
   await page.keyboard.press('Enter');
-  await expect(sep).toHaveAttribute('aria-valuenow', '260');
-  // Pointer drag: +100px → 360 (the preference; the track follows the
+  await expect(sep).toHaveAttribute('aria-valuenow', '214');
+  // Pointer drag: +100px → 314 (the preference; the track follows the
   // pointer). Measure the handle only once the width transition settled.
-  await widthIs(page, '#left-sidebar', 260);
+  await widthIs(page, '#left-sidebar', 214);
   const box = (await sep.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2 + 50, box.y + box.height / 2, { steps: 5 });
   await page.mouse.move(box.x + box.width / 2 + 100, box.y + box.height / 2, { steps: 5 });
   await page.mouse.up();
-  await expect(sep).toHaveAttribute('aria-valuenow', '360');
+  await expect(sep).toHaveAttribute('aria-valuenow', '314');
   await page.mouse.dblclick(box.x + box.width / 2 + 100, box.y + box.height / 2);
-  await expect(sep).toHaveAttribute('aria-valuenow', '260');
+  await expect(sep).toHaveAttribute('aria-valuenow', '214');
   // The right separator mirrors: moving it LEFT widens the right panel.
   await page.getByRole('button', { name: 'Toggle right sidebar' }).click();
   const rsep = rightSep(page);
-  await expect(rsep).toHaveAttribute('aria-valuemin', '280');
+  await expect(rsep).toHaveAttribute('aria-valuemin', '255');
   await expect(rsep).toHaveAttribute('aria-valuemax', '560');
-  await expect(rsep).toHaveAttribute('aria-valuenow', '320');
+  await expect(rsep).toHaveAttribute('aria-valuenow', '255');
   await rsep.focus();
   await page.keyboard.press('ArrowLeft');
-  await expect(rsep).toHaveAttribute('aria-valuenow', '336');
+  await expect(rsep).toHaveAttribute('aria-valuenow', '271');
   await page.keyboard.press('ArrowRight');
-  await expect(rsep).toHaveAttribute('aria-valuenow', '320');
+  await expect(rsep).toHaveAttribute('aria-valuenow', '255');
   await page.keyboard.press('End');
   await expect(rsep).toHaveAttribute('aria-valuenow', '560');
   await widthIs(page, '#right-sidebar', 560);
@@ -545,7 +591,7 @@ test('the sizing policy through the separators: 768 with 480 → 408 and a 360 c
   await expect(leftSep(page)).toHaveCount(0);
   await expect(rightSep(page)).toHaveAttribute('aria-valuenow', '560');
   await expect(rightSep(page)).toHaveAttribute('aria-valuemax', '560');
-  await widthIs(page, '.main-column', 1280 - 48 - 560);
+  await widthIs(page, '.main-column', 1280 - 48 - 560 - 8);
   // Closing the right lets the left return to 480.
   await page.getByRole('button', { name: 'Toggle left sidebar' }).click();
   await expect(sep).toHaveAttribute('aria-valuenow', '360');
@@ -579,7 +625,7 @@ test('left width states by shortcut: ⌘/Ctrl+B expanded ↔ rail, ⇧⌘/Ctrl+S
   await expect(page.locator('#left-sidebar')).toHaveCount(0);
   await expect(left).toBeVisible();
   await expect(left).toHaveAttribute('aria-expanded', 'false');
-  await expect(page.locator('.main-column')).toHaveCSS('width', '1440px');
+  await expect(page.locator('.main-column')).toHaveCSS('width', '1432px');
   // ⌘B from hidden shows the LAST SHOWN mode (expanded), not the rail.
   await page.keyboard.press('Meta+b');
   await expect(left).toHaveAttribute('aria-expanded', 'true');
@@ -615,7 +661,7 @@ test('shortcut policy: the composer keeps its draft and caret; the browser defau
   await page.goto('/');
   const left = page.getByRole('button', { name: 'Toggle left sidebar' });
   const right = page.getByRole('button', { name: 'Toggle right sidebar' });
-  const composer = page.getByRole('textbox', { name: 'Message Karta' });
+  const composer = page.getByRole('textbox', { name: 'Message Botworks' });
   await composer.fill('a draft with a caret');
   await composer.evaluate((el) => { (el as HTMLTextAreaElement).setSelectionRange(2, 5); });
   await composer.focus();
@@ -742,12 +788,12 @@ test('rail tooltips: hoverable (WCAG 1.4.13), shown on mouse hover and on focus,
   await expect(tip).toHaveCount(0);
   // Escape dismisses a HOVERED tooltip even when focus is outside the nav
   // (the composer): the listener is not the nav's own.
-  await page.getByRole('textbox', { name: 'Message Karta' }).focus();
+  await page.getByRole('textbox', { name: 'Message Botworks' }).focus();
   await chats.hover();
   await expect(tip).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(tip).toHaveCount(0);
-  await expect(page.getByRole('textbox', { name: 'Message Karta' })).toBeFocused();
+  await expect(page.getByRole('textbox', { name: 'Message Botworks' })).toBeFocused();
   // When the pointer leaves a hovered control, the FOCUSED control's tooltip
   // returns — at ITS position (not the hovered one's).
   await nav.getByRole('button', { name: 'Agents' }).focus();
@@ -778,13 +824,13 @@ test('rail tooltips: hoverable (WCAG 1.4.13), shown on mouse hover and on focus,
   await expect(tip).toBeVisible();
   await toggle.click();
   await expect(tip).toHaveCount(0);
-  await widthIs(page, '#left-sidebar', 260);
+  await widthIs(page, '#left-sidebar', 214);
   await toggle.click();
   await chats.hover();
   await expect(tip).toBeVisible();
   await chats.click();
   await expect(tip).toHaveCount(0);
-  await widthIs(page, '#left-sidebar', 260);
+  await widthIs(page, '#left-sidebar', 214);
   await expect(nav.getByRole('button', { name: /Quick Chat/ })).toBeVisible();
 });
 
@@ -812,14 +858,14 @@ test('reflow and motion: 320px and a 200%-zoom-equivalent viewport have no horiz
   await page.setViewportSize({ width: 720, height: 450 });
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await expect(page.getByRole('textbox', { name: 'Message Karta' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Message Botworks' })).toBeVisible();
   // Without the preference, the tracks animate (160ms) and the dragging state suspends it.
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.setViewportSize({ width: 1440, height: 900 });
-  await expect(page.locator('.workspace')).toHaveCSS('transition-property', 'grid-template-columns');
+  await expect(page.locator('.workspace')).toHaveCSS('transition-property', 'grid-template-columns, padding-inline-end');
   await expect(page.locator('.workspace')).toHaveCSS('transition-duration', '0.16s');
   const sep = leftSep(page);
-  await widthIs(page, '#left-sidebar', 260);
+  await widthIs(page, '#left-sidebar', 214);
   const box = (await sep.boundingBox())!;
   await page.mouse.move(box.x + 3, box.y + 100);
   await page.mouse.down();
@@ -838,8 +884,9 @@ test('accessibility: the separators pass axe (both themes) and are reachable by 
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
   await page.goto('/');
   await page.getByRole('button', { name: 'Toggle right sidebar' }).click();
-  for (const theme of ['light', 'dark']) {
-    await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    await expect(page.locator('html')).toHaveAttribute('data-scheme', colorScheme);
     const audit = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
     expect(audit.violations).toEqual([]);
   }
@@ -876,7 +923,7 @@ test('a drag ended by removing the separator (breakpoint crossing) never leaves 
   expect(await workspace.evaluate((el) => getComputedStyle(el).userSelect)).toBe('auto');
   // Back wide: the panel returns expanded at its preference, the transition is live again.
   await page.setViewportSize({ width: 1440, height: 900 });
-  await widthIs(page, '#left-sidebar', 310);
+  await widthIs(page, '#left-sidebar', 264);
   expect(await workspace.evaluate((el) => getComputedStyle(el).transitionDuration)).toBe('0.16s');
   // Pointer cancel ends a drag the same way.
   const again = (await sep.boundingBox())!;
@@ -897,19 +944,19 @@ test('the keyboard resizes both docked panels through the separator (WCAG 2.5.7 
   // Left: the separator's arrows step through the range; Home/End clamp.
   await leftSep(page).focus();
   await page.keyboard.press('ArrowLeft');
-  await expect(leftSep(page)).toHaveAttribute('aria-valuenow', '244');
+  await expect(leftSep(page)).toHaveAttribute('aria-valuenow', '200');
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
-  await expect(leftSep(page)).toHaveAttribute('aria-valuenow', '276');
+  await expect(leftSep(page)).toHaveAttribute('aria-valuenow', '232');
   await page.keyboard.press('Home');
   await page.keyboard.press('End');
   // Right: the separator is the one resize path (the docked header carries no menu).
   await page.getByRole('button', { name: 'Toggle right sidebar' }).click();
   await rightSep(page).focus();
   await page.keyboard.press('ArrowLeft');
-  await expect(rightSep(page)).toHaveAttribute('aria-valuenow', '336');
+  await expect(rightSep(page)).toHaveAttribute('aria-valuenow', '271');
   await page.keyboard.press('Enter');
-  await expect(rightSep(page)).toHaveAttribute('aria-valuenow', '320');
+  await expect(rightSep(page)).toHaveAttribute('aria-valuenow', '255');
   await page.getByRole('button', { name: 'Toggle left sidebar' }).click();
   await page.setViewportSize({ width: 375, height: 812 });
   await page.getByRole('button', { name: 'Toggle right sidebar' }).click();
@@ -936,7 +983,7 @@ test('every research session activation docks the right panel when wide (A → c
   await navRow(page, /Cloud Pricing/).click();
   await expect(page.getByRole('textbox', { name: 'Research question' })).toBeVisible();
   await expect(panel).toBeVisible();
-  await expect.poll(built).toBe(2);
+  await expect.poll(built).toBe(3);
   // Closing it inside B stays closed: nothing about the layout re-opens it.
   await page.getByRole('button', { name: 'Toggle right sidebar' }).click();
   await expect(panel).toHaveCount(0);
@@ -949,7 +996,7 @@ test('every research session activation docks the right panel when wide (A → c
   await expect(panel).toHaveCount(0);
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(panel).toHaveCount(0);
-  await expect.poll(built).toBe(3);
+  await expect.poll(built).toBe(4);
 });
 
 test('a live step the user collapsed stays collapsed after the panel remounts (the auto-open memory lives above the view)', async ({ page }) => {
@@ -960,6 +1007,7 @@ test('a live step the user collapsed stays collapsed after the panel remounts (t
   await mockEvents(page, []);
   await openStock(page);
   const panel = page.getByRole('complementary', { name: 'Session context' });
+  await panel.getByRole('tab', { name: 'Log' }).click();
   const step = panel.getByRole('button', { name: /Entered ward stock-analysis/ });
   await expect(step).toHaveAttribute('aria-expanded', 'true'); // auto-opened once: it is live
   await step.click(); // the user collapses it
@@ -1075,4 +1123,97 @@ test('the replay ends on the replay_done control frame; the pending quiet timer 
   expect(result.live.count).toBe(3);
   expect(result.live.last).toBe('live after the boundary');
   expect(result.live.replayed).toBe(false);
+});
+
+test('composer context window replays real estimates and reclaimed capacity independently of Outputs', async ({ page }) => {
+  await mockBase(page);
+  await mockSessions(page);
+  await mockTranscripts(page);
+  await mockStates(page);
+  const frame = (id: string, text: string) => 'event: agent_step\ndata: ' + JSON.stringify({
+    id, kind: 'agent_step', text, agent: 'root', execution_id: 'root-exec', timestamp: NOW,
+  });
+  await mockEvents(page, [
+    frame('context-1', 'engine: thinking · context 98000 est · budget 128000'),
+    sseFrame('compaction_triggered', { id: 'context-2', agent: 'root', execution_id: 'root-exec', text: "context: cleared 2 tool results (about 98000 → 43000 tokens of the model's 128000)", compaction: { strategy: 'clear', tokens_before: 98000, tokens_after: 43000, messages_before: 10, messages_after: 10 } }),
+    'event: replay_done\ndata: {}',
+  ]);
+  await openStock(page);
+  const trigger = page.getByRole('button', { name: 'Context window, 34% used' });
+  await expect(trigger).toBeVisible();
+  await trigger.click();
+  const window = page.getByRole('region', { name: 'Context window' });
+  await expect(window.getByRole('meter')).toHaveAttribute('aria-valuenow', '43000');
+  await expect(window.getByText('About 55K tokens reclaimed')).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Outputs' })).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Escape');
+  await expect(window).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+});
+
+test('Quick Chat opens its context stream after the default conversation exists', async ({ page }) => {
+  await mockBase(page);
+  await mockSessions(page);
+  await mockStates(page);
+  let synced = false;
+  await page.route(url => url.pathname === '/api/chat/messages', async route => {
+    synced = true;
+    await route.fulfill({ json: { messages: [], next_cursor: 0, truncated: false } });
+  });
+  await page.route('**/api/sessions/default/events', async route => {
+    expect(synced).toBe(true);
+    await route.fulfill({ contentType: 'text/event-stream', body: [
+      sseFrame('agent_step', { id: 'chat-context', agent: 'root', execution_id: 'chat-exec', text: 'engine: thinking · context 32000 est · budget 128000 · model zai/glm-5.3' }),
+      'event: replay_done\ndata: {}',
+    ].join('\n\n') + '\n\n' });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Context window, 25% used' }).click();
+  await expect(page.getByRole('region', { name: 'Context window' })).toContainText('32K');
+  await expect(page.getByRole('meter')).toHaveAttribute('aria-valuemax', '128000');
+});
+
+test('a live compaction animates once and stays visible after unrelated timeline traffic', async ({ page }) => {
+  await mockBase(page);
+  await mockSessions(page, true);
+  await mockTranscripts(page);
+  await mockStates(page);
+  await page.addInitScript(() => {
+    class ContextSource {
+      listeners = new Map<string, Array<(ev: { data: string }) => void>>();
+      onopen: (() => void) | null = null;
+      constructor(url: string) {
+        if (url.includes('/r-stock/')) Object.assign(window, { contextSource: this });
+        setTimeout(() => { this.onopen?.(); this.emit('replay_done', {}); }, 0);
+      }
+      addEventListener(kind: string, fn: (ev: { data: string }) => void) { this.listeners.set(kind, [...(this.listeners.get(kind) ?? []), fn]); }
+      close() {}
+      emit(kind: string, body: Record<string, unknown>) { for (const fn of this.listeners.get(kind) ?? []) fn({ data: JSON.stringify({ kind, ...body }) }); }
+    }
+    Object.assign(window, { EventSource: ContextSource });
+  });
+  await openStock(page);
+  const emit = (kind: string, body: Record<string, unknown>) => page.evaluate(({ kind, body }) => {
+    (window as unknown as { contextSource: { emit: (kind: string, body: Record<string, unknown>) => void } }).contextSource.emit(kind, body);
+  }, { kind, body: { agent: 'root', execution_id: 'context-root', ...body } });
+  await emit('agent_step', { id: 'estimate-1', text: 'engine: thinking · context 98000 est · budget 128000 · model zai/glm-5.3' });
+  await page.getByRole('button', { name: 'Context window, 77% used' }).click();
+  const panel = page.getByRole('region', { name: 'Context window' });
+  await expect(panel.getByRole('meter')).toHaveAttribute('aria-valuenow', '98000');
+  const compact = { id: 'reclaim-live', text: "context: cleared 2 tool results (about 98000 → 43000 tokens of the model's 128000)", compaction: { strategy: 'clear', tokens_before: 98000, tokens_after: 43000, messages_before: 10, messages_after: 10 } };
+  await emit('compaction_triggered', compact);
+  await expect(panel.getByRole('meter')).toHaveAttribute('aria-valuenow', '43000');
+  await expect(panel.locator('.previous')).toHaveCount(1);
+  await emit('compaction_triggered', compact);
+  await panel.getByRole('button', { name: 'Close context window' }).click();
+  await page.getByRole('button', { name: 'Context window, 34% used' }).click();
+  await expect(panel.locator('.previous')).toHaveCount(0);
+  await page.evaluate(() => {
+    const source = (window as unknown as { contextSource: { emit: (kind: string, body: Record<string, unknown>) => void } }).contextSource;
+    for (let i = 0; i < 210; i++) source.emit('hook_decision', { id: 'unrelated-' + i, text: 'other work' });
+  });
+  await expect(panel.getByRole('meter')).toHaveAttribute('aria-valuenow', '43000');
+  await expect(panel.getByText('About 55K tokens reclaimed')).toBeVisible();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(panel.locator('.bar-fill')).toHaveCSS('transition-duration', '0s');
 });

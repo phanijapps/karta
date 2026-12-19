@@ -234,7 +234,7 @@ func TestHelpCarriesTheArguments(t *testing.T) {
 	})
 
 	t.Run("the bash description says it", func(t *testing.T) {
-		if !strings.Contains(toolDescription, "`karta help VERB`") || !strings.Contains(toolDescription, "--help") {
+		if !strings.Contains(toolDescription, "karta help VERB") || !strings.Contains(toolDescription, "--help") {
 			t.Fatalf("description = %q", toolDescription)
 		}
 	})

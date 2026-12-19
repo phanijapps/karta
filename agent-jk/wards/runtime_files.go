@@ -3,6 +3,7 @@ package wards
 import (
 	"bytes"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -41,6 +42,39 @@ func (v *Vault) ReadAgentPrompt(ward, agent string) (string, error) {
 	}
 	raw, err := readRuntimeFile(root, path, wardPromptLimit)
 	return string(raw), err
+}
+
+// ReadAgentPromptSource reads a dedicated or shared legacy prompt and its revision.
+func (v *Vault) ReadAgentPromptSource(ward, agent string) (domain.WardPromptSource, error) {
+	root, err := v.runtimeRoot(ward, false)
+	if err != nil {
+		return domain.WardPromptSource{}, err
+	}
+	defer root.Close()
+	path, err := editablePromptPath(root, agent)
+	if err != nil {
+		return domain.WardPromptSource{}, err
+	}
+	return legacyPromptSource(root, ward, path)
+}
+
+func legacyPromptSource(root *os.Root, ward, path string) (domain.WardPromptSource, error) {
+	raw, err := readRuntimeFile(root, path, wardPromptLimit)
+	if err != nil {
+		return domain.WardPromptSource{}, err
+	}
+	id, err := readRuntimeFile(root, "ward-id", 256)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return domain.WardPromptSource{}, err
+	}
+	kind := "dedicated"
+	if path == wardInstructionsFile {
+		kind = "shared"
+	}
+	identity := []byte(root.Name() + "\x00" + ward + "\x00" + string(id) + "\x00" + path + "\x00")
+	return domain.WardPromptSource{
+		Kind: kind, Text: string(raw), Revision: fmt.Sprintf("%x", sha256.Sum256(append(identity, raw...))),
+	}, nil
 }
 
 // ReadRunInstructions reads ward rules and, for an older agent, its separate instructions.
@@ -90,6 +124,70 @@ func (v *Vault) ReadWardMemory(ward string) (string, error) {
 
 // SaveAgentPrompt initializes ward files and writes instructions for an explicitly saved agent.
 func (v *Vault) SaveAgentPrompt(ward, agent, prompt string, create bool) (func() error, error) {
+	return v.saveAgentPrompt(ward, agent, prompt, create)
+}
+
+// SaveAgentPromptIfCurrent checks the precise legacy file the editor opened.
+func (v *Vault) SaveAgentPromptIfCurrent(ward, agent, prompt, revision string) (func() error, error) {
+	if revision == "" {
+		return nil, domain.ErrWardPromptRevision
+	}
+	if len(prompt) > wardPromptLimit {
+		return nil, fmt.Errorf("ward prompt exceeds %d bytes", wardPromptLimit)
+	}
+	root, err := v.runtimeRoot(ward, false)
+	if err != nil {
+		return nil, domain.ErrWardPromptRevision
+	}
+	defer root.Close()
+	dir, err := root.Stat(".")
+	if err != nil {
+		return nil, err
+	}
+	path, err := editablePromptPath(root, agent)
+	if err != nil {
+		return nil, err
+	}
+	var previous domain.WardPromptSource
+	check := func() error {
+		target, err := editablePromptPath(root, agent)
+		if err != nil || target != path {
+			return domain.ErrWardPromptRevision
+		}
+		previous, err = legacyPromptSource(root, ward, path)
+		if err != nil || previous.Revision != revision {
+			return domain.ErrWardPromptRevision
+		}
+		return nil
+	}
+	if err := publishRuntimeFile(root, path, []byte(prompt), false, check); err != nil {
+		return nil, err
+	}
+	return func() error {
+		currentRoot, err := v.runtimeRoot(ward, false)
+		if err != nil {
+			return err
+		}
+		defer currentRoot.Close()
+		currentDir, err := currentRoot.Stat(".")
+		if err != nil || currentRoot.Name() != root.Name() || !os.SameFile(dir, currentDir) {
+			return domain.ErrWardPromptRevision
+		}
+		return publishRuntimeFile(currentRoot, path, []byte(previous.Text), false, func() error {
+			selected, err := editablePromptPath(currentRoot, agent)
+			if err != nil || selected != path {
+				return domain.ErrWardPromptRevision
+			}
+			current, err := readRuntimeFile(currentRoot, path, wardPromptLimit)
+			if err != nil || string(current) != prompt {
+				return domain.ErrWardPromptRevision
+			}
+			return nil
+		})
+	}, nil
+}
+
+func (v *Vault) saveAgentPrompt(ward, agent, prompt string, create bool) (func() error, error) {
 	if len(prompt) > wardPromptLimit {
 		return nil, fmt.Errorf("ward prompt exceeds %d bytes", wardPromptLimit)
 	}
@@ -239,7 +337,11 @@ func seedWardRuntimeFile(root *os.Root, name, body string) error {
 	return writeRuntimeFile(root, name, []byte(body), true)
 }
 
-func writeRuntimeFile(root *os.Root, name string, body []byte, exclusive bool) (savedErr error) {
+func writeRuntimeFile(root *os.Root, name string, body []byte, exclusive bool) error {
+	return publishRuntimeFile(root, name, body, exclusive, nil)
+}
+
+func publishRuntimeFile(root *os.Root, name string, body []byte, exclusive bool, check func() error) (savedErr error) {
 	tmp := filepath.Join(filepath.Dir(name), ".karta-"+rand.Text())
 	file, err := root.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
@@ -254,6 +356,11 @@ func writeRuntimeFile(root *os.Root, name string, body []byte, exclusive bool) (
 	err = errors.Join(writeErr, file.Sync(), file.Close())
 	if err != nil {
 		return err
+	}
+	if check != nil {
+		if err := check(); err != nil {
+			return err
+		}
 	}
 	if exclusive {
 		if err := root.Link(tmp, name); err == nil || errors.Is(err, os.ErrExist) {

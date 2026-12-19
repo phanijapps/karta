@@ -110,10 +110,15 @@
   .split-handle { position: absolute; top: 0; bottom: 0; width: 6px; cursor: col-resize; touch-action: none; z-index: 2; }
   .split-handle:not(.right) { right: -3px; }
   .split-handle.right { left: -3px; }
-  /* The visible line: 1px, 3px on hover (hover-capable pointers only), focus or drag. */
-  .split-handle::before { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; transform: translateX(-50%); background: var(--ds-color-border); }
+  /* A short grip locates the resize target without drawing a full divider at rest. */
+  .split-handle::after { content: ''; position: absolute; inset: 50% auto auto 50%; width: 2px; height: 16px;
+    transform: translate(-50%, -50%); border-radius: var(--ds-radius-pill); background: var(--ds-color-composer-border); }
+  /* Show the resize line on hover, focus or drag. High Contrast also shows its resting edge. */
+  .split-handle::before { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; transform: translateX(-50%); background: var(--ds-color-workspace-outline); }
   @media (hover: hover) { .split-handle:hover::before { width: 3px; background: var(--ds-color-focus); } }
   .split-handle:focus-visible::before, .split-handle.dragging::before { width: 3px; background: var(--ds-color-focus); }
+  @media (hover: hover) { .split-handle:hover::after { background: var(--ds-color-focus); } }
+  .split-handle:focus-visible::after, .split-handle.dragging::after { background: var(--ds-color-focus); }
   .split-handle:focus-visible { outline-offset: -2px; }
   @media (prefers-reduced-motion: no-preference) { .split-handle::before { transition: width 120ms ease, background-color 120ms ease; } }
 </style>

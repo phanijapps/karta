@@ -63,6 +63,10 @@ func noArgs(args []string) (map[string]any, error) {
 }
 
 var verbTable = map[string]verbSpec{
+	"artifact publish":        {artifactToolName, positional("path", "PATH"), "PATH", "path"},
+	"connector list":          {connectorListTool, noArgs, "", ""},
+	"attachment list":         {"attachment_list", noArgs, "", ""},
+	"attachment open":         {"attachment_open", positional("id", "ID"), "ID", ""},
 	"memory recall":           {"memory_recall", positional("query", "QUERY"), "QUERY", ""},
 	"memory history":          {"memory_history", noArgs, "", ""},
 	"knowledge about":         {"knowledge_about", positional("target", "TARGET"), "TARGET", ""},
@@ -105,6 +109,8 @@ func offered(inv []domain.Tool, inner string) bool {
 
 // jsonOnly verbs: a JSON object is required; the words are ignored.
 var jsonOnly = map[string]string{
+	"connector call":  connectorActionTool,
+	"ui publish":      surfaceToolName,
 	"memory remember": "memory_remember", "memory revise": "memory_revise", "knowledge connect": "knowledge_connect",
 }
 
@@ -163,6 +169,10 @@ func refusalResult(inner, code, text string) toolResult {
 // capability the run lacks is the typed not-offered refusal. It never
 // emits: the caller writes the row, then the frame (durable-first).
 func (e *Engine) dispatch(ctx context.Context, rc runScope, inv []domain.Tool, hooks domain.HookRunner, cmd Command, started time.Time) toolResult {
+	inv = e.connectorInventory(rc, inv)
+	if rc.artifactAllowed && e.deps.Artifacts != nil && e.deps.Artifacts.Enabled() {
+		inv = append(append([]domain.Tool(nil), inv...), artifactCapability{engine: e, rc: rc})
+	}
 	if cmd.Help {
 		return helpForVerb(inv, rc.delegator, cmd.Verb)
 	}
@@ -206,6 +216,18 @@ func (e *Engine) dispatch(ctx context.Context, rc runScope, inv []domain.Tool, h
 			return refusalResult(ToolName, CodeInvalidInput, boundTo(err.Error(), 512))
 		}
 		return e.runInner(ctx, rc, inv, hooks, spec.inner, mustJSON(args), started)
+	}
+	if cmd.Verb == "connector call" {
+		if e.deps.ConnectorAction == nil || !rc.connectorAllowed || rc.actionInvocation == "" || rc.execID == "" {
+			return refusalResult(connectorActionTool, CodeNotOffered, "connector actions require an authorized active run")
+		}
+		if cmd.JSON == "" || len(cmd.Args) != 0 || cmd.HasTask {
+			return refusalResult(connectorActionTool, CodeInvalidInput, "connector call takes one JSON object")
+		}
+		capability := connectorActionCapability{run: e.deps.ConnectorAction, call: domain.ConnectorActionCall{
+			Execution: rc.execID, Invocation: rc.actionInvocation, Agent: rc.agent, RootAgent: rc.actionRoot(), LocalOnly: rc.localOnly,
+		}}
+		return e.execInner(ctx, rc, inv, hooks, connectorActionTool, capability, json.RawMessage(cmd.JSON), started)
 	}
 	if inner, ok := jsonOnly[cmd.Verb]; ok {
 		if cmd.JSON == "" {
@@ -295,10 +317,31 @@ func (e *Engine) runInner(ctx context.Context, rc runScope, inv []domain.Tool, h
 			return toolResult{inner: inner, output: refusal(CodeToolFailed, "the karta bridge did not start: "+boundTo(err.Error(), 512)), err: CodeToolFailed, code: CodeToolFailed, started: started}
 		}
 		step := newEventID()
-		b.setStep(step)
-		defer b.setStep("")
-		sctx = domain.WithRunBridge(sctx, domain.RunBridge{Socket: b.sock})
+		var shellPayload struct {
+			Command string `json:"command"`
+		}
+		_ = json.Unmarshal(args, &shellPayload) // resolveBash produced this payload.
+		publishes := isSurfaceScript(shellPayload.Command)
+		var publicationCtx context.Context
+		cancelPublication := func() {}
+		if publishes {
+			publicationCtx, cancelPublication = context.WithCancel(sctx)
+		}
+		b.setStep(step, publicationCtx)
+		sctx = domain.WithRunBridge(sctx, domain.RunBridge{Socket: b.sock, StepID: step})
 		res := e.execInner(sctx, rc, inv, hooks, inner, tool, args, started)
+		cancelPublication()
+		receipt := b.finishStep(sctx, res.code == "" && res.err == "")
+		if publishes && res.code == "" {
+			// The ward shell echoes its original command. Keep only the
+			// bounded publication receipt in the transcript and model history.
+			res.output = "Surface publication script finished."
+			if receipt != "" {
+				res.output += " " + receipt
+			} else {
+				res.output += " No result card was staged. Check the command and try again."
+			}
+		}
 		res.eventID = step
 		return res
 	}
@@ -309,7 +352,11 @@ func (e *Engine) runInner(ctx context.Context, rc runScope, inv []domain.Tool, h
 // typed result (every hook decision emitted; a runner error is a visible
 // warn and refuses the call).
 func (e *Engine) execInner(ctx context.Context, rc runScope, inv []domain.Tool, hooks domain.HookRunner, inner string, tool domain.Tool, args json.RawMessage, started time.Time) toolResult {
-	hookEvent := domain.HookEvent{Event: domain.HookPreToolUse, SessionID: rc.sessionID, ToolName: inner, ToolInput: toolInput(args)}
+	hookInput := toolInput(args)
+	if inner == connectorActionTool {
+		hookInput = nil
+	}
+	hookEvent := domain.HookEvent{Event: domain.HookPreToolUse, SessionID: rc.sessionID, ToolName: inner, ToolInput: hookInput}
 	if hooks != nil {
 		d, err := hooks.Run(ctx, hookEvent)
 		if err != nil {
@@ -341,16 +388,36 @@ func (e *Engine) execInner(ctx context.Context, rc runScope, inv []domain.Tool, 
 		}
 	}
 	if hooks != nil && ctx.Err() == nil { // no post-hook frame after the run ended
-		post := domain.HookEvent{Event: domain.HookPostToolUse, SessionID: rc.sessionID, ToolName: inner, ToolInput: toolInput(args),
-			Payload: map[string]any{"output": boundTo(res.Output, hookReviewBytes), "failed": res.Failed || res.Err != nil, "error": boundTo(errText(res), 1024)}}
+		output := boundTo(res.Output, hookReviewBytes)
+		if inner == connectorActionTool {
+			output = ""
+		}
+		post := domain.HookEvent{Event: domain.HookPostToolUse, SessionID: rc.sessionID, ToolName: inner, ToolInput: hookInput,
+			Payload: map[string]any{"output": output, "failed": res.Failed || res.Err != nil, "error": boundTo(errText(res), 1024)}}
 		d, err := hooks.Run(ctx, post)
 		if err != nil {
 			d = domain.HookDecision{Action: domain.HookWarn, Reason: "hook runner error: " + boundTo(err.Error(), 512)}
 		}
 		e.emitHookDecision(ctx, rc, domain.HookEvent{Event: domain.HookPostToolUse, ToolName: inner}, sanitisePost(d))
-		if d.Action == domain.HookBlock {
+		command, _ := hookInput["command"].(string)
+		if d.Action == domain.HookBlock || (err != nil && (inner == surfaceToolName || inner == artifactToolName || (inner == ShellInner && isSurfaceScript(command)))) {
 			return refusalResult(inner, CodeDenied, "suppressed by a post-tool hook — tool result not approved")
 		}
+	}
+	if (inner == surfaceToolName || inner == artifactToolName) && res.AfterApproval != nil {
+		if ctx.Err() != nil {
+			return refusalResult(inner, CodeCancelled, "run ended before the result could be staged")
+		}
+		if deferApproval, ok := ctx.Value(scriptSurfaceApprovalKey{}).(func(func() (string, error))); ok && inner == surfaceToolName {
+			deferApproval(res.AfterApproval)
+			result.output = "Result card prepared. Awaiting approval of the shell step."
+			return result
+		}
+		output, err := res.AfterApproval()
+		if err != nil {
+			return refusalResult(inner, CodeToolFailed, "could not stage the result")
+		}
+		result.output = output
 	}
 	return result
 }

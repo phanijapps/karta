@@ -228,6 +228,7 @@ func applySnapshot(m Model, r modelsdev.Result) Model {
 		m.CatalogContext = r.Context
 		m.CatalogOutput = r.Output
 		if r.Model != nil {
+			m.CatalogChatCapability = snapshotChatCapability(r.Model)
 			m.CatalogTools = r.Model.ToolCall
 			m.CatalogReasoning = r.Model.Reasoning
 			m.CatalogEffortLevels = r.Model.EffortLevels()

@@ -43,7 +43,10 @@ func (e *Engine) startChild(ctx context.Context, scope runScope, run *liveRun, p
 	if err != nil {
 		return fmt.Errorf("bind the bash tool: %w", err)
 	}
-	system := strings.TrimSpace(spec.SystemPrompt)
+	if err := e.inheritAgentSoul(&spec); err != nil {
+		return err
+	}
+	system := spec.AuthoredPrompt()
 	if system == "" {
 		system = "You are " + spec.Name + "."
 	}

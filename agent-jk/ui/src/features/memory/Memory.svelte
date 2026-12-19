@@ -106,8 +106,6 @@
     {#each TABS as t (t)}
       <button
         type="button"
-        class="tab"
-        class:active={tab === t}
         role="tab"
         id={`memory-tab-${t}`}
         aria-selected={tab === t ? 'true' : 'false'}
@@ -133,10 +131,7 @@
   .search-status-body { position: absolute; z-index: 2; inset-block-start: calc(100% + 6px); inset-inline-end: 0; width: min(17rem, 68vw); padding: var(--ds-space-2); background: var(--ds-color-surface-raised); box-shadow: var(--ds-shadow-popover); border-radius: var(--ds-radius-control); }
   .head-actions { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
   .recall-state, .as-of { font-size: var(--ds-font-nav); }
-  .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--ds-color-border); }
-  .tab { background: none; border: none; border-bottom: 2px solid transparent; color: var(--ds-color-muted); padding: .5rem .9rem; font: inherit; cursor: pointer; min-height: 2.25rem; }
-  .tab.active { color: var(--ds-color-text); border-bottom-color: var(--ds-color-accent); }
-  .tab:focus-visible { outline: 2px solid var(--ds-color-focus); outline-offset: -2px; border-radius: 4px; }
+  .tabs { border-bottom: 1px solid var(--ds-color-border-subtle); }
   .icon-button { background: var(--ds-color-field); border: 1px solid var(--ds-color-border); border-radius: var(--ds-radius-control); color: var(--ds-color-text); padding: .35rem .5rem; cursor: pointer; display: inline-flex; }
   .icon-button:focus-visible { outline: 2px solid var(--ds-color-focus); outline-offset: 2px; }
 </style>

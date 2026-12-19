@@ -7,6 +7,7 @@ package registry
 
 import (
 	"bytes"
+	"crypto/rand"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -15,6 +16,8 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"zbot/zh/domain"
 )
 
 // agentFileSpec is the canonical YAML file layout written to
@@ -22,61 +25,77 @@ import (
 // explicit empty slices (`tools: []`, `mcps: []`) serialize explicitly instead
 // of being omitted and widening to "all" on reload.
 type agentFileSpec struct {
-	Type               AgentType  `yaml:"type,omitempty"`
-	WardDefault        bool       `yaml:"ward_default,omitempty"`
-	Name               string     `yaml:"name"`
-	DisplayName        string     `yaml:"display_name,omitempty"`
-	Description        string     `yaml:"description,omitempty"`
-	Model              string     `yaml:"model,omitempty"`
-	Ward               string     `yaml:"ward,omitempty"`
-	Folder             string     `yaml:"folder,omitempty"`
-	PromptKind         string     `yaml:"prompt_kind,omitempty"`
-	Tools              *[]string  `yaml:"tools,omitempty"`
-	MCPs               *[]string  `yaml:"mcps,omitempty"`
-	Skills             *bool      `yaml:"skills,omitempty"`
-	MemoryRecall       *bool      `yaml:"memory_recall,omitempty"`
-	MemoryRecallLimit  int        `yaml:"memory_recall_limit,omitempty"`
-	Compaction         string     `yaml:"compaction,omitempty"`
-	MaxSteps           int        `yaml:"max_steps,omitempty"`
-	MaxParallel        int        `yaml:"max_parallel,omitempty"`
-	AllowedSubagents   []string   `yaml:"allowed_subagents,omitempty"`
-	SystemPrompt       string     `yaml:"system_prompt,omitempty"`
-	WardPrompt         bool       `yaml:"ward_prompt,omitempty"`
-	AlayaEnabled       *bool      `yaml:"alaya_enabled,omitempty"`
-	Prompt             string     `yaml:"prompt,omitempty"`
-	MaxDepth           int        `yaml:"max_depth,omitempty"`
-	RequireToolUse     bool       `yaml:"require_tool_use,omitempty"`
-	RequiredToolGroups [][]string `yaml:"required_tool_groups,omitempty"`
-	MaxOutputTokens    int        `yaml:"max_output_tokens,omitempty"`
-	ReasoningEffort    string     `yaml:"reasoning_effort,omitempty"`
+	Type                  AgentType              `yaml:"type,omitempty"`
+	WardDefault           bool                   `yaml:"ward_default,omitempty"`
+	Name                  string                 `yaml:"name"`
+	DisplayName           string                 `yaml:"display_name,omitempty"`
+	Description           string                 `yaml:"description,omitempty"`
+	Model                 string                 `yaml:"model,omitempty"`
+	Ward                  string                 `yaml:"ward,omitempty"`
+	Folder                string                 `yaml:"folder,omitempty"`
+	PromptKind            string                 `yaml:"prompt_kind,omitempty"`
+	Tools                 *[]string              `yaml:"tools,omitempty"`
+	MCPs                  *[]string              `yaml:"mcps,omitempty"`
+	Skills                *bool                  `yaml:"skills,omitempty"`
+	MemoryRecall          *bool                  `yaml:"memory_recall,omitempty"`
+	MemoryRecallLimit     int                    `yaml:"memory_recall_limit,omitempty"`
+	Compaction            string                 `yaml:"compaction,omitempty"`
+	MaxSteps              int                    `yaml:"max_steps,omitempty"`
+	MaxParallel           int                    `yaml:"max_parallel,omitempty"`
+	AllowedSubagents      []string               `yaml:"allowed_subagents,omitempty"`
+	SystemPrompt          string                 `yaml:"system_prompt,omitempty"`
+	SoulRevision          string                 `yaml:"soul_revision,omitempty"`
+	OperatingInstructions *OperatingInstructions `yaml:"operating_instructions,omitempty"`
+	RegistrationID        string                 `yaml:"registration_id,omitempty"`
+	GenerativeUI          bool                   `yaml:"generative_ui,omitempty"`
+	WardPrompt            bool                   `yaml:"ward_prompt,omitempty"`
+	AlayaEnabled          *bool                  `yaml:"alaya_enabled,omitempty"`
+	Prompt                string                 `yaml:"prompt,omitempty"`
+	MaxDepth              int                    `yaml:"max_depth,omitempty"`
+	RequireToolUse        bool                   `yaml:"require_tool_use,omitempty"`
+	RequiredToolGroups    [][]string             `yaml:"required_tool_groups,omitempty"`
+	MaxOutputTokens       int                    `yaml:"max_output_tokens,omitempty"`
+	ReasoningEffort       string                 `yaml:"reasoning_effort,omitempty"`
 }
 
 func marshalAgentYAML(spec AgentSpec) ([]byte, error) {
 	f := agentFileSpec{
 		Type: spec.Type, WardDefault: spec.WardDefault,
-		Name:               spec.Name,
-		DisplayName:        spec.DisplayName,
-		Description:        spec.Description,
-		Model:              spec.Model,
-		Ward:               spec.Ward,
-		Folder:             spec.Folder,
-		PromptKind:         spec.PromptKind,
-		Skills:             spec.Skills,
-		MemoryRecall:       spec.MemoryRecall,
-		MemoryRecallLimit:  spec.MemoryRecallLimit,
-		Compaction:         spec.Compaction,
-		MaxSteps:           spec.MaxSteps,
-		MaxParallel:        spec.MaxParallel,
-		AllowedSubagents:   spec.AllowedSubagents,
-		SystemPrompt:       spec.SystemPrompt,
-		WardPrompt:         spec.WardPrompt,
-		AlayaEnabled:       spec.AlayaEnabled,
-		Prompt:             spec.Prompt,
-		MaxDepth:           spec.MaxDepth,
-		RequireToolUse:     spec.RequireToolUse,
-		RequiredToolGroups: spec.RequiredToolGroups,
-		MaxOutputTokens:    spec.MaxOutputTokens,
-		ReasoningEffort:    spec.ReasoningEffort,
+		Name:                  spec.Name,
+		DisplayName:           spec.DisplayName,
+		Description:           spec.Description,
+		Model:                 spec.Model,
+		Ward:                  spec.Ward,
+		Folder:                spec.Folder,
+		PromptKind:            spec.PromptKind,
+		Skills:                spec.Skills,
+		MemoryRecall:          spec.MemoryRecall,
+		MemoryRecallLimit:     spec.MemoryRecallLimit,
+		Compaction:            spec.Compaction,
+		MaxSteps:              spec.MaxSteps,
+		MaxParallel:           spec.MaxParallel,
+		AllowedSubagents:      spec.AllowedSubagents,
+		SystemPrompt:          spec.SystemPrompt,
+		SoulRevision:          spec.SoulRevision,
+		OperatingInstructions: spec.OperatingInstructions,
+		WardPrompt:            spec.WardPrompt,
+		GenerativeUI:          spec.GenerativeUI,
+		RegistrationID:        spec.RegistrationID,
+		AlayaEnabled:          spec.AlayaEnabled,
+		Prompt:                spec.Prompt,
+		MaxDepth:              spec.MaxDepth,
+		RequireToolUse:        spec.RequireToolUse,
+		RequiredToolGroups:    spec.RequiredToolGroups,
+		MaxOutputTokens:       spec.MaxOutputTokens,
+		ReasoningEffort:       spec.ReasoningEffort,
+	}
+	if spec.SoulRevision == "" && spec.Soul != "" {
+		body := OperatingInstructions{}
+		if f.OperatingInstructions != nil {
+			body = *f.OperatingInstructions
+		}
+		body.SoulFileValue = &spec.Soul
+		f.OperatingInstructions = &body
 	}
 	if spec.Tools != nil {
 		cp := make([]string, len(spec.Tools))
@@ -108,7 +127,9 @@ func marshalAgentYAML(spec AgentSpec) ([]byte, error) {
 // AgentSetupManifestDigest binds a ward setup journal to the exact manifest
 // the registry will publish. Call inside the validated prompt writer.
 func AgentSetupManifestDigest(spec AgentSpec) (string, error) {
-	spec.SystemPrompt = ""
+	if spec.WardPrompt {
+		spec.SystemPrompt = ""
+	}
 	raw, err := marshalAgentYAML(spec)
 	if err != nil {
 		return "", err
@@ -127,6 +148,16 @@ type AgentPromptWriter func(AgentSpec) (func() error, error)
 
 // CreateAgentWithPrompt persists ward-owned instructions before publishing the manifest.
 func (r *Registry) CreateAgentWithPrompt(spec AgentSpec, writePrompt AgentPromptWriter) (AgentSpec, error) {
+	return r.createAgent(spec, writePrompt, false)
+}
+
+// CreateAgentWithSetup runs the ward setup transaction even when the agent
+// owns its instructions and has no ward-owned prompt.
+func (r *Registry) CreateAgentWithSetup(spec AgentSpec, setup AgentPromptWriter) (AgentSpec, error) {
+	return r.createAgent(spec, setup, true)
+}
+
+func (r *Registry) createAgent(spec AgentSpec, writePrompt AgentPromptWriter, setup bool) (AgentSpec, error) {
 	if IsSystemAgent(spec.Name) {
 		return AgentSpec{}, mutationErr(ErrProtected, "agent %q is a reserved system agent", spec.Name)
 	}
@@ -144,6 +175,15 @@ func (r *Registry) CreateAgentWithPrompt(spec AgentSpec, writePrompt AgentPrompt
 		return AgentSpec{}, mutationErr(ErrInvalidManifest, "%v", err)
 	}
 	curSnap := r.snap.Load()
+	if spec.DefaultIfMissing {
+		spec.WardDefault = true
+		for _, agent := range curSnap.Agents {
+			if agent.Ward == spec.Ward && agent.WardDefault {
+				spec.WardDefault = false
+				break
+			}
+		}
+	}
 	if err := curSnap.checkAgentDefault(spec); err != nil {
 		return AgentSpec{}, err
 	}
@@ -163,9 +203,15 @@ func (r *Registry) CreateAgentWithPrompt(spec AgentSpec, writePrompt AgentPrompt
 	if paths := curSnap.AgentConflicts[spec.Name]; len(paths) > 0 {
 		return AgentSpec{}, mutationErr(ErrDuplicateName, "agent %q has conflicting definitions on disk (%s)", spec.Name, strings.Join(paths, ", "))
 	}
+	spec.RegistrationID = rand.Text()
 	var rollback func() error
 	if spec.WardPrompt {
 		rollback, err = prepareWardPrompt(&spec, writePrompt)
+		if err != nil {
+			return AgentSpec{}, err
+		}
+	} else if setup {
+		rollback, err = writePrompt(spec)
 		if err != nil {
 			return AgentSpec{}, err
 		}
@@ -195,10 +241,15 @@ func (r *Registry) CreateAgentWithPrompt(spec AgentSpec, writePrompt AgentPrompt
 
 // AgentUpdateOptions controls fields that must be resolved under the mutation lock.
 type AgentUpdateOptions struct {
-	WardDefault        *bool
-	ValidateAssignment func(AgentSpec) error
-	WritePrompt        AgentPromptWriter
-	KeepPrompt         bool
+	PromptPatch           *AgentPromptPatch
+	OperatingInstructions *OperatingInstructionsPatch
+	Soul                  *string
+	Revision              string
+	GenerativeUI          *bool
+	WardDefault           *bool
+	ValidateAssignment    func(AgentSpec) error
+	WritePrompt           AgentPromptWriter
+	KeepPrompt            bool
 }
 
 // UpdateAgent replaces the named agent's runtime-enforced fields wholesale at
@@ -215,6 +266,9 @@ func (r *Registry) UpdateAgent(name string, next AgentSpec, options AgentUpdateO
 	if err != nil {
 		return AgentSpec{}, err
 	}
+	if options.Revision != "" {
+		r.reloadKindLocked(KindAgent)
+	}
 	curSnap := r.snap.Load()
 	if paths := curSnap.AgentConflicts[name]; len(paths) > 0 {
 		return AgentSpec{}, mutationErr(ErrDuplicateName, "agent %q is declared in multiple files (%s); resolve the duplicate on disk before updating", name, strings.Join(paths, ", "))
@@ -223,8 +277,15 @@ func (r *Registry) UpdateAgent(name string, next AgentSpec, options AgentUpdateO
 	if !ok {
 		return AgentSpec{}, mutationErr(ErrNotFound, "agent %q does not exist", name)
 	}
+	if options.Revision != "" && options.Revision != AgentRevision(cur) {
+		return AgentSpec{}, ErrAgentRevision
+	}
 	// Preserve immutable name and any legacy read-only keys not exposed on AgentUpdate.
 	next.Name = cur.Name
+	next.RegistrationID = cur.RegistrationID
+	if next.RegistrationID == "" {
+		next.RegistrationID = rand.Text()
+	}
 	if next.Type == "" {
 		next.Type = cur.Type
 	}
@@ -235,6 +296,35 @@ func (r *Registry) UpdateAgent(name string, next AgentSpec, options AgentUpdateO
 	}
 	next.Prompt = cur.Prompt
 	next.WardPrompt = cur.WardPrompt
+	if options.OperatingInstructions != nil {
+		next.OperatingInstructions = options.OperatingInstructions.apply(cur.OperatingInstructions)
+	} else if next.OperatingInstructions == nil {
+		next.OperatingInstructions = cur.OperatingInstructions
+	}
+	if options.KeepPrompt && options.Revision != "" {
+		next.SystemPrompt = cur.SystemPrompt
+	}
+	next.Soul, next.SoulRevision = cur.Soul, cur.SoulRevision
+	if options.Soul != nil {
+		next.Soul = *options.Soul
+	}
+	if options.PromptPatch != nil {
+		prompt := options.PromptPatch.Apply(cur)
+		if prompt.Soul != cur.Soul || prompt.PromptKind != cur.PromptKind ||
+			(!cur.WardPrompt && prompt.SystemPrompt != cur.SystemPrompt) ||
+			!sameInstructions(prompt.OperatingInstructions, cur.OperatingInstructions) {
+			next.SoulRevision = ""
+		}
+		next.PromptKind, next.Soul, next.OperatingInstructions = prompt.PromptKind, prompt.Soul, prompt.OperatingInstructions
+		if !options.KeepPrompt {
+			next.SystemPrompt = prompt.SystemPrompt
+		}
+	} else if options.Soul != nil && next.Soul != cur.Soul {
+		next.SoulRevision = ""
+	}
+	if options.GenerativeUI == nil {
+		next.GenerativeUI = cur.GenerativeUI
+	}
 	if next.AlayaEnabled == nil {
 		next.AlayaEnabled = cur.AlayaEnabled
 	}
@@ -320,6 +410,9 @@ func prepareWardPrompt(spec *AgentSpec, writer AgentPromptWriter) (func() error,
 		return nil, mutationErr(ErrInvalidManifest, "ward prompt storage is unavailable")
 	}
 	rollback, err := writer(*spec)
+	if errors.Is(err, domain.ErrWardPromptRevision) {
+		return nil, err
+	}
 	if err != nil {
 		return nil, mutationErr(ErrIO, "save ward prompt: %v", err)
 	}

@@ -177,7 +177,7 @@ func TestUIPreferencesHandlers(t *testing.T) {
 			"seq missing":     `{"epoch":8,"layout":{"left_mode":"rail"}}`,
 			"left_mode":       `{"epoch":8,"seq":9,"layout":{"left_mode":"wide"}}`,
 			"left_width high": `{"epoch":8,"seq":9,"layout":{"left_width":481}}`,
-			"right_width low": `{"epoch":8,"seq":9,"layout":{"right_width":279}}`,
+			"right_width low": `{"epoch":8,"seq":9,"layout":{"right_width":254}}`,
 			"right_tab":       `{"epoch":8,"seq":9,"layout":{"right_tab":"wards"}}`,
 			"theme":           `{"epoch":8,"seq":9,"appearance":{"theme":"Violet!"}}`,
 			"scheme":          `{"epoch":8,"seq":9,"appearance":{"scheme":"blue"}}`,

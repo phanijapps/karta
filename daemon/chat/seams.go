@@ -25,6 +25,17 @@ func (s *Service) SetExtraTools(fn func() []domain.Tool) { s.extraTools = fn }
 
 // SetExtraToolsForModel mounts tools with the resolved provider's identity.
 func (s *Service) SetExtraToolsForModel(fn func(string, providers.Provider, string) []domain.Tool) {
+	if fn == nil {
+		s.extraToolsForModel = nil
+		return
+	}
+	s.extraToolsForModel = func(sessionID string, provider providers.Provider, model string) ([]domain.Tool, ExchangeCard) {
+		return fn(sessionID, provider, model), nil
+	}
+}
+
+// SetExchangeTools supplies model-scoped tools and an optional per-exchange card publisher.
+func (s *Service) SetExchangeTools(fn func(string, providers.Provider, string) ([]domain.Tool, ExchangeCard)) {
 	s.extraToolsForModel = fn
 }
 
@@ -218,7 +229,7 @@ func (s *Service) researchLocked(ctx context.Context, sessionID, text, providerN
 		}
 	}
 	if lease, ok := ctx.Value(streamLeaseKey{}).(streamLease); ok && lease.service == s && lease.id == sessionID {
-		return s.researchPath(ctx, sessionID, text, providerName, model)
+		return s.runResearchWithAttachments(ctx, sessionID, text, providerName, model)
 	}
 	release, ok := s.TrySessionLease(sessionID)
 	if !ok {
@@ -230,7 +241,35 @@ func (s *Service) researchLocked(ctx context.Context, sessionID, text, providerN
 	if _, err := s.resolveSession(sessionID); err != nil {
 		return SendOutcome{Err: err}
 	}
-	return s.researchPath(ctx, sessionID, text, providerName, model)
+	return s.runResearchWithAttachments(ctx, sessionID, text, providerName, model)
+}
+
+func (s *Service) runResearchWithAttachments(ctx context.Context, session, text, provider, model string) SendOutcome {
+	if previous := s.attachmentOutcome(ctx, session); previous != nil {
+		return *previous
+	}
+	return s.researchPath(ctx, session, text, provider, model)
+}
+
+func (s *Service) attachmentOutcome(ctx context.Context, session string) *SendOutcome {
+	send := store.AttachmentSendFrom(ctx)
+	if send.ID == "" {
+		return nil
+	}
+	message, status, err := s.store.AttachmentRetry(ctx, session, send)
+	if err != nil {
+		return &SendOutcome{Err: err}
+	}
+	if message != nil {
+		return &SendOutcome{Rows: []store.Message{*message}, EndCursor: message.Seq}
+	}
+	if status == "queued" || status == "unknown" {
+		return &SendOutcome{Err: store.ErrAttachmentConflict}
+	}
+	if err := s.store.ValidateAttachmentFiles(ctx, session, send, status == "undelivered"); err != nil {
+		return &SendOutcome{Err: err}
+	}
+	return nil
 }
 
 // A stream already owns its lease before committing the response headers.

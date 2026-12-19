@@ -76,7 +76,8 @@ test('a recall step shows the memories each call returned — a page, an empty p
   await mockDaemon(page);
   await page.goto('/');
   await page.getByRole('button', { name: /Recall run/ }).click();
-  const work = page.getByRole('tabpanel', { name: 'Work' });
+  await page.getByRole('tab', { name: 'Log' }).click();
+  const work = page.getByRole('tabpanel', { name: 'Log' });
   const step = work.locator('.step').first();
   await step.locator('button.step-row').first().click(); // expand: the calls list and the outcomes
   // consecutive same-tool calls MERGE into one step (c1–c4): two valid pages render, the error and the page-like body stay raw
@@ -109,7 +110,8 @@ test('a knowledge_connect step shows the verb, the created endpoint and a refusa
   await mockDaemon(page);
   await page.goto('/');
   await page.getByRole('button', { name: /Recall run/ }).click();
-  const work = page.getByRole('tabpanel', { name: 'Work' });
+  await page.getByRole('tab', { name: 'Log' }).click();
+  const work = page.getByRole('tabpanel', { name: 'Log' });
   const step = work.locator('.step').nth(3); // the fourth turn: the connect calls
   await step.locator('button.step-row').first().click();
   await expect(step).toContainText('Connected');

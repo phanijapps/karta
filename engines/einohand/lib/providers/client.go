@@ -48,30 +48,36 @@ func (f *Failure) Unwrap() error { return f.Err }
 // (Ollama /api/show), else 0 = unknown (the limits table or the
 // fallback apply).
 type Model struct {
-	ID                  string `json:"id"`
-	ContextWindow       int    `json:"context_window,omitempty"`
-	ToolsKnown          bool   `json:"tools_known,omitempty"`
-	SupportsTools       bool   `json:"supports_tools,omitempty"`
-	Tier                string `json:"tier,omitempty"` // local, cloud, or empty when unknown
-	ProviderFingerprint string `json:"provider_fingerprint,omitempty"`
+	ID                        string `json:"id"`
+	ContextWindow             int    `json:"context_window,omitempty"`
+	ToolsKnown                bool   `json:"tools_known,omitempty"`
+	SupportsTools             bool   `json:"supports_tools,omitempty"`
+	Tier                      string `json:"tier,omitempty"` // local, cloud, or empty when unknown
+	ProviderFingerprint       string `json:"provider_fingerprint,omitempty"`
+	ChatCapability            string `json:"chat_capability,omitempty"`
+	ChatCapabilityFingerprint string `json:"chat_capability_fingerprint,omitempty"`
 	// The facts the model-metadata snapshot declares for this model —
 	// derived at every read (Catalog.Enrich), never persisted, and never a
 	// routing input: ContextWindow, ToolsKnown, SupportsTools, Tier and
 	// ProviderFingerprint above stay exactly what the provider reported.
-	CatalogScope        string   `json:"catalog_scope,omitempty"`         // bound, cross, or empty (unknown)
-	CatalogContext      int      `json:"catalog_context,omitempty"`       // bound: the declared context
-	CatalogOutput       int      `json:"catalog_output,omitempty"`        // bound or cross: the (smallest) output
-	CatalogContextMin   int      `json:"catalog_context_min,omitempty"`   // cross: the smallest context
-	CatalogTools        *bool    `json:"catalog_tools,omitempty"`         // bound: tool_call
-	CatalogReasoning    *bool    `json:"catalog_reasoning,omitempty"`     // bound: reasoning
-	CatalogEffortLevels []string `json:"catalog_effort_levels,omitempty"` // bound: accepted effort levels
+	CatalogChatCapability string   `json:"catalog_chat_capability,omitempty"`
+	CatalogScope          string   `json:"catalog_scope,omitempty"`         // bound, cross, or empty (unknown)
+	CatalogContext        int      `json:"catalog_context,omitempty"`       // bound: the declared context
+	CatalogOutput         int      `json:"catalog_output,omitempty"`        // bound or cross: the (smallest) output
+	CatalogContextMin     int      `json:"catalog_context_min,omitempty"`   // cross: the smallest context
+	CatalogTools          *bool    `json:"catalog_tools,omitempty"`         // bound: tool_call
+	CatalogReasoning      *bool    `json:"catalog_reasoning,omitempty"`     // bound: reasoning
+	CatalogEffortLevels   []string `json:"catalog_effort_levels,omitempty"` // bound: accepted effort levels
 }
 
 // openAIModelList is the OpenAI-compatible list-models response shape.
 // Unknown fields are ignored so provider variations do not break parsing.
 type openAIModelList struct {
 	Data []struct {
-		ID string `json:"id"`
+		ID           string          `json:"id"`
+		Task         json.RawMessage `json:"task"`
+		Type         json.RawMessage `json:"type"`
+		Architecture json.RawMessage `json:"architecture"`
 	} `json:"data"`
 }
 
@@ -116,7 +122,13 @@ func (c *Client) ListModels(ctx context.Context, p Provider, token string) ([]Mo
 
 	switch resp.StatusCode {
 	case http.StatusOK:
-		return decodeModels(resp)
+		models, err := decodeModels(resp)
+		for i := range models {
+			if models[i].ChatCapability != "" {
+				models[i].ChatCapabilityFingerprint = Fingerprint(p)
+			}
+		}
+		return models, err
 	case http.StatusUnauthorized, http.StatusForbidden:
 		return nil, &Failure{Reason: ReasonUnauthorized, Status: resp.StatusCode, Err: fmt.Errorf("provider answered %s", resp.Status)}
 	default:
@@ -146,7 +158,7 @@ func decodeModels(resp *http.Response) ([]Model, error) {
 		if m.ID == "" {
 			return nil, &Failure{Reason: ReasonMalformed, Err: errors.New("model entry without id")}
 		}
-		models = append(models, Model{ID: m.ID})
+		models = append(models, Model{ID: m.ID, ChatCapability: discoveredChatCapability(m.Task, m.Type, m.Architecture)})
 	}
 	// Cap at the contract's maxItems; provider lists nowhere near this,
 	// but the daemon must never emit more than the contract allows.

@@ -3,6 +3,7 @@
 // hand-rolled types here, and no code outside this module fetches the
 // daemon directly.
 import type { components } from "./schema";
+import { isConnectorOperatorOrigin } from "./connector-origin";
 
 export type Provider = components["schemas"]["Provider"];
 export type Model = components["schemas"]["Model"];
@@ -45,11 +46,12 @@ export class ApiError extends Error {
   }
 }
 
-async function getJSON(path: string): Promise<unknown> {
+export async function getJSON(path: string, signal?: AbortSignal): Promise<unknown> {
   let res: Response;
   try {
     res = await fetch(`${BASE}${path}`, {
       headers: { Accept: "application/json" },
+      signal,
     });
   } catch (err) {
     throw new ApiError("network", `daemon unreachable (${String(err)})`);
@@ -329,14 +331,14 @@ export const SESSION_STATE_ROUTE = "/api/sessions/{sessionId}/state" as const sa
 export type SessionExecution = components["schemas"]["SessionExecution"];
 
 export async function lookupSessionState(
-  sessionId: string,
+  sessionId: string, signal?: AbortSignal,
 ): Promise<{ status: 'found'; state: SessionStateResponse } | { status: 'missing' | 'unavailable' }> {
   try {
     const route = SESSION_STATE_ROUTE.replace(
       "{sessionId}",
       encodeURIComponent(sessionId),
     );
-    const state = (await getJSON(route)) as SessionStateResponse | null;
+    const state = (await getJSON(route, signal)) as SessionStateResponse | null;
     if (!state?.session) return { status: 'missing' };
     return { status: 'found', state };
   } catch (error) {
@@ -344,22 +346,22 @@ export async function lookupSessionState(
   }
 }
 
-export async function getSessionState(sessionId: string): Promise<SessionStateResponse | null> {
-  const result = await lookupSessionState(sessionId);
+export async function getSessionState(sessionId: string, signal?: AbortSignal): Promise<SessionStateResponse | null> {
+  const result = await lookupSessionState(sessionId, signal);
   return result.status === 'found' ? result.state : null;
 }
 
 const CANCEL_SESSION_ROUTE = "/api/sessions/{sessionId}/cancel" as const satisfies keyof paths;
 
-/** Stop a session's active engine run (POST /api/sessions/{sessionId}/cancel).
- * The daemon's mutation guard requires a JSON content type on every POST, so
- * the body travels as `{}` with the header. */
-export async function cancelSession(sessionId: string): Promise<boolean> {
+/** Stop the exact engine attempt the composer offered. */
+export async function cancelSession(sessionId: string, runId: string, signal: AbortSignal): Promise<boolean> {
+  const query = new URLSearchParams({ run_id: runId } satisfies NonNullable<operations["cancelSession"]["parameters"]["query"]>);
   try {
-    const res = await fetch(`${BASE}${CANCEL_SESSION_ROUTE.replace("{sessionId}", encodeURIComponent(sessionId))}`, {
+    const res = await fetch(`${BASE}${CANCEL_SESSION_ROUTE.replace("{sessionId}", encodeURIComponent(sessionId))}?${query}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: "{}",
+      signal,
     });
     return res.ok;
   } catch {
@@ -454,8 +456,9 @@ export async function sendChatMessage(
   text: string,
   model: string,
   sessionId = "default",
+  attachments?: ChatAttachmentInput,
 ): Promise<ChatExchange> {
-  const sendBody: ChatSendRequest = { text, model, session_id: sessionId };
+  const sendBody: ChatSendRequest = { text, model, session_id: sessionId, ...attachments };
   let res: Response;
   try {
     res = await fetch(`${BASE}/api/chat/messages`, {
@@ -485,7 +488,7 @@ export async function sendChatMessage(
       errorMessage: `daemon answered ${res.status}`,
     };
   }
-  if (res.status === 400) {
+  if (!res.ok && body.code) {
     return {
       ok: false,
       messages: body.messages ?? [],
@@ -498,7 +501,7 @@ export async function sendChatMessage(
     ok: res.ok,
     messages: body.messages ?? [],
     endCursor: body.end_cursor ?? 0,
-    errorReason: body.error?.reason,
+    errorReason: attachmentErrorCode(body.error?.code) ?? body.error?.reason,
     errorMessage: body.error?.message,
   };
 }
@@ -1214,8 +1217,9 @@ export async function streamChatMessage(
   model: string,
   onDelta: (d: ChatStreamDelta) => void,
   sessionId = "default",
+  attachments?: ChatAttachmentInput,
 ): Promise<ChatExchange> {
-  const reqBody: ChatSendRequest = { text, model, session_id: sessionId };
+  const reqBody: ChatSendRequest = { text, model, session_id: sessionId, ...attachments };
   const res = await fetch(`${BASE}/api/chat/send`, {
     method: "POST",
     headers: {
@@ -1278,7 +1282,7 @@ export async function streamChatMessage(
           ok: !x?.error,
           messages: x?.messages ?? [],
           endCursor: x?.end_cursor ?? 0,
-          errorReason: x?.error?.reason,
+          errorReason: attachmentErrorCode(x?.error?.code) ?? x?.error?.reason,
           errorMessage: x?.error?.message,
         };
       } catch {
@@ -1465,6 +1469,19 @@ export async function listSchedules(): Promise<{ ok: true; data: Schedule[] } | 
   }
 }
 
+export type SchedulePreview = components["schemas"]["SchedulePreview"];
+export async function previewSchedule(schedule: string, signal?: AbortSignal): Promise<{ ok: true; data: SchedulePreview } | { ok: false; error: string }> {
+  try {
+    const body: components["schemas"]["SchedulePreviewRequest"] = { schedule };
+    const res = await fetch(`${BASE}/api/schedules/preview`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
+    if (res.ok) return { ok: true, data: await res.json() as SchedulePreview };
+    const error = (await res.json().catch(() => null)) as components["schemas"]["Error"] | null;
+    return { ok: false, error: error?.message ?? "Could not preview the next run." };
+  } catch {
+    return { ok: false, error: "Could not reach the daemon." };
+  }
+}
+
 export async function createSchedule(
   input: ScheduleInput,
 ): Promise<{ ok: boolean; error?: string }> {
@@ -1627,22 +1644,19 @@ export async function getKnowledgeRelationship(id: string, limit: number, signal
 export async function steerSession(
   sessionId: string,
   text: string,
-  init?: { signal?: AbortSignal },
+  init?: { signal?: AbortSignal; attachments?: ChatAttachmentInput },
 ): Promise<components["schemas"]["SteerResult"]> {
   const res = await fetch(
     `${BASE}/api/sessions/${encodeURIComponent(sessionId)}/steer`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text } satisfies components["schemas"]["UserInput"]),
+      body: JSON.stringify({ text, ...init?.attachments } satisfies components["schemas"]["UserInput"]),
       signal: init?.signal,
     },
   );
   if (!res.ok) {
-    const detail = await res.text().catch(() => "");
-    const err = new Error(`steer ${res.status}: ${detail.slice(0, 200)}`) as Error & { status?: number };
-    err.status = res.status;
-    throw err;
+    throw await apiFailure(res, `Steering failed (${res.status})`);
   }
   return (await res.json()) as components["schemas"]["SteerResult"];
 }
@@ -1656,10 +1670,11 @@ export async function listWardWorkspace(): Promise<WardWorkspace> {
   return await getJSON(WARD_ROSTER) as WardWorkspace;
 }
 
-async function postWorkspace<T>(path: string, payload: object): Promise<AgentMutationResult<T>> {
+async function postWorkspace<T>(path: string, payload: object, signal?: AbortSignal): Promise<AgentMutationResult<T>> {
   try {
     const response = await fetch(`${BASE}${path}`, {
       method: "POST",
+      signal,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
@@ -1699,4 +1714,355 @@ export function relocateWard(name: string, payload: components["schemas"]["WardR
 
 export function draftAgentInstructions(payload: components["schemas"]["AgentDraftRequest"]) {
   return postWorkspace<components["schemas"]["AgentDraft"]>(AGENT_DRAFT, payload);
+}
+
+const AGENT_PROMPT_PREVIEW = "/api/agents/prompt/preview" as const satisfies keyof paths;
+export type AgentPromptPatch = components["schemas"]["AgentPromptPatch"];
+export type AgentPromptPreviewRequest = components["schemas"]["AgentPromptPreviewRequest"];
+export type AgentPromptPreview = components["schemas"]["AgentPromptPreview"];
+
+export function previewAgentPrompt(payload: AgentPromptPreviewRequest, signal: AbortSignal) {
+  return postWorkspace<AgentPromptPreview>(AGENT_PROMPT_PREVIEW, payload, signal);
+}
+
+const COMPONENTS = "/api/ui/components" as const satisfies keyof paths;
+const COMPONENT_PREVIEW = "/api/ui/components/preview" as const satisfies keyof paths;
+export type ComponentCatalog = components["schemas"]["ComponentCatalog"];
+export type ComponentLayout = components["schemas"]["ComponentLayout"];
+export type ComponentLayoutEntry = components["schemas"]["ComponentLayoutEntry"];
+export type ComponentMutation = components["schemas"]["ComponentMutation"];
+export type AgentSurface = components["schemas"]["AgentSurface"];
+
+export async function listComponentLayouts(): Promise<ComponentCatalog> {
+  return await getJSON(COMPONENTS) as ComponentCatalog;
+}
+
+export function mutateComponentLayout(payload: ComponentMutation) {
+  return postWorkspace<ComponentLayoutEntry>(COMPONENTS, payload);
+}
+
+export function previewComponentLayout(payload: components["schemas"]["ComponentPreview"]) {
+  return postWorkspace<AgentSurface>(COMPONENT_PREVIEW, payload);
+}
+
+const SURFACE_IMAGE = "/api/chat/surface-images/{messageId}/{blockId}" as const satisfies keyof paths;
+
+export function surfaceImageURL(messageId: string, blockId: string): string {
+  return BASE + SURFACE_IMAGE
+    .replace("{messageId}", encodeURIComponent(messageId))
+    .replace("{blockId}", encodeURIComponent(blockId));
+}
+
+export type ChatAttachment = components["schemas"]["ChatAttachment"];
+export type ChatAttachmentLimits = components["schemas"]["ChatAttachmentLimits"];
+export type ChatAttachmentInput = Required<Pick<ChatSendRequest, "attachment_ids" | "submission_id">>;
+export type AttachmentSubmission = components["schemas"]["AttachmentSubmission"];
+
+function attachmentErrorCode(code: unknown): string | undefined {
+  return typeof code === "string" && code.startsWith("attachment_") ? code : undefined;
+}
+
+async function apiFailure(response: Response, fallback: string) {
+  const detail = await response.json().catch(() => null) as components["schemas"]["Error"] | null;
+  return Object.assign(new Error(detail?.message ?? fallback), { status: response.status, code: detail?.code });
+}
+
+const ATTACHMENT_ROUTES = {
+  limits: "/api/chat/attachment-limits",
+  stage: "/api/sessions/{sessionId}/attachments",
+  file: "/api/sessions/{sessionId}/attachments/{attachmentId}",
+  submission: "/api/sessions/{sessionId}/attachment-submissions/{submissionId}",
+} satisfies Record<string, keyof paths>;
+
+export async function chatAttachmentLimits(): Promise<ChatAttachmentLimits> {
+  const response = await fetch(BASE + ATTACHMENT_ROUTES.limits);
+  if (!response.ok) throw await apiFailure(response, "Could not load attachment limits.");
+  const limits: ChatAttachmentLimits = await response.json();
+  if (![limits.max_file_bytes, limits.max_message_bytes, limits.max_files].every((n) => Number.isSafeInteger(n) && n > 0)) {
+    throw new Error("Could not load attachment limits.");
+  }
+  return limits;
+}
+
+export async function stageChatAttachment(session: string, file: File, signal: AbortSignal): Promise<ChatAttachment> {
+  const url = ATTACHMENT_ROUTES.stage.replace("{sessionId}", encodeURIComponent(session));
+  const query = new URLSearchParams({ name: file.name });
+  const response = await fetch(`${BASE}${url}?${query}`, {
+    method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file, signal,
+  });
+  if (!response.ok) throw await apiFailure(response, "Could not upload file.");
+  return response.json();
+}
+
+export function chatAttachmentDownload(session: string, id: string): string {
+  return BASE + ATTACHMENT_ROUTES.file
+    .replace("{sessionId}", encodeURIComponent(session))
+    .replace("{attachmentId}", encodeURIComponent(id));
+}
+
+export async function getAttachmentSubmission(session: string, id: string): Promise<AttachmentSubmission | null> {
+  const url = ATTACHMENT_ROUTES.submission
+    .replace("{sessionId}", encodeURIComponent(session))
+    .replace("{submissionId}", encodeURIComponent(id));
+  const response = await fetch(BASE + url);
+  if (response.status === 404) return null;
+  if (!response.ok) throw await apiFailure(response, "Could not confirm whether the message was sent.");
+  return response.json();
+}
+
+export type ConnectorPackageReview = components["schemas"]["ConnectorPackageReview"];
+
+export type ConnectorSummary = components["schemas"]["ConnectorSummary"];
+
+export async function listConnectorSummaries(signal?: AbortSignal): Promise<ConnectorSummary[]> {
+  const result = (await getJSON("/api/connectors", signal)) as components["schemas"]["ConnectorSummaryList"];
+  return result.apps;
+}
+
+export type ConnectorInventory = components["schemas"]["ConnectorInventory"];
+export type ConnectorAccount = components["schemas"]["ConnectorInventoryConnection"];
+export type ConnectorSetupView = components["schemas"]["ConnectorSetupView"];
+export type ConnectorSetupScope = "app" | "connection";
+export type ConnectorOperation = components["schemas"]["ConnectorLifecycleOperation"];
+export type ConnectorLifecycleInput = components["schemas"]["ConnectorLifecycleInput"];
+export type ConnectorLifecyclePreview = components["schemas"]["ConnectorLifecyclePreview"];
+export type ConnectorOAuthStart = components["schemas"]["ConnectorOAuthStart"];
+
+/** Connector management requires explicit operator authority even on loopback. */
+export class ConnectorOperatorError extends Error {
+  constructor(readonly status: number, readonly code: string, readonly path?: string) {
+    super("Connector management request failed.");
+  }
+}
+
+async function connectorRequest<T>(
+  token: string,
+  method: "GET" | "PUT" | "POST",
+  path: string,
+  signal: AbortSignal,
+  body?: unknown,
+): Promise<T> {
+  if (!isConnectorOperatorOrigin(globalThis.location?.origin ?? "")) {
+    throw new ConnectorOperatorError(403, "loopback_required");
+  }
+  const archive = body instanceof Blob ? body : undefined;
+  const res = await fetch(`${BASE}/api/admin/connectors${path}`, {
+    method,
+    headers: {
+      Accept: "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : desktopConnectorCredential && path !== "/desktop-session" ? { "X-Karta-Connector-Session": desktopConnectorCredential } : {}),
+      ...(body === undefined ? {} : { "Content-Type": archive ? "application/zip" : "application/json" }),
+    },
+    body: archive ?? (body === undefined ? undefined : JSON.stringify(body)),
+    signal,
+    redirect: "error",
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const problem = (await res.json().catch(() => null)) as components["schemas"]["Error"] | null;
+    throw new ConnectorOperatorError(res.status, problem?.code ?? "", problem?.path);
+  }
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
+}
+
+function connectorSetupPath(scope: ConnectorSetupScope, id: string) {
+  return `/setup/${scope}/${encodeURIComponent(id)}`;
+}
+
+function connectorOperationPath(id: string) {
+  return `/lifecycle/operations/${encodeURIComponent(id)}`;
+}
+
+let desktopConnectorCredential = "";
+let desktopConnectorSession: Promise<boolean> = Promise.resolve(false);
+const desktopConnectorStorageKey = "karta-connector-session";
+
+export function startConnectorDesktopSession() {
+  const hash = new URLSearchParams(globalThis.location.hash.slice(1));
+  const ticket = hash.get("karta-connector");
+  if (!ticket) {
+    try {
+      desktopConnectorCredential = sessionStorage.getItem(desktopConnectorStorageKey) ?? "";
+    } catch {
+      // The current window can still use its in-memory desktop session.
+    }
+    desktopConnectorSession = Promise.resolve(Boolean(desktopConnectorCredential));
+    return;
+  }
+  history.replaceState(history.state, "", globalThis.location.pathname + globalThis.location.search);
+  desktopConnectorSession = connectorRequest<components["schemas"]["ConnectorDesktopSession"]>(
+    "", "POST", "/desktop-session", new AbortController().signal, { ticket },
+  ).then(({ session }) => {
+    desktopConnectorCredential = session;
+    try {
+      sessionStorage.setItem(desktopConnectorStorageKey, session);
+    } catch {
+      // The current window can still use its in-memory desktop session.
+    }
+  }).catch(() => undefined).then(() => true);
+}
+
+export function waitForConnectorDesktopSession() {
+  return desktopConnectorSession;
+}
+
+export type ConnectorMobileApproval = components["schemas"]["ConnectorMobileApproval"];
+export type ConnectorMobileView = components["schemas"]["ConnectorMobileView"];
+
+async function mobileConnectorRequest<T>(credential: string, method: "GET" | "POST", path: string, signal: AbortSignal, body?: unknown): Promise<T> {
+  const response = await fetch(`${BASE}/api/connectors/mobile-access${path}`, {
+    method, signal, cache: "no-store", redirect: "error",
+    headers: { Accept: "application/json", ...(credential ? { "X-Karta-Connector-Mobile-Session": credential } : {}),
+      ...(method === "POST" ? { "Content-Type": "application/json" } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!response.ok) {
+    const problem = (await response.json().catch(() => null)) as components["schemas"]["Error"] | null;
+    throw new ConnectorOperatorError(response.status, problem?.code ?? "");
+  }
+  return response.status === 204 ? undefined as T : await response.json() as T;
+}
+
+export const connectorMobile = {
+  request: (signal: AbortSignal) => mobileConnectorRequest<components["schemas"]["ConnectorMobileRequest"]>("", "POST", "", signal),
+  view: (credential: string, signal: AbortSignal) => mobileConnectorRequest<ConnectorMobileView>(credential, "GET", "", signal),
+  activate: (credential: string, id: string, body: components["schemas"]["ConnectorActivation"], signal: AbortSignal) =>
+    mobileConnectorRequest<void>(credential, "POST", `/${encodeURIComponent(id)}/activate`, signal, body),
+};
+
+export type ConnectorVersions = components["schemas"]["ConnectorVersions"];
+export type ConnectorAppAssociation = components["schemas"]["ConnectorAppAssociation"];
+export type ConnectorAssociationView = components["schemas"]["ConnectorAssociationView"];
+export type ConnectorAssociationEdit = components["schemas"]["ConnectorAssociationEdit"];
+export type ConnectorRouteDraft = components["schemas"]["ConnectorRouteDraft"];
+export type ConnectorActionGrantDraft = components["schemas"]["ConnectorActionGrantDraft"];
+
+export const connectorOperator = {
+  setStartupPolicy: (token: string, id: string, body: components["schemas"]["ConnectorStartupPolicy"], signal: AbortSignal) =>
+    connectorRequest<void>(token, "PUT", `/connections/${encodeURIComponent(id)}/startup-policy`, signal, body),
+  retryStartup: (token: string, id: string, revision: string, signal: AbortSignal) =>
+    connectorRequest<void>(token, "POST", `/connections/${encodeURIComponent(id)}/retry`, signal, { revision }),
+  versions: (token: string, id: string, signal: AbortSignal) => connectorRequest<ConnectorVersions>(token,"GET",`/apps/${encodeURIComponent(id)}/versions`,signal),
+  reviewVersion: (token:string,id:string,version:string,revision:string,signal:AbortSignal)=>connectorRequest<ConnectorPackageReview>(token,"POST",`/apps/${encodeURIComponent(id)}/versions/${encodeURIComponent(version)}/review`,signal,{revision}),
+  removeVersion: (token:string,id:string,version:string,revision:string,signal:AbortSignal)=>connectorRequest<ConnectorVersions>(token,"PUT",`/apps/${encodeURIComponent(id)}/versions/${encodeURIComponent(version)}/remove`,signal,{revision}),
+  appAssociation: (token: string, id: string, signal: AbortSignal) => connectorRequest<ConnectorAppAssociation>(token, "GET", `/apps/${encodeURIComponent(id)}/association`, signal),
+  createConnection: (token: string, id: string, input: components["schemas"]["ConnectorConnectionRegistration"], signal: AbortSignal) => connectorRequest<ConnectorAppAssociation>(token, "POST", `/apps/${encodeURIComponent(id)}/association`, signal, input),
+  association: (token: string, id: string, signal: AbortSignal) => connectorRequest<ConnectorAssociationView>(token, "GET", `/connections/${encodeURIComponent(id)}/association`, signal),
+  previewAssociation: (token: string, id: string, input: ConnectorAssociationEdit, signal: AbortSignal) => connectorRequest<ConnectorAssociationEdit>(token, "POST", `/connections/${encodeURIComponent(id)}/association/preview`, signal, input),
+  applyAssociation: (token: string, id: string, input: ConnectorAssociationEdit, signal: AbortSignal) => connectorRequest<ConnectorAssociationView>(token, "PUT", `/connections/${encodeURIComponent(id)}/association`, signal, input),
+  mobileApproval: (token: string, signal: AbortSignal) => connectorRequest<ConnectorMobileApproval>(token, "GET", "/mobile-access", signal),
+  decideMobileApproval: (token: string, code: string, approve: boolean, signal: AbortSignal) =>
+    connectorRequest<ConnectorMobileApproval>(token, "PUT", "/mobile-access", signal, { code, approve }),
+  reviewPackage: (token: string, gitURL: string, signal: AbortSignal) =>
+    connectorRequest<ConnectorPackageReview>(token, "POST", "/packages/review", signal, { git_url: gitURL }),
+  reviewArchive: (token: string, file: File, signal: AbortSignal) =>
+    connectorRequest<ConnectorPackageReview>(token, "POST", "/packages/review-zip", signal, file),
+  installPackage: (token: string, review: ConnectorPackageReview, signal: AbortSignal, activation?: components["schemas"]["ConnectorActivation"], replaceRevision?: string) =>
+    connectorRequest<ConnectorPackageReview>(token, "PUT", `/packages/${encodeURIComponent(review.review_id)}`, signal, { commit: review.commit, ...(activation ? { activation } : {}), ...(replaceRevision ? { replace_revision: replaceRevision } : {}) }),
+  activate: (token: string, id: string, body: components["schemas"]["ConnectorActivation"], signal: AbortSignal) =>
+    connectorRequest<void>(token, "POST", `/connections/${encodeURIComponent(id)}/activate`, signal, body),
+  inventory: (token: string, signal: AbortSignal) =>
+    connectorRequest<ConnectorInventory>(token, "GET", "", signal),
+  setup: (token: string, scope: ConnectorSetupScope, id: string, signal: AbortSignal) =>
+    connectorRequest<ConnectorSetupView>(token, "GET", connectorSetupPath(scope, id), signal),
+  save: (token: string, scope: ConnectorSetupScope, id: string, body: components["schemas"]["ConnectorSetupSettings"], signal: AbortSignal) =>
+    connectorRequest<ConnectorSetupView>(token, "PUT", connectorSetupPath(scope, id), signal, body),
+  secret: (token: string, scope: ConnectorSetupScope, id: string, field: string, body: components["schemas"]["ConnectorSetupSecretInput"], signal: AbortSignal) =>
+    connectorRequest<ConnectorSetupView>(token, "PUT", `${connectorSetupPath(scope, id)}/secrets/${encodeURIComponent(field)}`, signal, body),
+  startOAuth: (token: string, id: string, signal: AbortSignal) =>
+    connectorRequest<ConnectorOAuthStart>(token, "POST", `${connectorSetupPath("connection", id)}/oauth/start`, signal, {}),
+  completeOAuth: (token: string, id: string, body: components["schemas"]["ConnectorOAuthCompletion"], signal: AbortSignal) =>
+    connectorRequest<ConnectorSetupView>(token, "POST", `${connectorSetupPath("connection", id)}/oauth/complete`, signal, body),
+  oauth: (token: string, id: string, action: "refresh" | "revoke", signal: AbortSignal) =>
+    connectorRequest<ConnectorSetupView>(token, "POST", `${connectorSetupPath("connection", id)}/oauth/${action}`, signal, {}),
+  preview: (token: string, input: ConnectorLifecycleInput, signal: AbortSignal) =>
+    connectorRequest<ConnectorLifecyclePreview>(token, "POST", "/lifecycle/preview", signal, input),
+  apply: (token: string, id: string, body: components["schemas"]["ConnectorLifecycleApply"], signal: AbortSignal) =>
+    connectorRequest<ConnectorOperation>(token, "PUT", connectorOperationPath(id), signal, body),
+  operation: (token: string, id: string, signal: AbortSignal) =>
+    connectorRequest<ConnectorOperation>(token, "GET", connectorOperationPath(id), signal),
+};
+
+/** Withdraw an exact text instruction before the engine takes it for delivery. */
+export async function withdrawSteering(sessionId: string, submissionId: string): Promise<boolean> {
+  const response = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}/steer/${encodeURIComponent(submissionId)}`, { method: 'DELETE' });
+  return response.status === 204;
+}
+
+export async function saveSessionOutput(sessionId: string, messageId: string): Promise<string> {
+  const response = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}/outputs/${encodeURIComponent(messageId)}/save`, { method: 'POST' });
+  if (!response.ok) {
+    const error = await response.json().catch(() => null) as components['schemas']['Error'] | null;
+    throw new Error(error?.message || 'Could not save result to ward.');
+  }
+  const data = await response.json() as operations['saveSessionOutput']['responses'][200]['content']['application/json'];
+  return data.path;
+}
+
+export type SessionDraft = components['schemas']['SessionDraft'];
+
+export async function getSessionDraft(sessionId: string): Promise<SessionDraft> {
+  return await getJSON(`/api/sessions/${encodeURIComponent(sessionId)}/draft`) as SessionDraft;
+}
+
+export async function putSessionDraft(sessionId: string, draft: SessionDraft, keepalive = false): Promise<SessionDraft> {
+  const response = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}/draft`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(draft), keepalive,
+  });
+  if (!response.ok) throw new ApiError('http', 'Draft could not be saved.', response.status);
+  return await response.json() as SessionDraft;
+}
+
+/** Read a bounded attachment through its existing same-origin download endpoint. */
+export async function readChatAttachment(sessionId: string, attachmentId: string, signal: AbortSignal): Promise<Blob> {
+  const response = await fetch(chatAttachmentDownload(sessionId, attachmentId), { signal });
+  if (!response.ok) throw new ApiError('http', 'File could not be loaded.', response.status);
+  return await response.blob();
+}
+
+export type SpeechSelection = components['schemas']['SpeechSelection'];
+export type SpeechStatus = components['schemas']['SpeechStatus'];
+export type SpeechProfileRegistration = components['schemas']['SpeechProfileRegistration'];
+export type SpeechJob = components['schemas']['SpeechJob'];
+const SPEECH_ROUTES = {
+  status: '/api/speech/status',
+  profiles: '/api/speech/profiles',
+  default: '/api/speech/default',
+  preview: '/api/speech/preview',
+  message: '/api/sessions/{sessionId}/messages/{messageId}/speech',
+  job: '/api/speech/jobs/{jobId}',
+  segment: '/api/speech/jobs/{jobId}/segments/{segment}',
+} as const satisfies Record<string, keyof paths>;
+
+async function speechRequest<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(path, init);
+  if (!res.ok) {
+    const error = await res.json().catch(() => null) as components['schemas']['Error'] | null;
+    throw new Error(error?.message || `Speech request failed (${res.status}).`);
+  }
+  return await res.json() as T;
+}
+function speechJSON(method: string, body?: unknown, signal?: AbortSignal): RequestInit {
+  return { method, signal, headers: { 'Content-Type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) };
+}
+export const getSpeechStatus = () => speechRequest<SpeechStatus>(SPEECH_ROUTES.status);
+export const registerSpeechProfile = (profile: SpeechProfileRegistration) => speechRequest<SpeechStatus>(SPEECH_ROUTES.profiles, speechJSON('POST', profile));
+export const setSpeechDefault = (selection: SpeechSelection) => speechRequest<SpeechStatus>(SPEECH_ROUTES.default, speechJSON('PUT', selection));
+export const previewSpeech = (selection: SpeechSelection, signal?: AbortSignal) => speechRequest<SpeechJob>(SPEECH_ROUTES.preview, speechJSON('POST', selection, signal));
+export function startMessageSpeech(session: string, message: string, selection?: SpeechSelection, signal?: AbortSignal) {
+  return speechRequest<SpeechJob>(SPEECH_ROUTES.message.replace('{sessionId}', encodeURIComponent(session)).replace('{messageId}', encodeURIComponent(message)), speechJSON('POST', selection, signal));
+}
+function speechJobPath(id: string) { return SPEECH_ROUTES.job.replace('{jobId}', encodeURIComponent(id)); }
+export function getSpeechJob(id: string, token: string, signal?: AbortSignal) {
+  return speechRequest<SpeechJob>(speechJobPath(id), { signal, headers: { 'X-Speech-Token': token } });
+}
+export async function getSpeechSegment(id: string, token: string, index: number, signal?: AbortSignal): Promise<ArrayBuffer> {
+  const path = SPEECH_ROUTES.segment.replace('{jobId}', encodeURIComponent(id)).replace('{segment}', String(index));
+  const response = await fetch(path, { signal, headers: { 'X-Speech-Token': token } });
+  if (!response.ok) throw new Error('Audio segment unavailable.');
+  return response.arrayBuffer();
+}
+export async function cancelSpeechJob(id: string, token: string) {
+  await fetch(speechJobPath(id), { method: 'DELETE', headers: { 'X-Speech-Token': token } }).catch(() => undefined);
 }

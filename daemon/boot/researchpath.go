@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"strings"
 
 	"zbot/shard/memory/alaya"
 
@@ -62,6 +63,9 @@ func wireResearchPath(chatSvc *chat.Service, kit *engineKit, runEngine domain.Ag
 					log.Printf("zbotd: session %s unbind failed: %v", sessionID, uerr)
 				}
 			}
+		}
+		if strings.TrimSpace(text) == "" && zbotstore.AttachmentSendFrom(ctx).ID != "" {
+			text = "Review the attached files."
 		}
 		events, err := runEngine.RunGoal(ctx, domain.GoalRequest{
 			SessionID: sessionID, Goal: text, Model: providerName + "/" + model,

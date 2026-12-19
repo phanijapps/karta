@@ -65,6 +65,9 @@ func (s *Store) SweepOrphans(reason string) (int, error) {
 	if err != nil {
 		return 0, fmt.Errorf("store: sweep orphans: rows: %w", err)
 	}
+	if err := reconcileGoalSubmissions(tx); err != nil {
+		return 0, fmt.Errorf("store: reconcile goal submissions: %w", err)
+	}
 	if err := tx.Commit(); err != nil {
 		return 0, fmt.Errorf("store: commit orphan sweep: %w", err)
 	}

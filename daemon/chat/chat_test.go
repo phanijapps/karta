@@ -99,9 +99,9 @@ func TestSendPlainRoundTrip(t *testing.T) {
 		!executions[0].FinishedAt.Equal(out.Rows[1].CreatedAt) {
 		t.Fatalf("saved reply did not complete the execution: %+v, %v", executions, err)
 	}
-	// Durable events: session events per row, in order.
+	// Durable events: session rows surround the measured model call.
 	events, _ := st.Events(DefaultSessionID, "", 100)
-	if len(events) != 2 || events[0].Kind != "session" {
+	if len(events) != 3 || events[0].Kind != "session" || events[1].Kind != "agent_step" || !strings.Contains(events[1].Payload, "engine: thinking · context") || events[2].Kind != "session" {
 		t.Fatalf("events: %+v", events)
 	}
 }
@@ -934,7 +934,7 @@ func TestSendFinalRoundUsageRidesTheAnswer(t *testing.T) {
 // itself untouched; a request without one gets a leading system message.
 func TestWithNote(t *testing.T) {
 	req := []providers.ChatMessage{{Role: "system", Content: "You are Karta."}, {Role: "user", Content: "hi"}}
-	got := withNote(req)
+	got := withNote(req, finalRoundNote)
 	if len(got) != 2 || got[0].Role != "system" || got[0].Content != "You are Karta.\n\n"+finalRoundNote || got[1].Content != "hi" {
 		t.Fatalf("merged note: %+v", got)
 	}
@@ -942,7 +942,7 @@ func TestWithNote(t *testing.T) {
 		t.Fatalf("the caller's prompt was mutated: %q", req[0].Content)
 	}
 	plain := []providers.ChatMessage{{Role: "user", Content: "hi"}}
-	got = withNote(plain)
+	got = withNote(plain, finalRoundNote)
 	if len(got) != 2 || got[0].Role != "system" || got[0].Content != finalRoundNote || got[1].Content != "hi" {
 		t.Fatalf("leading note: %+v", got)
 	}

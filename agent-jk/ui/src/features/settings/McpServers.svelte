@@ -463,9 +463,9 @@
         <h3>{dialog.editing ? `Edit ${dialog.editing.name}` : 'Add a tool server'}</h3>
         <button class="icon-button" onclick={closeDialog} aria-label="Close dialog"><X size={18} /></button>
       </div>
-      <div class="mode-switch" role="tablist" aria-label="Input mode">
-        <button role="tab" aria-selected={dialog.mode === 'form'} class:active={dialog.mode === 'form'} onclick={() => (dialog = dialog ? { ...dialog, mode: 'form' } : null)}>Form</button>
-        <button role="tab" aria-selected={dialog.mode === 'json'} class:active={dialog.mode === 'json'} onclick={() => (dialog = dialog ? { ...dialog, mode: 'json' } : null)}>Paste JSON</button>
+      <div role="tablist" aria-label="Input mode">
+        <button role="tab" aria-selected={dialog.mode === 'form'} onclick={() => (dialog = dialog ? { ...dialog, mode: 'form' } : null)}>Form</button>
+        <button role="tab" aria-selected={dialog.mode === 'json'} onclick={() => (dialog = dialog ? { ...dialog, mode: 'json' } : null)}>Paste JSON</button>
       </div>
 
       {#if dialog.mode === 'form'}
@@ -581,9 +581,6 @@
   .dialog-card { background: var(--ds-color-background); border: 1px solid var(--ds-color-border); border-radius: var(--ds-radius-dialog); padding: var(--ds-space-6); width: min(34rem, 100%); max-height: 90vh; overflow-y: auto; display: grid; gap: var(--ds-space-4); }
   .dialog-head { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-4); }
   .dialog-head h3 { font-size: 1.0625rem; font-weight: 600; }
-  .mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: var(--ds-space-1); background: var(--ds-color-field); border-radius: var(--ds-radius-control); padding: var(--ds-space-1); }
-  .mode-switch button { padding: var(--ds-space-2); border-radius: calc(var(--ds-radius-control) - 2px); font-size: var(--ds-font-nav); font-weight: 500; color: var(--ds-color-muted); }
-  .mode-switch button.active { background: var(--ds-color-surface); color: var(--ds-color-text); box-shadow: var(--ds-shadow-tooltip); }
   .dialog-body { display: grid; gap: var(--ds-space-4); }
   .dialog-body label { font-size: 0.8125rem; color: var(--ds-color-muted); font-weight: 500; gap: var(--ds-space-2); }
   .dialog-body fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: var(--ds-space-2); }

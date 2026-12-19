@@ -45,7 +45,7 @@ func Run(args []string) int {
 	}
 	defer conn.Close()
 	_ = conn.SetDeadline(time.Now().Add(10 * time.Minute))
-	if err := json.NewEncoder(conn).Encode(map[string]any{"argv": words, "cwd": cwd}); err != nil {
+	if err := json.NewEncoder(conn).Encode(map[string]any{"argv": words, "cwd": cwd, "step_id": os.Getenv("KARTA_STEP")}); err != nil {
 		fmt.Fprintln(os.Stderr, "[run_ended] the run has ended: "+err.Error())
 		return 4
 	}

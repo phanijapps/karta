@@ -96,7 +96,8 @@ test('work tab: a read of a markdown file renders as prose; other tool output an
   await page.goto('/');
   await page.getByRole('navigation', { name: 'Workspace navigation' }).getByRole('button', { name: /Markdown read check/ }).click();
   const panel = page.getByRole('complementary', { name: 'Session context' });
-  const work = panel.getByRole('tabpanel', { name: 'Work' });
+  await panel.getByRole('tab', { name: 'Log' }).click();
+  const work = panel.getByRole('tabpanel', { name: 'Log' });
   await work.locator('.step-row').first().click(); // expand the read step
   const results = work.locator('.result');
   await expect(results).toHaveCount(3);

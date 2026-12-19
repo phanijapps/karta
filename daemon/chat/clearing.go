@@ -111,3 +111,24 @@ func (s *Service) emitCompaction(ctx context.Context, sessionID, execID string, 
 		_ = s.bus.Publish(context.WithoutCancel(ctx), domain.TimelineEvent{ID: evt.ID, SessionID: sessionID, ExecutionID: execID, Agent: "root", Timestamp: time.Now().UTC(), Kind: domain.EventCompactionTriggered, Text: text, Compaction: &stats}) // the caller's, detached: a durable row's publish outlives the request
 	}
 }
+
+// emitContextEstimate records the estimated input of the actual prepared request.
+func (s *Service) emitContextEstimate(ctx context.Context, sessionID, execID, provider, model string, msgs []providers.ChatMessage, tools []providers.ChatToolDef) {
+	bytes := toolDefBytes(tools)
+	for _, msg := range msgs {
+		b, _ := json.Marshal(msg)
+		bytes += len(b)
+	}
+	text := fmt.Sprintf("engine: thinking · context %d est", compaction.EstimateTokens(bytes))
+	if s.inputBudget != nil {
+		if limit := s.inputBudget(provider, model); limit > 0 {
+			text += fmt.Sprintf(" · budget %d", limit)
+		}
+	}
+	text += " · model " + provider + "/" + model
+	payload, _ := json.Marshal(map[string]any{"text": text, "agent": "root"})
+	evt := store.Event{ID: s.idGen(), SessionID: sessionID, ExecutionID: execID, Kind: string(domain.EventAgentStep), Payload: string(payload)}
+	if err := s.store.AppendEvent(evt); err == nil && s.bus != nil {
+		_ = s.bus.Publish(context.WithoutCancel(ctx), domain.TimelineEvent{ID: evt.ID, SessionID: sessionID, ExecutionID: execID, Agent: "root", Timestamp: time.Now().UTC(), Kind: domain.EventAgentStep, Text: text})
+	}
+}

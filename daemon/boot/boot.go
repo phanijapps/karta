@@ -9,28 +9,28 @@ import (
 	"io/fs"
 	"path/filepath"
 	"strings"
+	"zbot/engine/einohand/lib/surface"
 
 	"github.com/google/uuid"
 
+	"zbot/daemon/artifacts"
+	"zbot/daemon/speech"
 	"zbot/daemon/warddelete"
 
 	"context"
 	"errors"
-	"flag"
 	"fmt"
 	"log"
 	"net"
 	"net/http"
-	"os"
-	"os/signal"
-	"syscall"
+	"sync/atomic"
 	"time"
 
 	"zbot/shard/memory/distiller"
 	"zbot/zh/domain"
 
 	"zbot/daemon/chat"
-	"zbot/daemon/kartaclient"
+	"zbot/daemon/connectorworker"
 	"zbot/daemon/mcpprobe"
 	"zbot/daemon/scheduler"
 	"zbot/daemon/server"
@@ -55,44 +55,15 @@ var version = "dev"
 // it has wards (nil provider = the ward seams stay unbound — 07's
 // daemon), an optional embedded UI, and the binary's name for logs.
 type Config struct {
-	Name string
-	Home string
+	desktopConnectorTicket string
+	connectorRecovery      bool
+	Name                   string
+	Home                   string
 	// Wards, when set, builds the product's ward provider once the home is
 	// resolved and the config loaded (the vault root is a config key) —
 	// nil = no ward seams bound (07's daemon).
 	Wards func(ctx context.Context, home string, cfg config.Config) (domain.WardProvider, error)
 	UI    fs.FS
-}
-
-// Main is the binary entry both products share: flags, the one context
-// root, the one-time setup, then Run. A product's main is one line:
-// boot.Main(boot.Config{Name: "zbotd"}) — or with a vault and a UI.
-func Main(cfg Config) {
-	// The run bridge's client (20): a script's `karta` call is `exec
-	// "$KARTA_BIN" __karta "$@"` — answered here, before any flag parses.
-	if len(os.Args) > 1 && os.Args[1] == "__karta" {
-		os.Exit(kartaclient.Run(os.Args[2:]))
-	}
-	homeFlag := flag.String("home", cfg.Home, "z-Bot home root (default ~/.zbot; ZBOT_HOME also honored)")
-	seedFlag := flag.String("seed-memory", "", "write a fixture seed (JSON: sessions with observations, entities, relationships) through the real distillation path into a FRESH home's alaya and exit — conformance fixtures only")
-	setupFlag := flag.Bool("setup", false, "run the one-time setup (the embedding runtime and model under the home) and exit — the daemon itself never downloads")
-	flag.Parse()
-
-	// The one context root (go-rules 2.2: Background only in main). It
-	// is created before any wiring so bootstrap-era work is cancellable.
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-	if *setupFlag { // the one-time setup, then exit — never the daemon
-		if err := runSetup(ctx, os.Stdout, flag.CommandLine); err != nil {
-			fmt.Fprintln(os.Stderr, cfg.Name+" --setup:", err)
-			os.Exit(1)
-		}
-		return
-	}
-
-	if err := Run(ctx, cfg, *homeFlag, *seedFlag); err != nil {
-		log.Fatalf("%s: %v", cfg.Name, err)
-	}
 }
 
 // Run is the recipe: bootstrap the home, compose every shard and the
@@ -108,6 +79,11 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	if err != nil {
 		return fmt.Errorf("resolve home: %w", err)
 	}
+	ownership, err := lockDaemonHome(home)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = ownership.Close() }()
 	paths := config.NewPaths(home)
 	if err := config.Bootstrap(ctx, paths); err != nil {
 		return fmt.Errorf("bootstrap: %w", err)
@@ -288,6 +264,7 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	// piece owns the engine's lifecycle. catalog and budget come back out
 	// of the recipe for the consumers further down.
 	kit := &engineKit{}
+	componentCatalog := surface.OpenCatalog(paths.ConfigDir("ui-components"))
 	// The skill index (34): written once at boot; a run's rows are read
 	// fresh — the user's skills and the session's active ward's.
 	if shadowed, err := writeSkillIndex(ctx, home, wardProvider); err != nil {
@@ -302,7 +279,14 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	semantic := newSemanticWriter(ctx, home, kit, provStore, cfg.Skills.SemanticModel, wardVault)
 	skillRows := skillRowsFor(home, kit, semantic)                                                // lazy: the engine assigns activeWardView in mountEngine, below
 	contextPolicies := contextPoliciesFor(cfg.Compaction, compaction.KnownPolicies(), log.Printf) // the one registry both planes ask (39)
-	if err := mounted.mountEngine(ctx, engineMountInputs{cfg: cfg, reg: reg, provStore: provStore, db: db, bus: bus, alayaSys: alayaSys, caps: mounted.caps, skillRows: skillRows, wardProvider: wardProvider, renderKind: renderer.Render, paths: paths,
+	var actionLifecycle atomic.Pointer[connectorworker.Lifecycle]
+	connectorAction, connectorCatalog := connectorRunCapabilities(cfg.Server.ConnectorAddress != "" || prod.desktopConnectorTicket != "", &actionLifecycle)
+	artifactService, err := artifacts.New(home)
+	if err != nil {
+		return err
+	}
+	defer artifactService.Close()
+	if err := mounted.mountEngine(ctx, engineMountInputs{artifacts: artifactService, connectorAction: connectorAction, connectorCatalog: connectorCatalog, components: componentCatalog, cfg: cfg, reg: reg, provStore: provStore, db: db, bus: bus, alayaSys: alayaSys, caps: mounted.caps, skillRows: skillRows, wardProvider: wardProvider, renderKind: renderer.Render, pinKind: renderer.Pin, paths: paths,
 		contextPolicies: contextPolicies, delegation: cfg.Delegation}, kit); err != nil {
 		return err
 	}
@@ -348,6 +332,11 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	sched := scheduler.New(reg, runEngine, bus, func() string { return fmt.Sprintf("evt-sched-%d", time.Now().UnixNano()) }, nil, filepath.Join(paths.DataDir, "scheduler-state.json"))
 	sched.SetRunAdmission(chatSvc.TrySessionLease)
 	daemonSrv := server.New(provStore, providers.NewClient(), catalog, chatSvc, runEngine, bus, db, reg, mcpprobe.GoSDKProber{}, sched, wardVault, version)
+	daemonSrv.SetAgentSoulPreview(renderer.AgentSoul)
+	daemonSrv.SetAgentPromptCompiler(renderer.CompileAgentPreview)
+	daemonSrv.SetAttachmentConfig(cfg.Attachments)
+	daemonSrv.SetAttachmentCleanup(kit.clearAttachmentCopies)
+	daemonSrv.SetComponentCatalog(componentCatalog)
 	if prod.UI != nil {
 		daemonSrv.MountUI(prod.UI) // the product's web UI (09), after every contract route
 	}
@@ -357,11 +346,16 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	daemonSrv.SetAlayaReader(alayaReader{alayaSys}) // the memory browse surface (memory-browse)
 	// The OpenAI-compatible channel's optional bearer guard
 	// (server.api_token; empty = loopback posture).
+	speechService := speech.New(ctx, home)
+	defer speechService.Close()
+	daemonSrv.SetSpeech(speechService)
+	daemonSrv.SetArtifacts(artifactService)
 	daemonSrv.SetHome(home) // --home reaches every file the server writes (daemon-parity-2 D-N1)
 	// POST /api/admin/shutdown IS the SIGTERM path: it cancels the run
 	// context (the child of main's signal context), exactly as a signal does.
 	daemonSrv.SetShutdown(runCancel)
 	daemonSrv.SetV1Token(cfg.Server.ApiToken)
+	daemonSrv.SetConnectorDesktopTicket(prod.desktopConnectorTicket)
 	// POST /api/sessions/{id}/continue reaches the engine directly (33):
 	// the model decides at the bound, the person can grant steps before it.
 	if extender, ok := runEngine.(domain.StepExtender); ok {
@@ -421,10 +415,26 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	// does alaya I/O; the worker takes the latest snapshot).
 	indexDirty := make(chan struct{}, 1)
 	indexDirty <- struct{}{} // register before startup sync: no gap at the seam
+	indexCtx, cancelIndex := context.WithCancel(ctx)
+	indexDone := make(chan struct{})
+	// The index uses Alaya, whose shutdown runs after this defer.
+	defer func() {
+		cancelIndex()
+		<-indexDone
+	}()
 	go func() {
-		for range indexDirty {
-			if err := resIndex.Sync(ctx, reg.Snapshot()); err != nil {
-				log.Printf("%s: resource index sync failed: %v", prod.Name, err)
+		defer close(indexDone)
+		for {
+			select {
+			case <-indexCtx.Done():
+				return
+			case <-indexDirty:
+				if indexCtx.Err() != nil {
+					return
+				}
+				if err := resIndex.Sync(indexCtx, reg.Snapshot()); err != nil && indexCtx.Err() == nil {
+					log.Printf("%s: resource index sync failed: %v", prod.Name, err)
+				}
 			}
 		}
 	}()
@@ -436,8 +446,19 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 		}
 	})
 
+	// Reserve the general port first so an optional worker address cannot take it.
+	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", srv.Addr)
+	if err != nil {
+		return fmt.Errorf("serve: %w", err)
+	}
+	stopConnectors := mountConnectorManagement(ctx, daemonSrv, home, cfg.Server.ConnectorAddress, cfg.Server.ApiToken, connectorworker.Dispatch{
+		DesktopSetup: prod.desktopConnectorTicket != "", RecoverManaged: prod.connectorRecovery,
+		Admit: daemonSrv.AdmitConnectorGoal, Forget: daemonSrv.ForgetConnectorAdmission, Answer: daemonSrv.ConnectorReplyAnswer, Fence: chatSvc.TrySessionLease,
+	}, &actionLifecycle)
+	defer stopConnectors()
+
 	errCh := make(chan error, 1)
-	go func() { errCh <- srv.ListenAndServe() }()
+	go func() { errCh <- srv.Serve(listener) }()
 	log.Printf("zbotd %s listening on %s (home %s, %d provider(s))", version, cfg.Server.Address, home, len(cfg.Providers))
 
 	select {

@@ -20,6 +20,25 @@ function pairs(theme: ThemeId, scheme: 'light' | 'dark') {
       { name: `text on ${bg}`, ratio: contrast(c('text'), c(bg)), min: textThreshold },
       { name: `muted on ${bg}`, ratio: contrast(c('muted'), c(bg)), min: textThreshold },
     ]),
+    ...['rail-background', 'navigation-popover'].flatMap((bg) => [
+      { name: `navigation text on ${bg}`, ratio: contrast(c('navigation-text'), c(bg)), min: textThreshold },
+      { name: `navigation muted on ${bg}`, ratio: contrast(c('navigation-muted'), c(bg)), min: textThreshold },
+      { name: `navigation focus on ${bg}`, ratio: contrast(c('navigation-focus'), c(bg)), min: UI },
+    ]),
+    ...['index-background','index-selected'].flatMap(bg => [
+      {name:'index text on '+bg,ratio:contrast(c('index-text'),c(bg)),min:textThreshold},
+      {name:'index muted on '+bg,ratio:contrast(c('index-muted'),c(bg)),min:textThreshold},
+      {name:'index focus on '+bg,ratio:contrast(c('index-focus'),c(bg)),min:UI},
+    ]),
+    { name: 'navigation status on index', ratio: contrast(c('index-success'), c('index-background')), min: UI },
+    { name:'brand action label',ratio:contrast(c('on-brand-action'),c('brand-action')),min:textThreshold },
+    { name: 'selected rail label', ratio: contrast(c('rail-selected-text'), c('rail-selected')), min: textThreshold },
+    { name: 'navigation badge label', ratio: contrast(c('navigation-badge-text'), c('navigation-badge')), min: textThreshold },
+    { name: 'result header label', ratio: contrast(c('result-header-text'), c('result-header')), min: textThreshold },
+    ...['work-background', 'work-surface', 'result-body'].flatMap((bg) => [
+      { name: `work and result text on ${bg}`, ratio: contrast(c('text'), c(bg)), min: textThreshold },
+      { name: `work and result muted on ${bg}`, ratio: contrast(c('muted'), c(bg)), min: textThreshold },
+    ]),
     { name: 'agent-badge-text on agent-badge', ratio: contrast(c('agent-badge-text'), c('agent-badge')), min: textThreshold },
     { name: 'agent-badge-text on surface-raised', ratio: contrast(c('agent-badge-text'), c('surface-raised')), min: textThreshold },
     { name: 'text on bubble', ratio: contrast(c('text'), c('bubble')), min: textThreshold },
@@ -52,6 +71,7 @@ function pairs(theme: ThemeId, scheme: 'light' | 'dark') {
     // track surface — the three steps of the same intent, measured.
     ...['background', 'surface', 'sidebar'].flatMap((bg) => (['success', 'warning', 'danger'] as const).map((role) => ({ name: `${role} fill on ${bg}`, ratio: contrast(c(role), c(bg)), min: UI }))),
     ...['background', 'field', 'surface'].map((bg) => ({ name: `border-strong on ${bg}`, ratio: contrast(c('border-strong'), c(bg)), min: UI })),
+    ...['background', 'field'].map((bg) => ({ name: `composer boundary on ${bg}`, ratio: contrast(c('composer-border'), c(bg)), min: UI })),
     // --ds-color-border-subtle is a DECORATIVE hairline (the rail edge, the
     // quiet separators, card outlines), like --ds-color-border: it separates
     // content without identifying a component or a state, so WCAG 1.4.11's
@@ -138,4 +158,11 @@ test('Graphite is today: its light/dark values are the neutral ramp at hue 0, ch
   assert.equal(dark['--ds-color-focus'], '#93c5fd');
   // Graphite's accent IS its ink (D-T6).
   assert.equal(light['--ds-color-accent'], light['--ds-color-primary']);
+});
+
+test('all theme and scheme pairs resolve the same color roles', () => {
+  const reference = Object.keys(resolved('signature', 'light')).sort();
+  for (const { id } of THEMES) for (const scheme of ['light', 'dark'] as const) {
+    assert.deepEqual(Object.keys(resolved(id, scheme)).sort(), reference, `${id}/${scheme}`);
+  }
 });

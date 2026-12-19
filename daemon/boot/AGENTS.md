@@ -44,7 +44,9 @@ is an explicit operator choice that adapts the request guard, see
 daemon/server/guard.go) with graceful SIGINT/SIGTERM shutdown. Provider
 changes: managed files under `config/providers/` (create/edit/delete,
 watched) apply immediately; `config.yaml` provider entries apply on
-restart. Control-plane registry is a compose piece mounted through `mount.go` (the
+restart. `server.connector_address` enables the separate loopback worker
+listener for registration and event dispatch. Boot stops dispatcher intake before closing its ledger. Control-plane registry
+is a compose piece mounted through `mount.go` (the
 mount list — the daemon's one front door): `shards/engine/registrypiece` loads
 config/{prompts,skills,hooks,mcps} and ~/.zbot/agents, starts the
 hot-reload watcher, and publishes the live registry on a typed slot;
@@ -247,3 +249,7 @@ and then noticed at boot.
 **Delegation's hold (40a).** `engineMountInputs.delegation` carries `cfg.Delegation` (`delegation.max_depth`, `max_parallel_children`); `engine_einohand.go` hands it to the engine as `einohand.Delegation` — above 0 a research root may start children through `karta delegate …`, at an explicit 0 (the operator turning it off) the verb is refused and unlisted — only an absent key carries the default of 1 (`config.rawKey` keeps the two apart).
 
 **One context policy on both planes (39).** `chatpolicy.go`: `wireChatContextPolicy` installs the chat's policy (`chat.ClearingPolicy`) and its ceiling (the kit's budget, read per send; unresolvable = nothing cleared); the engine's comes through its `ContextPolicyFor` seam, `compaction.One` the default.
+
+Connector operator management can open an existing connector ledger while its worker port is off. The recovery loop reconciles known outcomes and cutoffs while fresh connector admissions remain queued.
+
+Daemon boot obtains an exclusive home lock before bootstrap or orphan reconciliation. The private managed connector supervisor entrypoint handles worker lifetime ownership independently of the ordinary product startup.

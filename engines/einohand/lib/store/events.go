@@ -123,11 +123,15 @@ func (s *Store) LatestExecutionEvents(sessionID, kind string) (map[string]string
 // FinishExecution sets a terminal status (+ optional error) and rolls
 // request-usage tokens into the execution row.
 func (s *Store) FinishExecution(execID, status, errMsg string, tokensIn, tokensOut int64) error {
+	return finishExecution(s.db, execID, status, errMsg, tokensIn, tokensOut)
+}
+
+func finishExecution(db timelineInserter, execID, status, errMsg string, tokensIn, tokensOut int64) error {
 	var errVal any
 	if errMsg != "" {
 		errVal = errMsg
 	}
-	_, err := s.db.Exec(`UPDATE executions SET status = ?, error = ?, tokens_in = tokens_in + ?,
+	_, err := db.Exec(`UPDATE executions SET status = ?, error = ?, tokens_in = tokens_in + ?,
 		tokens_out = tokens_out + ?, finished_at = ? WHERE id = ?`,
 		status, errVal, tokensIn, tokensOut, now(), execID)
 	if err != nil {

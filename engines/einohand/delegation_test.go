@@ -869,17 +869,33 @@ func TestWardRulesReachCompanionAlongsideItsRole(t *testing.T) {
 		waitStep("c2", 5),
 		{text: "done"},
 	}
+	reviewer := reviewerAgent()
+	reviewer.OperatingInstructions = &registry.OperatingInstructions{
+		Goal: "Find missing citations.", Workflow: "Check the sources.", Guardrails: "Do not edit notes.",
+	}
 	h := delegationHarness(t, 6, Delegation{MaxDepth: 1, MaxChildren: 2},
-		parent, []scriptStep{{text: "review complete"}}, reviewerAgent())
+		parent, []scriptStep{{text: "review complete"}}, reviewer)
 	if err := h.st.CreateResearchSession("s-"+t.Name(), "Notes", "", "notes"); err != nil {
 		t.Fatal(err)
 	}
 	h.engine.deps.RunPrep = &RootPrep{
-		WardFiles:  wardPromptFixture{},
-		RenderKind: func(string, sysprompt.Inputs, bool) (string, error) { return "Runtime instructions.", nil },
+		WardFiles: wardPromptFixture{},
+		RenderKind: func(_ string, inputs sysprompt.Inputs, _ bool) (string, error) {
+			if mode := inputs[sysprompt.AgentSoulMode]; mode != nil {
+				value, err := mode()
+				if err != nil || value == "only" {
+					return "Inherited reviewer persona.", err
+				}
+			}
+			return "Runtime instructions.", nil
+		},
 	}
 	drain(t, mustRun(t, h, "Inspect the ward"))
-	for _, text := range []string{"Approved instructions from disk.", "You are a reviewer.", "check the notes"} {
+	reviewer.InheritedSoul = "Inherited reviewer persona."
+	if len(requestsMentioning(h.child, reviewer.AuthoredPrompt())) == 0 {
+		t.Fatal("delegated request did not preserve the exact authored block")
+	}
+	for _, text := range []string{"Approved instructions from disk.", "You are a reviewer.", "Inherited reviewer persona.", "Find missing citations.", "check the notes"} {
 		if len(requestsMentioning(h.child, text)) == 0 {
 			t.Errorf("companion request missing %q", text)
 		}

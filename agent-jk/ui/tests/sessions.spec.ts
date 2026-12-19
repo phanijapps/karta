@@ -88,8 +88,8 @@ async function workTab(page: Page) {
     await page.getByRole('button', { name: 'Toggle right sidebar' }).click();
   }
   const panel = page.getByRole('complementary', { name: 'Session context' });
-  await panel.getByRole('tab', { name: /Work/ }).click();
-  return panel.getByRole('tabpanel', { name: 'Work' });
+  await panel.getByRole('tab', { name: /Log/ }).click();
+  return panel.getByRole('tabpanel', { name: 'Log' });
 }
 
 /** Cursor-aware transcript mock: honors after_seq per session (a mock
@@ -295,7 +295,7 @@ test('sidebar groups sessions and switching swaps the transcript @scenario:sessi
 
   const nav = page.getByRole('navigation', { name: 'Workspace navigation' });
   const chatGroup = nav.getByRole('group', { name: 'Chat shortcuts' });
-  const researchGroup = nav.getByRole('list', { name: 'Sessions' }).locator('li[aria-labelledby="other-chats"]');
+  const researchGroup = nav.getByRole('list', { name: 'Recent conversations' });
   await expect(chatGroup.getByRole('button', { name: /Quick Chat/ })).toBeVisible();
   await expect(researchGroup.getByRole('button', { name: /Cloud Pricing/ })).toBeVisible();
   await expect(chatGroup.getByRole('button', { name: /stock-analysis/ })).toHaveCount(0);
@@ -309,7 +309,7 @@ test('sidebar groups sessions and switching swaps the transcript @scenario:sessi
   const stock = researchGroup.getByRole('button', { name: /Stock analysis/ });
   await stock.click();
   await expect(stock).toHaveAttribute('aria-current', 'true');
-  await expect(chatGroup.getByRole('button', { name: /Quick Chat/ })).not.toHaveAttribute('aria-current', 'true');
+  await expect(chatGroup.getByRole('button', { name: /Quick Chat/ })).toHaveCount(0);
   await expect(page.getByLabel('Your message')).toContainText('AMD vs NVIDIA?');
   await expect(page.getByLabel('Active ward')).toHaveCount(0);
   // Run details: a compact chip with an (i) that opens the popover with
@@ -333,6 +333,7 @@ test('sidebar groups sessions and switching swaps the transcript @scenario:sessi
   await expect(page.getByRole('main').getByRole('button', { name: /Delegated/ })).toHaveCount(0);
 
   // Back to quick chat: lean again, no ward bar, no run-details chip.
+  await chatGroup.getByRole('button', { name: 'New chat',exact:true }).click();
   await chatGroup.getByRole('button', { name: /Quick Chat/ }).click();
   await expect(page.getByLabel('Your message')).toContainText('quick hello');
   await expect(page.getByLabel('Active ward')).toHaveCount(0);
@@ -370,7 +371,7 @@ test('New chat creates a conversation and activates it @scenario:sessions.create
   await page.goto('/');
 
   await page.getByRole('button', { name: 'New chat', exact: true }).click();
-  await page.getByRole('group', { name: 'Choose an agent' }).getByRole('button', { name: 'No agent', exact: true }).click();
+  await page.getByRole('group', { name: 'Choose an agent' }).getByRole('button', { name: 'General chat', exact: true }).click();
   await expect.poll(() => created).toBe(true);
   // The shell appears under Research and activates with an EMPTY
   // transcript; the composer adapts to the research type (no mode
@@ -397,14 +398,14 @@ test('a new unassigned chat keeps the destination chosen while it saves', async 
   });
   await page.goto('/');
   await page.getByRole('button', { name: 'New chat', exact: true }).click();
-  await page.getByRole('group', { name: 'Choose an agent' }).getByRole('button', { name: 'No agent', exact: true }).click();
+  await page.getByRole('group', { name: 'Choose an agent' }).getByRole('button', { name: 'General chat', exact: true }).click();
   await expect.poll(() => started).toBe(true);
   await page.getByRole('button', { name: 'Agents', exact: true }).click();
   const refreshed = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/sessions' && response.request().method() === 'GET');
   finish();
   await refreshed;
   await expect(page).toHaveURL(/\/agents$/);
-  await expect(page.getByRole('heading', { name: 'Agents', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Agents', exact: true, level: 1 })).toBeVisible();
 });
 
 test('context keeps agents and hides ward controls', async ({ page }) => {
@@ -417,12 +418,13 @@ test('context keeps agents and hides ward controls', async ({ page }) => {
   const nav = page.getByRole('navigation', { name: 'Workspace navigation' });
   await nav.getByRole('button', { name: /Stock analysis/ }).click();
   const panel = page.getByRole('complementary', { name: 'Session context' });
-  await panel.getByRole('tab', { name: 'Context' }).click();
-  const ctx = panel.getByRole('tabpanel', { name: 'Context' });
+  await panel.getByRole('tab', { name: 'Log' }).click();
+  const ctx = panel.getByRole('tabpanel', { name: 'Log' });
   await expect(ctx.getByRole('region', { name: 'Skills', exact: true })).toHaveCount(0); // the analyst's recommended skills left (38c)
   await expect(ctx.getByRole('region', { name: 'Agents', exact: true })).toContainText('research-agent');
 
   await expect(ctx.getByRole('region', { name: 'Ward', exact: true })).toHaveCount(0);
+  await nav.getByRole('group', { name: 'Chat shortcuts' }).getByRole('button', { name: 'New chat', exact: true }).click();
   await nav.getByRole('group', { name: 'Chat shortcuts' }).getByRole('button', { name: 'Quick Chat', exact: true }).click();
   await expect(ctx.getByRole('region', { name: 'Ward', exact: true })).toHaveCount(0);
 });
@@ -440,7 +442,7 @@ test('remounting the chat surface keeps the full history (no cursor-blanking) @s
   // Leave to Agents (Chat unmounts), come back: the transcript reloads
   // in full — a cursor-starting reload would blank it with zero new rows.
   await page.getByRole('button', { name: 'Agents', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Agents', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Agents', exact: true, level: 1 })).toBeVisible();
   await page.getByRole('navigation', { name: 'Workspace navigation' }).getByRole('button', { name: 'Chats', exact: true }).click();
   await expect(page.getByLabel('Your message')).toContainText('quick hello');
   await expect(page.getByLabel('Assistant message')).toContainText('quick reply');
@@ -469,6 +471,7 @@ test('switching sessions mid-send does not leak live output; returning reconcile
 
   // Switch to the quick chat MID-SEND: no pending bubble leaks into the
   // lean transcript.
+  await page.getByRole('group', { name: 'Chat shortcuts' }).getByRole('button', {name:'New chat',exact:true}).click();
   await page.getByRole('navigation', { name: 'Workspace navigation' }).getByRole('button', { name: /Quick Chat/ }).click();
   await expect(page.getByLabel('Assistant is working')).toHaveCount(0);
   await expect(page.getByLabel('Your message')).toContainText('quick hello');
@@ -497,7 +500,7 @@ test('the draft clears the instant a send starts (not on completion)', async ({ 
     await new Promise(() => {});
   });
   await page.goto('/');
-  const input = page.getByRole('textbox', { name: 'Message Karta' });
+  const input = page.getByRole('textbox', { name: 'Message Botworks' });
   await input.fill('long research question');
   await input.press('Enter');
   await expect.poll(() => sendStarted).toBe(true);
@@ -593,8 +596,8 @@ test('the thread is dialogue only; tool history with friendly verbs lives in the
   await expect(work.getByText('Hmm — every call')).toBeVisible();
   // The Context tab still has the ward/skills.
   const panel = page.getByRole('complementary', { name: 'Session context' });
-  await panel.getByRole('tab', { name: 'Context' }).click();
-  await expect(panel.getByRole('tabpanel', { name: 'Context' })).toContainText('Agents');
+  await panel.getByRole('tab', { name: 'Log' }).click();
+  await expect(panel.getByRole('tabpanel', { name: 'Log' })).toContainText('Agents');
 });
 
 test('work tab groups consecutive same-tool turns and nests a delegation\'s work', async ({ page }) => {

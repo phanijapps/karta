@@ -18,13 +18,16 @@ import (
 )
 
 // SchemaVersion bumps on schema changes; bootstrap is idempotent.
-const SchemaVersion = 29
+const SchemaVersion = 31
 
 // Message is one conversation turn row. PromptTokens/CompletionTokens
 // are REQUEST usage from the completion response (nullable; not content
 // size — they bill the whole request context and are not summable as
 // message size). Provider/Model carry provenance on assistant rows.
 type Message struct {
+	Attachments      []Attachment
+	SubmissionID     string
+	Surface          string
 	ID               string
 	SessionID        string
 	ExecutionID      string
@@ -271,7 +274,7 @@ func Open(path string) (*Store, error) {
 		_ = db.Close()
 		return nil, fmt.Errorf("store: begin schema bootstrap: %w", err)
 	}
-	if _, err := tx.Exec(schemaSQL + delegationResultSQL + sessionStateSQL + wardDeletionSQL + localPolicySQL + goalAttemptSQL + goalAttemptProviderSQL + goalAttemptVerdictSQL + synthesisAttemptSQL + researchIntentSQL + feedHistorySQL + childFeedAuditSQL + guardedChildFeedAuditSQL + mcpHistoryV2SQL + mcpHistorySQL + childMCPAuditSQL + childMCPHistorySQL + mcpRefusalSQL + retiredChildrenSQL + toolfreeChildSQL + nativeFetchHistorySQL + childNativeFetchSQL + nativeFetchRefusalSQL + nativeWardBindingSQL + controlHistorySQL + controlRefusalSQL + childControlHistorySQL + steeringReceiptSQL + wardReadHistorySQL + toolIntentAuditSQL); err != nil {
+	if _, err := tx.Exec(schemaSQL + delegationResultSQL + sessionStateSQL + wardDeletionSQL + localPolicySQL + goalAttemptSQL + goalAttemptProviderSQL + goalAttemptVerdictSQL + synthesisAttemptSQL + researchIntentSQL + feedHistorySQL + childFeedAuditSQL + guardedChildFeedAuditSQL + mcpHistoryV2SQL + mcpHistorySQL + childMCPAuditSQL + childMCPHistorySQL + mcpRefusalSQL + retiredChildrenSQL + toolfreeChildSQL + nativeFetchHistorySQL + childNativeFetchSQL + nativeFetchRefusalSQL + nativeWardBindingSQL + controlHistorySQL + controlRefusalSQL + childControlHistorySQL + steeringReceiptSQL + wardReadHistorySQL + toolIntentAuditSQL + surfaceAssetsSQL + attachmentSchema + goalSubmissionSchema + sessionDraftSQL); err != nil {
 		_ = tx.Rollback() //nolint:errcheck // preserve the bootstrap error
 		_ = db.Close()
 		return nil, fmt.Errorf("store: bootstrap schema: %w", err)
@@ -287,6 +290,14 @@ func Open(path string) (*Store, error) {
 	if err := migrateReasoning(db); err != nil {
 		_ = db.Close()
 		return nil, err
+	}
+	if err := migrateSurface(db); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+	if err := migrateAttachments(db); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("store: migrate attachments: %w", err)
 	}
 	if err := migrateDaemonID(db); err != nil {
 		_ = db.Close()
@@ -334,12 +345,12 @@ func appendMessage(db messageWriter, m Message) (Message, error) {
 	m.CreatedAt = time.Now().UTC()
 	_, err := db.Exec(`INSERT INTO messages
 		(id, session_id, execution_id, seq, role, agent, content, reasoning, tool_calls, tool_call_id, tool_name,
-		 provider, model, prompt_tokens, completion_tokens, created_at)
+		 provider, model, prompt_tokens, completion_tokens, created_at, surface)
 		VALUES (?, ?, ?, (SELECT COALESCE(MAX(seq), 0) + 1 FROM messages WHERE session_id = ?),
-		        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		m.ID, m.SessionID, m.ExecutionID, m.SessionID,
 		m.Role, m.Agent, m.Content, nullStr(m.Reasoning), nullStr(m.ToolCalls), nullStr(m.ToolCallID), nullStr(m.ToolName),
-		nullStr(m.Provider), nullStr(m.Model), m.PromptTokens, m.CompletionTokens, fmtTime(m.CreatedAt))
+		nullStr(m.Provider), nullStr(m.Model), m.PromptTokens, m.CompletionTokens, fmtTime(m.CreatedAt), nullStr(m.Surface))
 	if err != nil {
 		return m, fmt.Errorf("store: append: %w", err)
 	}
@@ -371,7 +382,7 @@ func (s *Store) SessionUpdated(sessionID string) (string, error) {
 func (s *Store) Replay(sessionID string, afterSeq int64, limit int) ([]Message, error) {
 	rows, err := s.db.Query(`SELECT id, session_id, execution_id, seq, role, content, COALESCE(agent, ''),
 		COALESCE(reasoning, ''), COALESCE(tool_calls, ''), COALESCE(tool_call_id, ''), COALESCE(tool_name, ''),
-		COALESCE(provider, ''), COALESCE(model, ''), prompt_tokens, completion_tokens, created_at
+		COALESCE(provider, ''), COALESCE(model, ''), prompt_tokens, completion_tokens, created_at, COALESCE(surface, ''), attachment_meta, submission_id
 		FROM messages WHERE session_id = ? AND seq > ? ORDER BY seq LIMIT ?`,
 		sessionID, afterSeq, limit)
 	if err != nil {
@@ -413,11 +424,14 @@ func scanMessages(rows *sql.Rows) ([]Message, error) {
 	var out []Message
 	for rows.Next() {
 		var m Message
-		var created string
+		var created, attachmentMeta string
 		if err := rows.Scan(&m.ID, &m.SessionID, &m.ExecutionID, &m.Seq, &m.Role, &m.Content, &m.Agent,
 			&m.Reasoning, &m.ToolCalls, &m.ToolCallID, &m.ToolName, &m.Provider, &m.Model,
-			&m.PromptTokens, &m.CompletionTokens, &created); err != nil {
+			&m.PromptTokens, &m.CompletionTokens, &created, &m.Surface, &attachmentMeta, &m.SubmissionID); err != nil {
 			return nil, fmt.Errorf("store: scan: %w", err)
+		}
+		if err := readAttachmentMeta(&m, attachmentMeta); err != nil {
+			return nil, err
 		}
 		m.CreatedAt, _ = time.Parse(time.RFC3339, created)
 		out = append(out, m)

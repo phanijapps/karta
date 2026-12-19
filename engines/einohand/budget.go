@@ -89,7 +89,7 @@ const finishInstruction = `The step budget is spent and no more steps are grante
 // checkpoint asks the model; it reports the grant asked for (0 = finish),
 // the reason, and whether the reply was a decision at all. The request is
 // a model call — counted, its usage kept — and passes the context policy.
-func (e *Engine) checkpoint(ctx context.Context, in driveInput, rc runScope, history []*schema.Message, live []*schema.Message, maxSteps int, began time.Time, calls *int, totals *schemaUsage) (grant int, reason string, ok bool) {
+func (e *Engine) checkpoint(ctx context.Context, in driveInput, rc runScope, history []*schema.Message, live []*schema.Message, pending *[]steerEntry, maxSteps int, began time.Time, calls *int, totals *schemaUsage) (grant int, reason string, ok bool) {
 	msgs := compose(in.req.system, history, in.req.goal, live)
 	limit := e.inputLimit(in.provider.Name, in.req.modelID)
 	msgs = e.clearContext(ctx, in, rc, limit, msgs, nil) // junk cleared before the guard (39)
@@ -101,8 +101,21 @@ func (e *Engine) checkpoint(ctx context.Context, in driveInput, rc runScope, his
 		e.emit(ctx, rc, domain.EventAgentStep, "engine: "+err.Error())
 		return 0, "", false
 	}
+	e.emitContextEstimate(ctx, rc, in.provider.Name, in.req.modelID, limit, msgs, nil)
 	callCtx, stop := e.callContext(ctx, in.req.modelTimeout)
+	e.dispatchSteering(callCtx, rc, *pending, true)
 	resp, err := in.chatFree.Generate(callCtx, msgs)
+	if err == nil {
+		remaining := (*pending)[:0]
+		for _, entry := range *pending {
+			if entry.files.ID != "" {
+				e.steeringOutcome(callCtx, rc, entry, "confirmed")
+			} else {
+				remaining = append(remaining, entry)
+			}
+		}
+		*pending = remaining
+	}
 	stop()
 	*calls++
 	if err != nil {
@@ -147,27 +160,58 @@ func iterationsOf(raw json.RawMessage) (int, bool) {
 // finishNow is the run's last step: a tool-free request with the meter and
 // the finish instruction; its reply is the answer. False when the model
 // erred or the request cannot fit.
-func (e *Engine) finishNow(ctx context.Context, in driveInput, rc runScope, history []*schema.Message, live []*schema.Message, maxSteps int, began time.Time, calls *int, totals *schemaUsage) bool {
-	msgs := compose(in.req.system, history, in.req.goal, live)
+func (e *Engine) finishNow(ctx context.Context, in driveInput, rc runScope, run *liveRun, history []*schema.Message, live []*schema.Message, pending *[]steerEntry, maxSteps int, began time.Time, calls *int, totals *schemaUsage) bool {
+	cardStaged := run.surface != nil && run.surface.snapshot != nil
+	system, instruction := in.req.system, finishInstruction
+	if cardStaged {
+		rules, err := e.currentWardRules(in.req)
+		if err != nil {
+			e.emit(ctx, rc, domain.EventAgentStep, "engine: "+err.Error())
+			return false
+		}
+		system = withWardRules(rules, system)
+		instruction = "The result card is staged. Write the complete standalone answer now in text, including the essential findings and caveats."
+	}
+	msgs := compose(system, history, in.req.goal, live)
 	limit := e.inputLimit(in.provider.Name, in.req.modelID)
 	msgs = e.clearContext(ctx, in, rc, limit, msgs, nil) // junk cleared before the guard (39)
 	last := msgs[len(msgs)-1]
 	cp := *last
-	cp.Content = strings.TrimRight(cp.Content, "\n") + "\n\n" + meterLine(maxSteps, maxSteps, requestBytes(msgs, nil), totals, time.Since(began)) + "\n" + finishInstruction
+	cp.Content = strings.TrimRight(cp.Content, "\n") + "\n\n" + meterLine(maxSteps, maxSteps, requestBytes(msgs, nil), totals, time.Since(began)) + "\n" + instruction
 	msgs[len(msgs)-1] = &cp
 	if err := e.checkRequestFor(in.provider.Name, in.req.modelID, in.req.compaction, limit, msgs, nil); err != nil {
 		e.emit(ctx, rc, domain.EventAgentStep, "engine: "+err.Error())
 		return false
 	}
+	e.emitContextEstimate(ctx, rc, in.provider.Name, in.req.modelID, limit, msgs, nil)
 	callCtx, stop := e.callContext(ctx, in.req.modelTimeout)
+	e.dispatchSteering(callCtx, rc, *pending, false)
 	resp, err := in.chatFree.Generate(callCtx, msgs)
+	if err == nil {
+		err = callCtx.Err()
+	}
 	stop()
 	*calls++
 	if err != nil {
 		e.emit(ctx, rc, domain.EventAgentStep, "engine: final answer: "+boundTo(err.Error(), 512))
 		return false
 	}
+	if err := e.beginFinishing(run); err != nil {
+		return false
+	}
+	if len(*pending) != 0 {
+		// ctx-ok: the answer was accepted and its receipts need an independent write budget.
+		receiptCtx, stopReceipts := context.WithTimeout(context.WithoutCancel(ctx), exitBudget)
+		for _, en := range *pending {
+			e.steeringOutcome(receiptCtx, rc, en, "confirmed")
+		}
+		stopReceipts()
+		*pending = nil
+	}
 	addUsage(totals, usageOf(resp))
+	if cardStaged {
+		return run.stageSurfaceAnswer(rc, in, resp)
+	}
 	if _, err := e.appendAssistant(rc, resp.Content, "", in.provider.Name, in.req.modelID, usageOf(resp)); err != nil {
 		e.emit(ctx, rc, domain.EventAgentStep, "engine: persist assistant row: "+err.Error())
 		return false

@@ -37,5 +37,7 @@
   .left, .right { width: min(300px, calc(100vw - 2rem)); height: 100dvh; margin: 0; }
   .right { margin-left: auto; }
   .sheet { width: 100%; height: min(42rem, 85dvh); margin: auto 0 0; border-radius: var(--ds-radius-dialog) var(--ds-radius-dialog) 0 0; }
-  @media (max-width: 767px) { .settings { width: calc(100vw - 1rem); height: calc(100dvh - 1rem); border-radius: var(--ds-radius-composer); } }
+  @media (max-width:800px), (max-width:1000px) and (max-height:500px) {
+    .left, .right, .settings { width:100vw;height:var(--workspace-visible-height,100dvh);max-width:100%;margin:0;border:0;border-radius:0; }
+  }
 </style>

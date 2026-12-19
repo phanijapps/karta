@@ -214,3 +214,15 @@ func TestKeyringStoreHomeNamespace(t *testing.T) {
 func stringsContains(haystack, needle string) bool {
 	return len(haystack) >= len(needle) && haystack[0:len(needle)] == needle
 }
+
+func TestConnectorKeyringNamespaceIsDisjoint(t *testing.T) {
+	home := t.TempDir()
+	provider := NewKeyringStore(home)
+	connector := NewConnectorKeyringStore(home)
+	if provider.user("same-reference") == connector.user("same-reference") {
+		t.Fatal("connector secrets overlap model-provider entries")
+	}
+	if connector.user("same-reference") == NewConnectorKeyringStore(t.TempDir()).user("same-reference") {
+		t.Fatal("connector secrets overlap other homes")
+	}
+}

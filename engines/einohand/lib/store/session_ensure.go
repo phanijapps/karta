@@ -1,8 +1,6 @@
 package store
 
 import (
-	"database/sql"
-	"errors"
 	"fmt"
 )
 
@@ -29,26 +27,13 @@ func (s *Store) EnsureSessionShell(sessionID, typ string) error {
 	return nil
 }
 
-// CreateResearchSession persists the agent and title together with the
-// session and its root. An engine continuation only reopens the root.
-func (s *Store) CreateResearchSession(sessionID, title, agent, ward string) (err error) {
-	tx, err := s.db.Begin()
-	if err != nil {
-		return fmt.Errorf("store: begin session creation: %w", err)
-	}
-	defer func() {
-		if rollbackErr := tx.Rollback(); rollbackErr != nil && !errors.Is(rollbackErr, sql.ErrTxDone) {
-			err = errors.Join(err, fmt.Errorf("store: roll back session creation: %w", rollbackErr))
-		}
-	}()
-	if _, err := tx.Exec(`INSERT INTO sessions (id, type, created_at, title, agent, ward)
+// CreateResearchSession persists an idle research session and its assignment.
+func (s *Store) CreateResearchSession(sessionID, title, agent, ward string) error {
+	if _, err := s.db.Exec(`INSERT INTO sessions (id, type, created_at, title, agent, ward)
 		VALUES (?, 'research', ?, NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''))`, sessionID, now(), title, agent, ward); err != nil {
 		return fmt.Errorf("store: create research session: %w", err)
 	}
-	if _, err := ensureRootExecution(tx, sessionID); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return nil
 }
 
 func ensureRootExecution(db schemaExecutor, sessionID string) (string, error) {

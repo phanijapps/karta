@@ -68,7 +68,7 @@ func (s *scriptShell) Exec(ctx context.Context, argsJSON string) domain.Result {
 				return domain.Result{Err: err}
 			}
 		}
-		env = append(env, "PATH="+bin+":"+os.Getenv("PATH"), "KARTA_SOCKET="+bridge.Socket)
+		env = append(env, "PATH="+bin+":"+os.Getenv("PATH"), "KARTA_SOCKET="+bridge.Socket, "KARTA_STEP="+bridge.StepID)
 	}
 	runCtx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
@@ -109,7 +109,7 @@ while i < len(sys.argv) - 1:
     args.append(a); i += 1
 try:
     s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM); s.connect(os.environ["KARTA_SOCKET"])
-    s.sendall(json.dumps({"argv": args, "cwd": os.getcwd()}).encode())
+    s.sendall(json.dumps({"argv": args, "cwd": os.getcwd(), "step_id": os.environ.get("KARTA_STEP", "")}).encode())
     r = json.loads(s.makefile().read())
 except OSError:
     sys.stderr.write("[run_ended] the run has ended"); sys.exit(4)
@@ -462,16 +462,25 @@ func TestRefusalsNameThePresent(t *testing.T) {
 // TestBashDescriptionLeadsWithTheShell (20): the description is about
 // running commands; discovery is a side door; no refusal is advertised.
 func TestBashDescriptionLeadsWithTheShell(t *testing.T) {
-	head := toolDescription[:60]
-	if !strings.HasPrefix(toolDescription, "Run a bash command (bash -lc) in the working directory") {
-		t.Fatalf("description leads with %q", head)
+	if !strings.HasPrefix(toolDescription, "Run a Bash command or multiline script") {
+		t.Fatalf("description does not lead with the shell: %q", toolDescription)
 	}
-	for _, want := range []string{"print what you need", "inside it `karta …` reaches Karta's own capabilities", "`karta help` lists them", "`karta help VERB`", "--help", "`karta ward use NAME`"} {
+	for _, want := range []string{
+		"Combine related operations in one call",
+		"Use a separate call when you need to inspect a result",
+		"Keep routine output compact",
+		"Read a matching SKILL.md in full",
+		"invoke karta inside the script",
+		"karta help",
+		"karta help VERB",
+		"--help",
+		"karta ward use NAME",
+	} {
 		if !strings.Contains(toolDescription, want) {
 			t.Fatalf("description lacks %q:\n%s", want, toolDescription)
 		}
 	}
-	for _, no := range []string{"ward_required", "is refused", "arrives in change"} {
+	for _, no := range []string{"ward_required", "is refused", "arrives in change", "never a whole file"} {
 		if strings.Contains(toolDescription, no) {
 			t.Fatalf("description advertises a refusal: %q", no)
 		}

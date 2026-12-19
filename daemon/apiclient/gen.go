@@ -18,6 +18,144 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AgentDetailLegacySource.
+const (
+	AgentDetailLegacySourceDedicated AgentDetailLegacySource = "dedicated"
+	AgentDetailLegacySourceInline    AgentDetailLegacySource = "inline"
+	AgentDetailLegacySourceShared    AgentDetailLegacySource = "shared"
+)
+
+// Valid indicates whether the value is a known member of the AgentDetailLegacySource enum.
+func (e AgentDetailLegacySource) Valid() bool {
+	switch e {
+	case AgentDetailLegacySourceDedicated:
+		return true
+	case AgentDetailLegacySourceInline:
+		return true
+	case AgentDetailLegacySourceShared:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentDraftRequestSection.
+const (
+	AgentDraftRequestSectionGoal           AgentDraftRequestSection = "goal"
+	AgentDraftRequestSectionGuardrails     AgentDraftRequestSection = "guardrails"
+	AgentDraftRequestSectionIdentity       AgentDraftRequestSection = "identity"
+	AgentDraftRequestSectionName           AgentDraftRequestSection = "name"
+	AgentDraftRequestSectionProcedure      AgentDraftRequestSection = "procedure"
+	AgentDraftRequestSectionSoul           AgentDraftRequestSection = "soul"
+	AgentDraftRequestSectionToolsAndMemory AgentDraftRequestSection = "tools_and_memory"
+	AgentDraftRequestSectionVerification   AgentDraftRequestSection = "verification"
+	AgentDraftRequestSectionWorkflow       AgentDraftRequestSection = "workflow"
+)
+
+// Valid indicates whether the value is a known member of the AgentDraftRequestSection enum.
+func (e AgentDraftRequestSection) Valid() bool {
+	switch e {
+	case AgentDraftRequestSectionGoal:
+		return true
+	case AgentDraftRequestSectionGuardrails:
+		return true
+	case AgentDraftRequestSectionIdentity:
+		return true
+	case AgentDraftRequestSectionName:
+		return true
+	case AgentDraftRequestSectionProcedure:
+		return true
+	case AgentDraftRequestSectionSoul:
+		return true
+	case AgentDraftRequestSectionToolsAndMemory:
+		return true
+	case AgentDraftRequestSectionVerification:
+		return true
+	case AgentDraftRequestSectionWorkflow:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentPromptPreviewLegacySource.
+const (
+	AgentPromptPreviewLegacySourceDedicated AgentPromptPreviewLegacySource = "dedicated"
+	AgentPromptPreviewLegacySourceInline    AgentPromptPreviewLegacySource = "inline"
+	AgentPromptPreviewLegacySourceShared    AgentPromptPreviewLegacySource = "shared"
+)
+
+// Valid indicates whether the value is a known member of the AgentPromptPreviewLegacySource enum.
+func (e AgentPromptPreviewLegacySource) Valid() bool {
+	switch e {
+	case AgentPromptPreviewLegacySourceDedicated:
+		return true
+	case AgentPromptPreviewLegacySourceInline:
+		return true
+	case AgentPromptPreviewLegacySourceShared:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentPromptPreviewScope.
+const (
+	Authored AgentPromptPreviewScope = "authored"
+)
+
+// Valid indicates whether the value is a known member of the AgentPromptPreviewScope enum.
+func (e AgentPromptPreviewScope) Valid() bool {
+	switch e {
+	case Authored:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentPromptPreviewSoulSource.
+const (
+	AgentPromptPreviewSoulSourceAbsent     AgentPromptPreviewSoulSource = "absent"
+	AgentPromptPreviewSoulSourceInherited  AgentPromptPreviewSoulSource = "inherited"
+	AgentPromptPreviewSoulSourceInline     AgentPromptPreviewSoulSource = "inline"
+	AgentPromptPreviewSoulSourceLegacyFile AgentPromptPreviewSoulSource = "legacy_file"
+)
+
+// Valid indicates whether the value is a known member of the AgentPromptPreviewSoulSource enum.
+func (e AgentPromptPreviewSoulSource) Valid() bool {
+	switch e {
+	case AgentPromptPreviewSoulSourceAbsent:
+		return true
+	case AgentPromptPreviewSoulSourceInherited:
+		return true
+	case AgentPromptPreviewSoulSourceInline:
+		return true
+	case AgentPromptPreviewSoulSourceLegacyFile:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentPromptPreviewRequestMode.
+const (
+	AgentPromptPreviewRequestModeConfigure AgentPromptPreviewRequestMode = "configure"
+	AgentPromptPreviewRequestModeCreate    AgentPromptPreviewRequestMode = "create"
+)
+
+// Valid indicates whether the value is a known member of the AgentPromptPreviewRequestMode enum.
+func (e AgentPromptPreviewRequestMode) Valid() bool {
+	switch e {
+	case AgentPromptPreviewRequestModeConfigure:
+		return true
+	case AgentPromptPreviewRequestModeCreate:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AgentSetupAction.
 const (
 	AgentSetupActionCreate     AgentSetupAction = "create"
@@ -45,6 +183,21 @@ func (e AgentSetupAction) Valid() bool {
 	case AgentSetupActionRelink:
 		return true
 	case AgentSetupActionReplace:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentSurfaceMessageVersion.
+const (
+	N10 AgentSurfaceMessageVersion = "1.0"
+)
+
+// Valid indicates whether the value is a known member of the AgentSurfaceMessageVersion enum.
+func (e AgentSurfaceMessageVersion) Valid() bool {
+	switch e {
+	case N10:
 		return true
 	default:
 		return false
@@ -132,6 +285,54 @@ func (e AlayaToolInvokedPayloadProvenanceSource) Valid() bool {
 	}
 }
 
+// Defines values for ArtifactInteractiveInputKind.
+const (
+	Click  ArtifactInteractiveInputKind = "click"
+	Key    ArtifactInteractiveInputKind = "key"
+	Scroll ArtifactInteractiveInputKind = "scroll"
+	Text   ArtifactInteractiveInputKind = "text"
+)
+
+// Valid indicates whether the value is a known member of the ArtifactInteractiveInputKind enum.
+func (e ArtifactInteractiveInputKind) Valid() bool {
+	switch e {
+	case Click:
+		return true
+	case Key:
+		return true
+	case Scroll:
+		return true
+	case Text:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AttachmentSubmissionStatus.
+const (
+	AttachmentSubmissionStatusAccepted    AttachmentSubmissionStatus = "accepted"
+	AttachmentSubmissionStatusQueued      AttachmentSubmissionStatus = "queued"
+	AttachmentSubmissionStatusUndelivered AttachmentSubmissionStatus = "undelivered"
+	AttachmentSubmissionStatusUnknown     AttachmentSubmissionStatus = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the AttachmentSubmissionStatus enum.
+func (e AttachmentSubmissionStatus) Valid() bool {
+	switch e {
+	case AttachmentSubmissionStatusAccepted:
+		return true
+	case AttachmentSubmissionStatusQueued:
+		return true
+	case AttachmentSubmissionStatusUndelivered:
+		return true
+	case AttachmentSubmissionStatusUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ChatDeltaKind.
 const (
 	Content   ChatDeltaKind = "content"
@@ -171,6 +372,1053 @@ func (e ChatMessageRole) Valid() bool {
 	case ChatMessageRoleTool:
 		return true
 	case ChatMessageRoleUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ComponentMutationOperation.
+const (
+	PublishComponentLayout ComponentMutationOperation = "publish"
+	RetireComponentLayout  ComponentMutationOperation = "retire"
+	SaveComponentLayout    ComponentMutationOperation = "save"
+)
+
+// Valid indicates whether the value is a known member of the ComponentMutationOperation enum.
+func (e ComponentMutationOperation) Valid() bool {
+	switch e {
+	case PublishComponentLayout:
+		return true
+	case RetireComponentLayout:
+		return true
+	case SaveComponentLayout:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorActivationBlocker.
+const (
+	ListenerUnavailable ConnectorActivationBlocker = "listener_unavailable"
+	OperatorManaged     ConnectorActivationBlocker = "operator_managed"
+	PlatformUnsupported ConnectorActivationBlocker = "platform_unsupported"
+	RuntimeUnavailable  ConnectorActivationBlocker = "runtime_unavailable"
+	SetupRequired       ConnectorActivationBlocker = "setup_required"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorActivationBlocker enum.
+func (e ConnectorActivationBlocker) Valid() bool {
+	switch e {
+	case ListenerUnavailable:
+		return true
+	case OperatorManaged:
+		return true
+	case PlatformUnsupported:
+		return true
+	case RuntimeUnavailable:
+		return true
+	case SetupRequired:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorActivationErrorCode.
+const (
+	ConnectorActivationErrorCodeConnectorActivationBlocked      ConnectorActivationErrorCode = "connector_activation_blocked"
+	ConnectorActivationErrorCodeConnectorActivationFailed       ConnectorActivationErrorCode = "connector_activation_failed"
+	ConnectorActivationErrorCodeConnectorIntegrityFailed        ConnectorActivationErrorCode = "connector_integrity_failed"
+	ConnectorActivationErrorCodeConnectorResumeIdentityRequired ConnectorActivationErrorCode = "connector_resume_identity_required"
+	ConnectorActivationErrorCodeInvalidRequest                  ConnectorActivationErrorCode = "invalid_request"
+	ConnectorActivationErrorCodeUnavailable                     ConnectorActivationErrorCode = "unavailable"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorActivationErrorCode enum.
+func (e ConnectorActivationErrorCode) Valid() bool {
+	switch e {
+	case ConnectorActivationErrorCodeConnectorActivationBlocked:
+		return true
+	case ConnectorActivationErrorCodeConnectorActivationFailed:
+		return true
+	case ConnectorActivationErrorCodeConnectorIntegrityFailed:
+		return true
+	case ConnectorActivationErrorCodeConnectorResumeIdentityRequired:
+		return true
+	case ConnectorActivationErrorCodeInvalidRequest:
+		return true
+	case ConnectorActivationErrorCodeUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorActivationOfferRuntime.
+const (
+	ConnectorActivationOfferRuntimeNative ConnectorActivationOfferRuntime = "native"
+	ConnectorActivationOfferRuntimeNode   ConnectorActivationOfferRuntime = "node"
+	ConnectorActivationOfferRuntimePython ConnectorActivationOfferRuntime = "python"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorActivationOfferRuntime enum.
+func (e ConnectorActivationOfferRuntime) Valid() bool {
+	switch e {
+	case ConnectorActivationOfferRuntimeNative:
+		return true
+	case ConnectorActivationOfferRuntimeNode:
+		return true
+	case ConnectorActivationOfferRuntimePython:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorApprovedSourceKind.
+const (
+	Git ConnectorApprovedSourceKind = "git"
+	Zip ConnectorApprovedSourceKind = "zip"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorApprovedSourceKind enum.
+func (e ConnectorApprovedSourceKind) Valid() bool {
+	switch e {
+	case Git:
+		return true
+	case Zip:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorAvailabilityReason.
+const (
+	ConnectorAvailabilityReasonAppPaused              ConnectorAvailabilityReason = "app_paused"
+	ConnectorAvailabilityReasonAuthorizationRequired  ConnectorAvailabilityReason = "authorization_required"
+	ConnectorAvailabilityReasonCapabilityUnnegotiated ConnectorAvailabilityReason = "capability_unnegotiated"
+	ConnectorAvailabilityReasonConnectionDisabled     ConnectorAvailabilityReason = "connection_disabled"
+	ConnectorAvailabilityReasonConnectionRetired      ConnectorAvailabilityReason = "connection_retired"
+	ConnectorAvailabilityReasonListenerOff            ConnectorAvailabilityReason = "listener_off"
+	ConnectorAvailabilityReasonRouteDisabled          ConnectorAvailabilityReason = "route_disabled"
+	ConnectorAvailabilityReasonScopeNotGranted        ConnectorAvailabilityReason = "scope_not_granted"
+	ConnectorAvailabilityReasonUnknown                ConnectorAvailabilityReason = "unknown"
+	ConnectorAvailabilityReasonWorkerUnannounced      ConnectorAvailabilityReason = "worker_unannounced"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorAvailabilityReason enum.
+func (e ConnectorAvailabilityReason) Valid() bool {
+	switch e {
+	case ConnectorAvailabilityReasonAppPaused:
+		return true
+	case ConnectorAvailabilityReasonAuthorizationRequired:
+		return true
+	case ConnectorAvailabilityReasonCapabilityUnnegotiated:
+		return true
+	case ConnectorAvailabilityReasonConnectionDisabled:
+		return true
+	case ConnectorAvailabilityReasonConnectionRetired:
+		return true
+	case ConnectorAvailabilityReasonListenerOff:
+		return true
+	case ConnectorAvailabilityReasonRouteDisabled:
+		return true
+	case ConnectorAvailabilityReasonScopeNotGranted:
+		return true
+	case ConnectorAvailabilityReasonUnknown:
+		return true
+	case ConnectorAvailabilityReasonWorkerUnannounced:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorAvailabilityStatus.
+const (
+	ConnectorAvailabilityStatusBlocked    ConnectorAvailabilityStatus = "blocked"
+	ConnectorAvailabilityStatusConfigured ConnectorAvailabilityStatus = "configured"
+	ConnectorAvailabilityStatusEligible   ConnectorAvailabilityStatus = "eligible"
+	ConnectorAvailabilityStatusUnknown    ConnectorAvailabilityStatus = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorAvailabilityStatus enum.
+func (e ConnectorAvailabilityStatus) Valid() bool {
+	switch e {
+	case ConnectorAvailabilityStatusBlocked:
+		return true
+	case ConnectorAvailabilityStatusConfigured:
+		return true
+	case ConnectorAvailabilityStatusEligible:
+		return true
+	case ConnectorAvailabilityStatusUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorCapabilityCatalogSource.
+const (
+	Registration    ConnectorCapabilityCatalogSource = "registration"
+	ReviewedPackage ConnectorCapabilityCatalogSource = "reviewed_package"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorCapabilityCatalogSource enum.
+func (e ConnectorCapabilityCatalogSource) Valid() bool {
+	switch e {
+	case Registration:
+		return true
+	case ReviewedPackage:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorConfigurationStatus.
+const (
+	ConnectorConfigurationStatusComplete    ConnectorConfigurationStatus = "complete"
+	ConnectorConfigurationStatusIncomplete  ConnectorConfigurationStatus = "incomplete"
+	ConnectorConfigurationStatusNotRequired ConnectorConfigurationStatus = "not_required"
+	ConnectorConfigurationStatusUnknown     ConnectorConfigurationStatus = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorConfigurationStatus enum.
+func (e ConnectorConfigurationStatus) Valid() bool {
+	switch e {
+	case ConnectorConfigurationStatusComplete:
+		return true
+	case ConnectorConfigurationStatusIncomplete:
+		return true
+	case ConnectorConfigurationStatusNotRequired:
+		return true
+	case ConnectorConfigurationStatusUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorDeclaredActionEffect.
+const (
+	Read  ConnectorDeclaredActionEffect = "read"
+	Write ConnectorDeclaredActionEffect = "write"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorDeclaredActionEffect enum.
+func (e ConnectorDeclaredActionEffect) Valid() bool {
+	switch e {
+	case Read:
+		return true
+	case Write:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorInventoryAppGuideStatus.
+const (
+	ConnectorInventoryAppGuideStatusAvailable   ConnectorInventoryAppGuideStatus = "available"
+	ConnectorInventoryAppGuideStatusChanged     ConnectorInventoryAppGuideStatus = "changed"
+	ConnectorInventoryAppGuideStatusLegacy      ConnectorInventoryAppGuideStatus = "legacy"
+	ConnectorInventoryAppGuideStatusMissing     ConnectorInventoryAppGuideStatus = "missing"
+	ConnectorInventoryAppGuideStatusUnavailable ConnectorInventoryAppGuideStatus = "unavailable"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorInventoryAppGuideStatus enum.
+func (e ConnectorInventoryAppGuideStatus) Valid() bool {
+	switch e {
+	case ConnectorInventoryAppGuideStatusAvailable:
+		return true
+	case ConnectorInventoryAppGuideStatusChanged:
+		return true
+	case ConnectorInventoryAppGuideStatusLegacy:
+		return true
+	case ConnectorInventoryAppGuideStatusMissing:
+		return true
+	case ConnectorInventoryAppGuideStatusUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorInventoryAppSourceIntegrity.
+const (
+	ConnectorInventoryAppSourceIntegrityChanged     ConnectorInventoryAppSourceIntegrity = "changed"
+	ConnectorInventoryAppSourceIntegrityLegacy      ConnectorInventoryAppSourceIntegrity = "legacy"
+	ConnectorInventoryAppSourceIntegrityUnavailable ConnectorInventoryAppSourceIntegrity = "unavailable"
+	ConnectorInventoryAppSourceIntegrityVerified    ConnectorInventoryAppSourceIntegrity = "verified"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorInventoryAppSourceIntegrity enum.
+func (e ConnectorInventoryAppSourceIntegrity) Valid() bool {
+	switch e {
+	case ConnectorInventoryAppSourceIntegrityChanged:
+		return true
+	case ConnectorInventoryAppSourceIntegrityLegacy:
+		return true
+	case ConnectorInventoryAppSourceIntegrityUnavailable:
+		return true
+	case ConnectorInventoryAppSourceIntegrityVerified:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorInventoryConnectionAuthorization.
+const (
+	ConnectorInventoryConnectionAuthorizationExpired           ConnectorInventoryConnectionAuthorization = "expired"
+	ConnectorInventoryConnectionAuthorizationLinked            ConnectorInventoryConnectionAuthorization = "linked"
+	ConnectorInventoryConnectionAuthorizationReconnectRequired ConnectorInventoryConnectionAuthorization = "reconnect_required"
+	ConnectorInventoryConnectionAuthorizationRevoked           ConnectorInventoryConnectionAuthorization = "revoked"
+	ConnectorInventoryConnectionAuthorizationUnlinked          ConnectorInventoryConnectionAuthorization = "unlinked"
+	ConnectorInventoryConnectionAuthorizationUnmanaged         ConnectorInventoryConnectionAuthorization = "unmanaged"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorInventoryConnectionAuthorization enum.
+func (e ConnectorInventoryConnectionAuthorization) Valid() bool {
+	switch e {
+	case ConnectorInventoryConnectionAuthorizationExpired:
+		return true
+	case ConnectorInventoryConnectionAuthorizationLinked:
+		return true
+	case ConnectorInventoryConnectionAuthorizationReconnectRequired:
+		return true
+	case ConnectorInventoryConnectionAuthorizationRevoked:
+		return true
+	case ConnectorInventoryConnectionAuthorizationUnlinked:
+		return true
+	case ConnectorInventoryConnectionAuthorizationUnmanaged:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorInventoryConnectionEventSource.
+const (
+	ConnectorInventoryConnectionEventSourceUnconfigured ConnectorInventoryConnectionEventSource = "unconfigured"
+	ConnectorInventoryConnectionEventSourceUnmanaged    ConnectorInventoryConnectionEventSource = "unmanaged"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorInventoryConnectionEventSource enum.
+func (e ConnectorInventoryConnectionEventSource) Valid() bool {
+	switch e {
+	case ConnectorInventoryConnectionEventSourceUnconfigured:
+		return true
+	case ConnectorInventoryConnectionEventSourceUnmanaged:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorInventoryConnectionWorkerStatus.
+const (
+	ConnectorInventoryConnectionWorkerStatusAwaitingAnnouncement ConnectorInventoryConnectionWorkerStatus = "awaiting_announcement"
+	ConnectorInventoryConnectionWorkerStatusDisabled             ConnectorInventoryConnectionWorkerStatus = "disabled"
+	ConnectorInventoryConnectionWorkerStatusListenerOff          ConnectorInventoryConnectionWorkerStatus = "listener_off"
+	ConnectorInventoryConnectionWorkerStatusManifestReceived     ConnectorInventoryConnectionWorkerStatus = "manifest_received"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorInventoryConnectionWorkerStatus enum.
+func (e ConnectorInventoryConnectionWorkerStatus) Valid() bool {
+	switch e {
+	case ConnectorInventoryConnectionWorkerStatusAwaitingAnnouncement:
+		return true
+	case ConnectorInventoryConnectionWorkerStatusDisabled:
+		return true
+	case ConnectorInventoryConnectionWorkerStatusListenerOff:
+		return true
+	case ConnectorInventoryConnectionWorkerStatusManifestReceived:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorInventoryRouteReplyMode.
+const (
+	ConnectorInventoryRouteReplyModeNone       ConnectorInventoryRouteReplyMode = "none"
+	ConnectorInventoryRouteReplyModeSameOrigin ConnectorInventoryRouteReplyMode = "same_origin"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorInventoryRouteReplyMode enum.
+func (e ConnectorInventoryRouteReplyMode) Valid() bool {
+	switch e {
+	case ConnectorInventoryRouteReplyModeNone:
+		return true
+	case ConnectorInventoryRouteReplyModeSameOrigin:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorInventoryRouteSessionPolicy.
+const (
+	PerOrigin ConnectorInventoryRouteSessionPolicy = "per_origin"
+	PerSender ConnectorInventoryRouteSessionPolicy = "per_sender"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorInventoryRouteSessionPolicy enum.
+func (e ConnectorInventoryRouteSessionPolicy) Valid() bool {
+	switch e {
+	case PerOrigin:
+		return true
+	case PerSender:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorLifecycleAction.
+const (
+	Disable    ConnectorLifecycleAction = "disable"
+	Disconnect ConnectorLifecycleAction = "disconnect"
+	Enable     ConnectorLifecycleAction = "enable"
+	Purge      ConnectorLifecycleAction = "purge"
+	RemoveApp  ConnectorLifecycleAction = "remove_app"
+	Uninstall  ConnectorLifecycleAction = "uninstall"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorLifecycleAction enum.
+func (e ConnectorLifecycleAction) Valid() bool {
+	switch e {
+	case Disable:
+		return true
+	case Disconnect:
+		return true
+	case Enable:
+		return true
+	case Purge:
+		return true
+	case RemoveApp:
+		return true
+	case Uninstall:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorLifecycleCleanupStatus.
+const (
+	ConnectorLifecycleCleanupStatusCleanupPending        ConnectorLifecycleCleanupStatus = "cleanup_pending"
+	ConnectorLifecycleCleanupStatusCompleted             ConnectorLifecycleCleanupStatus = "completed"
+	ConnectorLifecycleCleanupStatusManualCleanupRequired ConnectorLifecycleCleanupStatus = "manual_cleanup_required"
+	ConnectorLifecycleCleanupStatusNotRequested          ConnectorLifecycleCleanupStatus = "not_requested"
+	ConnectorLifecycleCleanupStatusSharedRetained        ConnectorLifecycleCleanupStatus = "shared_retained"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorLifecycleCleanupStatus enum.
+func (e ConnectorLifecycleCleanupStatus) Valid() bool {
+	switch e {
+	case ConnectorLifecycleCleanupStatusCleanupPending:
+		return true
+	case ConnectorLifecycleCleanupStatusCompleted:
+		return true
+	case ConnectorLifecycleCleanupStatusManualCleanupRequired:
+		return true
+	case ConnectorLifecycleCleanupStatusNotRequested:
+		return true
+	case ConnectorLifecycleCleanupStatusSharedRetained:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorLifecycleEvidenceOutcome.
+const (
+	ConnectorLifecycleEvidenceOutcomeConfirmedSucceeded ConnectorLifecycleEvidenceOutcome = "confirmed_succeeded"
+	ConnectorLifecycleEvidenceOutcomeConfirmedUnsent    ConnectorLifecycleEvidenceOutcome = "confirmed_unsent"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorLifecycleEvidenceOutcome enum.
+func (e ConnectorLifecycleEvidenceOutcome) Valid() bool {
+	switch e {
+	case ConnectorLifecycleEvidenceOutcomeConfirmedSucceeded:
+		return true
+	case ConnectorLifecycleEvidenceOutcomeConfirmedUnsent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorLifecycleOperationLocalStatus.
+const (
+	Applied ConnectorLifecycleOperationLocalStatus = "applied"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorLifecycleOperationLocalStatus enum.
+func (e ConnectorLifecycleOperationLocalStatus) Valid() bool {
+	switch e {
+	case Applied:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorLifecycleScope.
+const (
+	App        ConnectorLifecycleScope = "app"
+	Connection ConnectorLifecycleScope = "connection"
+	Launch     ConnectorLifecycleScope = "launch"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorLifecycleScope enum.
+func (e ConnectorLifecycleScope) Valid() bool {
+	switch e {
+	case App:
+		return true
+	case Connection:
+		return true
+	case Launch:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorMobileApprovalState.
+const (
+	ConnectorMobileApprovalStateApproved ConnectorMobileApprovalState = "approved"
+	ConnectorMobileApprovalStateNone     ConnectorMobileApprovalState = "none"
+	ConnectorMobileApprovalStatePending  ConnectorMobileApprovalState = "pending"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorMobileApprovalState enum.
+func (e ConnectorMobileApprovalState) Valid() bool {
+	switch e {
+	case ConnectorMobileApprovalStateApproved:
+		return true
+	case ConnectorMobileApprovalStateNone:
+		return true
+	case ConnectorMobileApprovalStatePending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorPackageReviewActivationResult.
+const (
+	ConnectorPackageReviewActivationResultEnabled ConnectorPackageReviewActivationResult = "enabled"
+	ConnectorPackageReviewActivationResultFailed  ConnectorPackageReviewActivationResult = "failed"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorPackageReviewActivationResult enum.
+func (e ConnectorPackageReviewActivationResult) Valid() bool {
+	switch e {
+	case ConnectorPackageReviewActivationResultEnabled:
+		return true
+	case ConnectorPackageReviewActivationResultFailed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorPackageReviewRuntime.
+const (
+	ConnectorPackageReviewRuntimeNative ConnectorPackageReviewRuntime = "native"
+	ConnectorPackageReviewRuntimeNode   ConnectorPackageReviewRuntime = "node"
+	ConnectorPackageReviewRuntimePython ConnectorPackageReviewRuntime = "python"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorPackageReviewRuntime enum.
+func (e ConnectorPackageReviewRuntime) Valid() bool {
+	switch e {
+	case ConnectorPackageReviewRuntimeNative:
+		return true
+	case ConnectorPackageReviewRuntimeNode:
+		return true
+	case ConnectorPackageReviewRuntimePython:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorResumeStatusState.
+const (
+	ConnectorResumeStatusStateAttentionRequired ConnectorResumeStatusState = "attention_required"
+	ConnectorResumeStatusStatePaused            ConnectorResumeStatusState = "paused"
+	ConnectorResumeStatusStateReady             ConnectorResumeStatusState = "ready"
+	ConnectorResumeStatusStateRetryWait         ConnectorResumeStatusState = "retry_wait"
+	ConnectorResumeStatusStateStarting          ConnectorResumeStatusState = "starting"
+	ConnectorResumeStatusStateStopped           ConnectorResumeStatusState = "stopped"
+	ConnectorResumeStatusStateStopping          ConnectorResumeStatusState = "stopping"
+	ConnectorResumeStatusStateTemporary         ConnectorResumeStatusState = "temporary"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorResumeStatusState enum.
+func (e ConnectorResumeStatusState) Valid() bool {
+	switch e {
+	case ConnectorResumeStatusStateAttentionRequired:
+		return true
+	case ConnectorResumeStatusStatePaused:
+		return true
+	case ConnectorResumeStatusStateReady:
+		return true
+	case ConnectorResumeStatusStateRetryWait:
+		return true
+	case ConnectorResumeStatusStateStarting:
+		return true
+	case ConnectorResumeStatusStateStopped:
+		return true
+	case ConnectorResumeStatusStateStopping:
+		return true
+	case ConnectorResumeStatusStateTemporary:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorSetupViewAuthorization.
+const (
+	ConnectorSetupViewAuthorizationExpired           ConnectorSetupViewAuthorization = "expired"
+	ConnectorSetupViewAuthorizationLinked            ConnectorSetupViewAuthorization = "linked"
+	ConnectorSetupViewAuthorizationReconnectRequired ConnectorSetupViewAuthorization = "reconnect_required"
+	ConnectorSetupViewAuthorizationRevoked           ConnectorSetupViewAuthorization = "revoked"
+	ConnectorSetupViewAuthorizationUnlinked          ConnectorSetupViewAuthorization = "unlinked"
+	ConnectorSetupViewAuthorizationUnmanaged         ConnectorSetupViewAuthorization = "unmanaged"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorSetupViewAuthorization enum.
+func (e ConnectorSetupViewAuthorization) Valid() bool {
+	switch e {
+	case ConnectorSetupViewAuthorizationExpired:
+		return true
+	case ConnectorSetupViewAuthorizationLinked:
+		return true
+	case ConnectorSetupViewAuthorizationReconnectRequired:
+		return true
+	case ConnectorSetupViewAuthorizationRevoked:
+		return true
+	case ConnectorSetupViewAuthorizationUnlinked:
+		return true
+	case ConnectorSetupViewAuthorizationUnmanaged:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorSetupViewEventSource.
+const (
+	ConnectorSetupViewEventSourceUnconfigured ConnectorSetupViewEventSource = "unconfigured"
+	ConnectorSetupViewEventSourceUnmanaged    ConnectorSetupViewEventSource = "unmanaged"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorSetupViewEventSource enum.
+func (e ConnectorSetupViewEventSource) Valid() bool {
+	switch e {
+	case ConnectorSetupViewEventSourceUnconfigured:
+		return true
+	case ConnectorSetupViewEventSourceUnmanaged:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorSetupViewSecrets.
+const (
+	ConnectorSetupViewSecretsConfigured ConnectorSetupViewSecrets = "configured"
+	ConnectorSetupViewSecretsMissing    ConnectorSetupViewSecrets = "missing"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorSetupViewSecrets enum.
+func (e ConnectorSetupViewSecrets) Valid() bool {
+	switch e {
+	case ConnectorSetupViewSecretsConfigured:
+		return true
+	case ConnectorSetupViewSecretsMissing:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorSummaryRuntimeState.
+const (
+	ConnectorSummaryRuntimeStateAttentionRequired ConnectorSummaryRuntimeState = "attention_required"
+	ConnectorSummaryRuntimeStatePaused            ConnectorSummaryRuntimeState = "paused"
+	ConnectorSummaryRuntimeStateReady             ConnectorSummaryRuntimeState = "ready"
+	ConnectorSummaryRuntimeStateRetryWait         ConnectorSummaryRuntimeState = "retry_wait"
+	ConnectorSummaryRuntimeStateStarting          ConnectorSummaryRuntimeState = "starting"
+	ConnectorSummaryRuntimeStateStopped           ConnectorSummaryRuntimeState = "stopped"
+	ConnectorSummaryRuntimeStateStopping          ConnectorSummaryRuntimeState = "stopping"
+	ConnectorSummaryRuntimeStateTemporary         ConnectorSummaryRuntimeState = "temporary"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorSummaryRuntimeState enum.
+func (e ConnectorSummaryRuntimeState) Valid() bool {
+	switch e {
+	case ConnectorSummaryRuntimeStateAttentionRequired:
+		return true
+	case ConnectorSummaryRuntimeStatePaused:
+		return true
+	case ConnectorSummaryRuntimeStateReady:
+		return true
+	case ConnectorSummaryRuntimeStateRetryWait:
+		return true
+	case ConnectorSummaryRuntimeStateStarting:
+		return true
+	case ConnectorSummaryRuntimeStateStopped:
+		return true
+	case ConnectorSummaryRuntimeStateStopping:
+		return true
+	case ConnectorSummaryRuntimeStateTemporary:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorUxMetadataCategory.
+const (
+	ConnectorUxMetadataCategoryActivity      ConnectorUxMetadataCategory = "activity"
+	ConnectorUxMetadataCategoryAutomation    ConnectorUxMetadataCategory = "automation"
+	ConnectorUxMetadataCategoryCommunication ConnectorUxMetadataCategory = "communication"
+	ConnectorUxMetadataCategoryData          ConnectorUxMetadataCategory = "data"
+	ConnectorUxMetadataCategoryOther         ConnectorUxMetadataCategory = "other"
+	ConnectorUxMetadataCategoryProductivity  ConnectorUxMetadataCategory = "productivity"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorUxMetadataCategory enum.
+func (e ConnectorUxMetadataCategory) Valid() bool {
+	switch e {
+	case ConnectorUxMetadataCategoryActivity:
+		return true
+	case ConnectorUxMetadataCategoryAutomation:
+		return true
+	case ConnectorUxMetadataCategoryCommunication:
+		return true
+	case ConnectorUxMetadataCategoryData:
+		return true
+	case ConnectorUxMetadataCategoryOther:
+		return true
+	case ConnectorUxMetadataCategoryProductivity:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorUxMetadataIcon.
+const (
+	ConnectorUxMetadataIconActivity  ConnectorUxMetadataIcon = "activity"
+	ConnectorUxMetadataIconCalendar  ConnectorUxMetadataIcon = "calendar"
+	ConnectorUxMetadataIconConnector ConnectorUxMetadataIcon = "connector"
+	ConnectorUxMetadataIconDatabase  ConnectorUxMetadataIcon = "database"
+	ConnectorUxMetadataIconDocument  ConnectorUxMetadataIcon = "document"
+	ConnectorUxMetadataIconMail      ConnectorUxMetadataIcon = "mail"
+	ConnectorUxMetadataIconMessage   ConnectorUxMetadataIcon = "message"
+	ConnectorUxMetadataIconWebhook   ConnectorUxMetadataIcon = "webhook"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorUxMetadataIcon enum.
+func (e ConnectorUxMetadataIcon) Valid() bool {
+	switch e {
+	case ConnectorUxMetadataIconActivity:
+		return true
+	case ConnectorUxMetadataIconCalendar:
+		return true
+	case ConnectorUxMetadataIconConnector:
+		return true
+	case ConnectorUxMetadataIconDatabase:
+		return true
+	case ConnectorUxMetadataIconDocument:
+		return true
+	case ConnectorUxMetadataIconMail:
+		return true
+	case ConnectorUxMetadataIconMessage:
+		return true
+	case ConnectorUxMetadataIconWebhook:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorUxMetadataSchemaVersion.
+const (
+	ConnectorUxMetadataSchemaVersionN1 ConnectorUxMetadataSchemaVersion = 1
+)
+
+// Valid indicates whether the value is a known member of the ConnectorUxMetadataSchemaVersion enum.
+func (e ConnectorUxMetadataSchemaVersion) Valid() bool {
+	switch e {
+	case ConnectorUxMetadataSchemaVersionN1:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorWorkerEventType.
+const (
+	MessageReceived ConnectorWorkerEventType = "message.received"
+	ResourceChanged ConnectorWorkerEventType = "resource.changed"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorWorkerEventType enum.
+func (e ConnectorWorkerEventType) Valid() bool {
+	switch e {
+	case MessageReceived:
+		return true
+	case ResourceChanged:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorWorkerJobKind.
+const (
+	Action ConnectorWorkerJobKind = "action"
+	Reply  ConnectorWorkerJobKind = "reply"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorWorkerJobKind enum.
+func (e ConnectorWorkerJobKind) Valid() bool {
+	switch e {
+	case Action:
+		return true
+	case Reply:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorWorkerJobStatusStatus.
+const (
+	ConnectorWorkerJobStatusStatusBegun     ConnectorWorkerJobStatusStatus = "begun"
+	ConnectorWorkerJobStatusStatusCancelled ConnectorWorkerJobStatusStatus = "cancelled"
+	ConnectorWorkerJobStatusStatusFailed    ConnectorWorkerJobStatusStatus = "failed"
+	ConnectorWorkerJobStatusStatusLeased    ConnectorWorkerJobStatusStatus = "leased"
+	ConnectorWorkerJobStatusStatusQueued    ConnectorWorkerJobStatusStatus = "queued"
+	ConnectorWorkerJobStatusStatusSucceeded ConnectorWorkerJobStatusStatus = "succeeded"
+	ConnectorWorkerJobStatusStatusUnknown   ConnectorWorkerJobStatusStatus = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorWorkerJobStatusStatus enum.
+func (e ConnectorWorkerJobStatusStatus) Valid() bool {
+	switch e {
+	case ConnectorWorkerJobStatusStatusBegun:
+		return true
+	case ConnectorWorkerJobStatusStatusCancelled:
+		return true
+	case ConnectorWorkerJobStatusStatusFailed:
+		return true
+	case ConnectorWorkerJobStatusStatusLeased:
+		return true
+	case ConnectorWorkerJobStatusStatusQueued:
+		return true
+	case ConnectorWorkerJobStatusStatusSucceeded:
+		return true
+	case ConnectorWorkerJobStatusStatusUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorWorkerLeaseMode.
+const (
+	Execute   ConnectorWorkerLeaseMode = "execute"
+	Reconcile ConnectorWorkerLeaseMode = "reconcile"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorWorkerLeaseMode enum.
+func (e ConnectorWorkerLeaseMode) Valid() bool {
+	switch e {
+	case Execute:
+		return true
+	case Reconcile:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorWorkerProblemCode.
+const (
+	ConnectorWorkerProblemCodeAmbiguousRoute       ConnectorWorkerProblemCode = "ambiguous_route"
+	ConnectorWorkerProblemCodeBackpressure         ConnectorWorkerProblemCode = "backpressure"
+	ConnectorWorkerProblemCodeClaimExpired         ConnectorWorkerProblemCode = "claim_expired"
+	ConnectorWorkerProblemCodeForbidden            ConnectorWorkerProblemCode = "forbidden"
+	ConnectorWorkerProblemCodeIdempotencyConflict  ConnectorWorkerProblemCode = "idempotency_conflict"
+	ConnectorWorkerProblemCodeInvalidInput         ConnectorWorkerProblemCode = "invalid_input"
+	ConnectorWorkerProblemCodeNotFound             ConnectorWorkerProblemCode = "not_found"
+	ConnectorWorkerProblemCodePayloadTooLarge      ConnectorWorkerProblemCode = "payload_too_large"
+	ConnectorWorkerProblemCodeRouteNotAllowed      ConnectorWorkerProblemCode = "route_not_allowed"
+	ConnectorWorkerProblemCodeStaleLease           ConnectorWorkerProblemCode = "stale_lease"
+	ConnectorWorkerProblemCodeUnauthenticated      ConnectorWorkerProblemCode = "unauthenticated"
+	ConnectorWorkerProblemCodeUnavailable          ConnectorWorkerProblemCode = "unavailable"
+	ConnectorWorkerProblemCodeUnsupportedMediaType ConnectorWorkerProblemCode = "unsupported_media_type"
+	ConnectorWorkerProblemCodeUnsupportedVersion   ConnectorWorkerProblemCode = "unsupported_version"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorWorkerProblemCode enum.
+func (e ConnectorWorkerProblemCode) Valid() bool {
+	switch e {
+	case ConnectorWorkerProblemCodeAmbiguousRoute:
+		return true
+	case ConnectorWorkerProblemCodeBackpressure:
+		return true
+	case ConnectorWorkerProblemCodeClaimExpired:
+		return true
+	case ConnectorWorkerProblemCodeForbidden:
+		return true
+	case ConnectorWorkerProblemCodeIdempotencyConflict:
+		return true
+	case ConnectorWorkerProblemCodeInvalidInput:
+		return true
+	case ConnectorWorkerProblemCodeNotFound:
+		return true
+	case ConnectorWorkerProblemCodePayloadTooLarge:
+		return true
+	case ConnectorWorkerProblemCodeRouteNotAllowed:
+		return true
+	case ConnectorWorkerProblemCodeStaleLease:
+		return true
+	case ConnectorWorkerProblemCodeUnauthenticated:
+		return true
+	case ConnectorWorkerProblemCodeUnavailable:
+		return true
+	case ConnectorWorkerProblemCodeUnsupportedMediaType:
+		return true
+	case ConnectorWorkerProblemCodeUnsupportedVersion:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorWorkerReceiptStatus.
+const (
+	ConnectorWorkerReceiptStatusCancelled   ConnectorWorkerReceiptStatus = "cancelled"
+	ConnectorWorkerReceiptStatusCompleted   ConnectorWorkerReceiptStatus = "completed"
+	ConnectorWorkerReceiptStatusFailed      ConnectorWorkerReceiptStatus = "failed"
+	ConnectorWorkerReceiptStatusIgnored     ConnectorWorkerReceiptStatus = "ignored"
+	ConnectorWorkerReceiptStatusInterrupted ConnectorWorkerReceiptStatus = "interrupted"
+	ConnectorWorkerReceiptStatusQueued      ConnectorWorkerReceiptStatus = "queued"
+	ConnectorWorkerReceiptStatusRunning     ConnectorWorkerReceiptStatus = "running"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorWorkerReceiptStatus enum.
+func (e ConnectorWorkerReceiptStatus) Valid() bool {
+	switch e {
+	case ConnectorWorkerReceiptStatusCancelled:
+		return true
+	case ConnectorWorkerReceiptStatusCompleted:
+		return true
+	case ConnectorWorkerReceiptStatusFailed:
+		return true
+	case ConnectorWorkerReceiptStatusIgnored:
+		return true
+	case ConnectorWorkerReceiptStatusInterrupted:
+		return true
+	case ConnectorWorkerReceiptStatusQueued:
+		return true
+	case ConnectorWorkerReceiptStatusRunning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorWorkerReconciliationOutcome.
+const (
+	ConnectorWorkerReconciliationOutcomeConfirmedSucceeded ConnectorWorkerReconciliationOutcome = "confirmed_succeeded"
+	ConnectorWorkerReconciliationOutcomeConfirmedUnsent    ConnectorWorkerReconciliationOutcome = "confirmed_unsent"
+	ConnectorWorkerReconciliationOutcomeInconclusive       ConnectorWorkerReconciliationOutcome = "inconclusive"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorWorkerReconciliationOutcome enum.
+func (e ConnectorWorkerReconciliationOutcome) Valid() bool {
+	switch e {
+	case ConnectorWorkerReconciliationOutcomeConfirmedSucceeded:
+		return true
+	case ConnectorWorkerReconciliationOutcomeConfirmedUnsent:
+		return true
+	case ConnectorWorkerReconciliationOutcomeInconclusive:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorWorkerResourceEventDataChange.
+const (
+	ConnectorWorkerResourceEventDataChangeCreated ConnectorWorkerResourceEventDataChange = "created"
+	ConnectorWorkerResourceEventDataChangeDeleted ConnectorWorkerResourceEventDataChange = "deleted"
+	ConnectorWorkerResourceEventDataChangeUpdated ConnectorWorkerResourceEventDataChange = "updated"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorWorkerResourceEventDataChange enum.
+func (e ConnectorWorkerResourceEventDataChange) Valid() bool {
+	switch e {
+	case ConnectorWorkerResourceEventDataChangeCreated:
+		return true
+	case ConnectorWorkerResourceEventDataChangeDeleted:
+		return true
+	case ConnectorWorkerResourceEventDataChangeUpdated:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorWorkerResultOutcome.
+const (
+	ConnectorWorkerResultOutcomeFailed    ConnectorWorkerResultOutcome = "failed"
+	ConnectorWorkerResultOutcomeRetryable ConnectorWorkerResultOutcome = "retryable"
+	ConnectorWorkerResultOutcomeSucceeded ConnectorWorkerResultOutcome = "succeeded"
+	ConnectorWorkerResultOutcomeUnknown   ConnectorWorkerResultOutcome = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorWorkerResultOutcome enum.
+func (e ConnectorWorkerResultOutcome) Valid() bool {
+	switch e {
+	case ConnectorWorkerResultOutcomeFailed:
+		return true
+	case ConnectorWorkerResultOutcomeRetryable:
+		return true
+	case ConnectorWorkerResultOutcomeSucceeded:
+		return true
+	case ConnectorWorkerResultOutcomeUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorWorkerSelfProtocolVersion.
+const (
+	ConnectorWorkerSelfProtocolVersionN1 ConnectorWorkerSelfProtocolVersion = 1
+)
+
+// Valid indicates whether the value is a known member of the ConnectorWorkerSelfProtocolVersion enum.
+func (e ConnectorWorkerSelfProtocolVersion) Valid() bool {
+	switch e {
+	case ConnectorWorkerSelfProtocolVersionN1:
 		return true
 	default:
 		return false
@@ -465,6 +1713,33 @@ func (e GoalPlanStepStatus) Valid() bool {
 	}
 }
 
+// Defines values for GoalSubmissionStatus.
+const (
+	GoalSubmissionStatusCancelled   GoalSubmissionStatus = "cancelled"
+	GoalSubmissionStatusCompleted   GoalSubmissionStatus = "completed"
+	GoalSubmissionStatusFailed      GoalSubmissionStatus = "failed"
+	GoalSubmissionStatusInterrupted GoalSubmissionStatus = "interrupted"
+	GoalSubmissionStatusRunning     GoalSubmissionStatus = "running"
+)
+
+// Valid indicates whether the value is a known member of the GoalSubmissionStatus enum.
+func (e GoalSubmissionStatus) Valid() bool {
+	switch e {
+	case GoalSubmissionStatusCancelled:
+		return true
+	case GoalSubmissionStatusCompleted:
+		return true
+	case GoalSubmissionStatusFailed:
+		return true
+	case GoalSubmissionStatusInterrupted:
+		return true
+	case GoalSubmissionStatusRunning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HealthService.
 const (
 	Zbotd HealthService = "zbotd"
@@ -627,6 +1902,42 @@ func (e KnowledgeTypeStatus) Valid() bool {
 	}
 }
 
+// Defines values for LayoutBlockComponent.
+const (
+	LayoutBlockComponentChart    LayoutBlockComponent = "Chart"
+	LayoutBlockComponentImage    LayoutBlockComponent = "Image"
+	LayoutBlockComponentMetrics  LayoutBlockComponent = "Metrics"
+	LayoutBlockComponentSources  LayoutBlockComponent = "Sources"
+	LayoutBlockComponentSticker  LayoutBlockComponent = "Sticker"
+	LayoutBlockComponentSummary  LayoutBlockComponent = "Summary"
+	LayoutBlockComponentTable    LayoutBlockComponent = "Table"
+	LayoutBlockComponentTimeline LayoutBlockComponent = "Timeline"
+)
+
+// Valid indicates whether the value is a known member of the LayoutBlockComponent enum.
+func (e LayoutBlockComponent) Valid() bool {
+	switch e {
+	case LayoutBlockComponentChart:
+		return true
+	case LayoutBlockComponentImage:
+		return true
+	case LayoutBlockComponentMetrics:
+		return true
+	case LayoutBlockComponentSources:
+		return true
+	case LayoutBlockComponentSticker:
+		return true
+	case LayoutBlockComponentSummary:
+		return true
+	case LayoutBlockComponentTable:
+		return true
+	case LayoutBlockComponentTimeline:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for McpTransportsKind.
 const (
 	McpTransportsKindHttp  McpTransportsKind = "http"
@@ -782,22 +2093,22 @@ func (e MemoryEmbeddingsHealthProducer) Valid() bool {
 
 // Defines values for MemoryEmbeddingsHealthReason.
 const (
-	ColdCache  MemoryEmbeddingsHealthReason = "cold_cache"
-	Empty      MemoryEmbeddingsHealthReason = ""
-	InitFailed MemoryEmbeddingsHealthReason = "init_failed"
-	NoModel    MemoryEmbeddingsHealthReason = "no_model"
+	MemoryEmbeddingsHealthReasonColdCache  MemoryEmbeddingsHealthReason = "cold_cache"
+	MemoryEmbeddingsHealthReasonEmpty      MemoryEmbeddingsHealthReason = ""
+	MemoryEmbeddingsHealthReasonInitFailed MemoryEmbeddingsHealthReason = "init_failed"
+	MemoryEmbeddingsHealthReasonNoModel    MemoryEmbeddingsHealthReason = "no_model"
 )
 
 // Valid indicates whether the value is a known member of the MemoryEmbeddingsHealthReason enum.
 func (e MemoryEmbeddingsHealthReason) Valid() bool {
 	switch e {
-	case ColdCache:
+	case MemoryEmbeddingsHealthReasonColdCache:
 		return true
-	case Empty:
+	case MemoryEmbeddingsHealthReasonEmpty:
 		return true
-	case InitFailed:
+	case MemoryEmbeddingsHealthReasonInitFailed:
 		return true
-	case NoModel:
+	case MemoryEmbeddingsHealthReasonNoModel:
 		return true
 	default:
 		return false
@@ -806,34 +2117,34 @@ func (e MemoryEmbeddingsHealthReason) Valid() bool {
 
 // Defines values for MemoryKind.
 const (
-	Correction      MemoryKind = "correction"
-	Fact            MemoryKind = "fact"
-	Observation     MemoryKind = "observation"
-	Preference      MemoryKind = "preference"
-	Procedure       MemoryKind = "procedure"
-	ResourceAgent   MemoryKind = "resource_agent"
-	ResourceMcpTool MemoryKind = "resource_mcp_tool"
-	ResourceSkill   MemoryKind = "resource_skill"
+	MemoryKindCorrection      MemoryKind = "correction"
+	MemoryKindFact            MemoryKind = "fact"
+	MemoryKindObservation     MemoryKind = "observation"
+	MemoryKindPreference      MemoryKind = "preference"
+	MemoryKindProcedure       MemoryKind = "procedure"
+	MemoryKindResourceAgent   MemoryKind = "resource_agent"
+	MemoryKindResourceMcpTool MemoryKind = "resource_mcp_tool"
+	MemoryKindResourceSkill   MemoryKind = "resource_skill"
 )
 
 // Valid indicates whether the value is a known member of the MemoryKind enum.
 func (e MemoryKind) Valid() bool {
 	switch e {
-	case Correction:
+	case MemoryKindCorrection:
 		return true
-	case Fact:
+	case MemoryKindFact:
 		return true
-	case Observation:
+	case MemoryKindObservation:
 		return true
-	case Preference:
+	case MemoryKindPreference:
 		return true
-	case Procedure:
+	case MemoryKindProcedure:
 		return true
-	case ResourceAgent:
+	case MemoryKindResourceAgent:
 		return true
-	case ResourceMcpTool:
+	case MemoryKindResourceMcpTool:
 		return true
-	case ResourceSkill:
+	case MemoryKindResourceSkill:
 		return true
 	default:
 		return false
@@ -855,6 +2166,36 @@ func (e MemoryProvenanceSource) Valid() bool {
 	case MemoryProvenanceSourceDistiller:
 		return true
 	case MemoryProvenanceSourceUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MemoryRecallContextStatus.
+const (
+	MemoryRecallContextStatusAdded       MemoryRecallContextStatus = "added"
+	MemoryRecallContextStatusDisabled    MemoryRecallContextStatus = "disabled"
+	MemoryRecallContextStatusEmpty       MemoryRecallContextStatus = "empty"
+	MemoryRecallContextStatusFailed      MemoryRecallContextStatus = "failed"
+	MemoryRecallContextStatusOmitted     MemoryRecallContextStatus = "omitted"
+	MemoryRecallContextStatusUnavailable MemoryRecallContextStatus = "unavailable"
+)
+
+// Valid indicates whether the value is a known member of the MemoryRecallContextStatus enum.
+func (e MemoryRecallContextStatus) Valid() bool {
+	switch e {
+	case MemoryRecallContextStatusAdded:
+		return true
+	case MemoryRecallContextStatusDisabled:
+		return true
+	case MemoryRecallContextStatusEmpty:
+		return true
+	case MemoryRecallContextStatusFailed:
+		return true
+	case MemoryRecallContextStatusOmitted:
+		return true
+	case MemoryRecallContextStatusUnavailable:
 		return true
 	default:
 		return false
@@ -918,6 +2259,27 @@ func (e ModelCatalogStatusOrigin) Valid() bool {
 	case ModelCatalogStatusOriginNone:
 		return true
 	case ModelCatalogStatusOriginRefreshed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ModelEntryChatCapability.
+const (
+	ModelEntryChatCapabilityChat    ModelEntryChatCapability = "chat"
+	ModelEntryChatCapabilityNonChat ModelEntryChatCapability = "non_chat"
+	ModelEntryChatCapabilityUnknown ModelEntryChatCapability = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the ModelEntryChatCapability enum.
+func (e ModelEntryChatCapability) Valid() bool {
+	switch e {
+	case ModelEntryChatCapabilityChat:
+		return true
+	case ModelEntryChatCapabilityNonChat:
+		return true
+	case ModelEntryChatCapabilityUnknown:
 		return true
 	default:
 		return false
@@ -1214,28 +2576,28 @@ func (e ProviderLocality) Valid() bool {
 
 // Defines values for ProviderMutationErrorCode.
 const (
-	DuplicateName      ProviderMutationErrorCode = "duplicate_name"
-	InvalidProvider    ProviderMutationErrorCode = "invalid_provider"
-	InvalidRequest     ProviderMutationErrorCode = "invalid_request"
-	KeyringUnavailable ProviderMutationErrorCode = "keyring_unavailable"
-	OriginProtected    ProviderMutationErrorCode = "origin_protected"
-	ProviderLimit      ProviderMutationErrorCode = "provider_limit"
+	ProviderMutationErrorCodeDuplicateName      ProviderMutationErrorCode = "duplicate_name"
+	ProviderMutationErrorCodeInvalidProvider    ProviderMutationErrorCode = "invalid_provider"
+	ProviderMutationErrorCodeInvalidRequest     ProviderMutationErrorCode = "invalid_request"
+	ProviderMutationErrorCodeKeyringUnavailable ProviderMutationErrorCode = "keyring_unavailable"
+	ProviderMutationErrorCodeOriginProtected    ProviderMutationErrorCode = "origin_protected"
+	ProviderMutationErrorCodeProviderLimit      ProviderMutationErrorCode = "provider_limit"
 )
 
 // Valid indicates whether the value is a known member of the ProviderMutationErrorCode enum.
 func (e ProviderMutationErrorCode) Valid() bool {
 	switch e {
-	case DuplicateName:
+	case ProviderMutationErrorCodeDuplicateName:
 		return true
-	case InvalidProvider:
+	case ProviderMutationErrorCodeInvalidProvider:
 		return true
-	case InvalidRequest:
+	case ProviderMutationErrorCodeInvalidRequest:
 		return true
-	case KeyringUnavailable:
+	case ProviderMutationErrorCodeKeyringUnavailable:
 		return true
-	case OriginProtected:
+	case ProviderMutationErrorCodeOriginProtected:
 		return true
-	case ProviderLimit:
+	case ProviderMutationErrorCodeProviderLimit:
 		return true
 	default:
 		return false
@@ -1583,13 +2945,13 @@ func (e SessionSummaryType) Valid() bool {
 
 // Defines values for ShutdownAcceptedStatus.
 const (
-	Stopping ShutdownAcceptedStatus = "stopping"
+	ShutdownAcceptedStatusStopping ShutdownAcceptedStatus = "stopping"
 )
 
 // Valid indicates whether the value is a known member of the ShutdownAcceptedStatus enum.
 func (e ShutdownAcceptedStatus) Valid() bool {
 	switch e {
-	case Stopping:
+	case ShutdownAcceptedStatusStopping:
 		return true
 	default:
 		return false
@@ -1704,6 +3066,72 @@ func (e SkillInstallStatus) Valid() bool {
 	}
 }
 
+// Defines values for SpeechJobState.
+const (
+	SpeechJobStateCompleted  SpeechJobState = "completed"
+	SpeechJobStateFailed     SpeechJobState = "failed"
+	SpeechJobStateGenerating SpeechJobState = "generating"
+	SpeechJobStatePreparing  SpeechJobState = "preparing"
+)
+
+// Valid indicates whether the value is a known member of the SpeechJobState enum.
+func (e SpeechJobState) Valid() bool {
+	switch e {
+	case SpeechJobStateCompleted:
+		return true
+	case SpeechJobStateFailed:
+		return true
+	case SpeechJobStateGenerating:
+		return true
+	case SpeechJobStatePreparing:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SpeechProfileEngine.
+const (
+	SpeechProfileEngineLocalHttp  SpeechProfileEngine = "local-http"
+	SpeechProfileEnginePiper      SpeechProfileEngine = "piper"
+	SpeechProfileEngineSherpaOnnx SpeechProfileEngine = "sherpa-onnx"
+)
+
+// Valid indicates whether the value is a known member of the SpeechProfileEngine enum.
+func (e SpeechProfileEngine) Valid() bool {
+	switch e {
+	case SpeechProfileEngineLocalHttp:
+		return true
+	case SpeechProfileEnginePiper:
+		return true
+	case SpeechProfileEngineSherpaOnnx:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SpeechProfileRegistrationEngine.
+const (
+	SpeechProfileRegistrationEngineLocalHttp  SpeechProfileRegistrationEngine = "local-http"
+	SpeechProfileRegistrationEnginePiper      SpeechProfileRegistrationEngine = "piper"
+	SpeechProfileRegistrationEngineSherpaOnnx SpeechProfileRegistrationEngine = "sherpa-onnx"
+)
+
+// Valid indicates whether the value is a known member of the SpeechProfileRegistrationEngine enum.
+func (e SpeechProfileRegistrationEngine) Valid() bool {
+	switch e {
+	case SpeechProfileRegistrationEngineLocalHttp:
+		return true
+	case SpeechProfileRegistrationEnginePiper:
+		return true
+	case SpeechProfileRegistrationEngineSherpaOnnx:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SteeringEventStatus.
 const (
 	SteeringEventStatusConfirmed   SteeringEventStatus = "confirmed"
@@ -1711,6 +3139,7 @@ const (
 	SteeringEventStatusQueued      SteeringEventStatus = "queued"
 	SteeringEventStatusUndelivered SteeringEventStatus = "undelivered"
 	SteeringEventStatusUnknown     SteeringEventStatus = "unknown"
+	SteeringEventStatusWithdrawn   SteeringEventStatus = "withdrawn"
 )
 
 // Valid indicates whether the value is a known member of the SteeringEventStatus enum.
@@ -1725,6 +3154,89 @@ func (e SteeringEventStatus) Valid() bool {
 	case SteeringEventStatusUndelivered:
 		return true
 	case SteeringEventStatusUnknown:
+		return true
+	case SteeringEventStatusWithdrawn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SurfaceChartKind.
+const (
+	Bar  SurfaceChartKind = "bar"
+	Line SurfaceChartKind = "line"
+)
+
+// Valid indicates whether the value is a known member of the SurfaceChartKind enum.
+func (e SurfaceChartKind) Valid() bool {
+	switch e {
+	case Bar:
+		return true
+	case Line:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SurfaceComponentComponent.
+const (
+	SurfaceComponentComponentChart    SurfaceComponentComponent = "Chart"
+	SurfaceComponentComponentColumn   SurfaceComponentComponent = "Column"
+	SurfaceComponentComponentImage    SurfaceComponentComponent = "Image"
+	SurfaceComponentComponentMetrics  SurfaceComponentComponent = "Metrics"
+	SurfaceComponentComponentSources  SurfaceComponentComponent = "Sources"
+	SurfaceComponentComponentSticker  SurfaceComponentComponent = "Sticker"
+	SurfaceComponentComponentSummary  SurfaceComponentComponent = "Summary"
+	SurfaceComponentComponentTable    SurfaceComponentComponent = "Table"
+	SurfaceComponentComponentTimeline SurfaceComponentComponent = "Timeline"
+)
+
+// Valid indicates whether the value is a known member of the SurfaceComponentComponent enum.
+func (e SurfaceComponentComponent) Valid() bool {
+	switch e {
+	case SurfaceComponentComponentChart:
+		return true
+	case SurfaceComponentComponentColumn:
+		return true
+	case SurfaceComponentComponentImage:
+		return true
+	case SurfaceComponentComponentMetrics:
+		return true
+	case SurfaceComponentComponentSources:
+		return true
+	case SurfaceComponentComponentSticker:
+		return true
+	case SurfaceComponentComponentSummary:
+		return true
+	case SurfaceComponentComponentTable:
+		return true
+	case SurfaceComponentComponentTimeline:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SurfaceComponentSticker.
+const (
+	Celebrate SurfaceComponentSticker = "celebrate"
+	Heart     SurfaceComponentSticker = "heart"
+	Thanks    SurfaceComponentSticker = "thanks"
+	ThumbsUp  SurfaceComponentSticker = "thumbs-up"
+)
+
+// Valid indicates whether the value is a known member of the SurfaceComponentSticker enum.
+func (e SurfaceComponentSticker) Valid() bool {
+	switch e {
+	case Celebrate:
+		return true
+	case Heart:
+		return true
+	case Thanks:
+		return true
+	case ThumbsUp:
 		return true
 	default:
 		return false
@@ -1771,6 +3283,7 @@ func (e SynthesisCandidateUnavailableReason) Valid() bool {
 const (
 	TimelineEventKindAgentStep           TimelineEventKind = "agent_step"
 	TimelineEventKindAlayaToolInvoked    TimelineEventKind = "alaya_tool_invoked"
+	TimelineEventKindArtifactPublished   TimelineEventKind = "artifact_published"
 	TimelineEventKindChatDelta           TimelineEventKind = "chat_delta"
 	TimelineEventKindCompactionTriggered TimelineEventKind = "compaction_triggered"
 	TimelineEventKindDelegation          TimelineEventKind = "delegation"
@@ -1782,6 +3295,7 @@ const (
 	TimelineEventKindFollowGranted       TimelineEventKind = "follow_granted"
 	TimelineEventKindGoalProgress        TimelineEventKind = "goal_progress"
 	TimelineEventKindHookDecision        TimelineEventKind = "hook_decision"
+	TimelineEventKindMemoryRecallContext TimelineEventKind = "memory_recall_context"
 	TimelineEventKindPlanCreated         TimelineEventKind = "plan_created"
 	TimelineEventKindPlanStepCancelled   TimelineEventKind = "plan_step_cancelled"
 	TimelineEventKindPlanStepCompleted   TimelineEventKind = "plan_step_completed"
@@ -1793,6 +3307,7 @@ const (
 	TimelineEventKindPostPinned          TimelineEventKind = "post_pinned"
 	TimelineEventKindPostReposted        TimelineEventKind = "post_reposted"
 	TimelineEventKindSession             TimelineEventKind = "session"
+	TimelineEventKindSurfacePublished    TimelineEventKind = "surface_published"
 	TimelineEventKindToolCall            TimelineEventKind = "tool_call"
 	TimelineEventKindWardCreated         TimelineEventKind = "ward_created"
 	TimelineEventKindWardEntered         TimelineEventKind = "ward_entered"
@@ -1804,6 +3319,8 @@ func (e TimelineEventKind) Valid() bool {
 	case TimelineEventKindAgentStep:
 		return true
 	case TimelineEventKindAlayaToolInvoked:
+		return true
+	case TimelineEventKindArtifactPublished:
 		return true
 	case TimelineEventKindChatDelta:
 		return true
@@ -1827,6 +3344,8 @@ func (e TimelineEventKind) Valid() bool {
 		return true
 	case TimelineEventKindHookDecision:
 		return true
+	case TimelineEventKindMemoryRecallContext:
+		return true
 	case TimelineEventKindPlanCreated:
 		return true
 	case TimelineEventKindPlanStepCancelled:
@@ -1848,6 +3367,8 @@ func (e TimelineEventKind) Valid() bool {
 	case TimelineEventKindPostReposted:
 		return true
 	case TimelineEventKindSession:
+		return true
+	case TimelineEventKindSurfacePublished:
 		return true
 	case TimelineEventKindToolCall:
 		return true
@@ -1984,6 +3505,7 @@ func (e UiLayoutRightMode) Valid() bool {
 const (
 	UiLayoutRightTabContext     UiLayoutRightTab = "context"
 	UiLayoutRightTabLessThannil UiLayoutRightTab = "<nil>"
+	UiLayoutRightTabOutputs     UiLayoutRightTab = "outputs"
 	UiLayoutRightTabWork        UiLayoutRightTab = "work"
 )
 
@@ -1993,6 +3515,8 @@ func (e UiLayoutRightTab) Valid() bool {
 	case UiLayoutRightTabContext:
 		return true
 	case UiLayoutRightTabLessThannil:
+		return true
+	case UiLayoutRightTabOutputs:
 		return true
 	case UiLayoutRightTabWork:
 		return true
@@ -2285,12 +3809,15 @@ type Agent struct {
 // AgentCreate defines model for AgentCreate.
 type AgentCreate struct {
 	// AlayaEnabled Enable Alaya tools, automatic recall, and distillation. Defaults to true.
-	AlayaEnabled      *bool     `json:"alaya_enabled,omitempty"`
-	AllowedSubagents  *[]string `json:"allowed_subagents,omitempty"`
-	Compaction        *string   `json:"compaction,omitempty"`
-	Description       *string   `json:"description,omitempty"`
-	DisplayName       *string   `json:"display_name,omitempty"`
-	Folder            *string   `json:"folder,omitempty"`
+	AlayaEnabled     *bool     `json:"alaya_enabled,omitempty"`
+	AllowedSubagents *[]string `json:"allowed_subagents,omitempty"`
+	Compaction       *string   `json:"compaction,omitempty"`
+	Description      *string   `json:"description,omitempty"`
+	DisplayName      *string   `json:"display_name,omitempty"`
+	Folder           *string   `json:"folder,omitempty"`
+
+	// GenerativeUi Enable generated result cards on eligible ward-agent turns.
+	GenerativeUi      *bool     `json:"generative_ui,omitempty"`
 	MaxParallel       *int      `json:"max_parallel,omitempty"`
 	MaxSteps          *int      `json:"max_steps,omitempty"`
 	Mcps              *[]string `json:"mcps,omitempty"`
@@ -2298,10 +3825,16 @@ type AgentCreate struct {
 	MemoryRecallLimit *int      `json:"memory_recall_limit,omitempty"`
 	Model             *string   `json:"model,omitempty"`
 	Name              string    `json:"name"`
-	PromptKind        *string   `json:"prompt_kind,omitempty"`
-	Skills            *bool     `json:"skills,omitempty"`
-	SystemPrompt      *string   `json:"system_prompt,omitempty"`
-	Tools             *[]string `json:"tools,omitempty"`
+
+	// OperatingInstructions Agent-authored sections. Guided ward setup requires a goal, workflow, and guardrails.
+	OperatingInstructions *AgentOperatingInstructions `json:"operating_instructions,omitempty"`
+	PromptKind            *string                     `json:"prompt_kind,omitempty"`
+	Skills                *bool                       `json:"skills,omitempty"`
+
+	// Soul Authored SOUL.md text. Empty means inherit the prompt kind persona.
+	Soul         *string   `json:"soul,omitempty"`
+	SystemPrompt *string   `json:"system_prompt,omitempty"`
+	Tools        *[]string `json:"tools,omitempty"`
 
 	// Type Omit to create a companion. Ward agents require an existing ward.
 	Type *AgentType `json:"type,omitempty"`
@@ -2323,8 +3856,16 @@ type AgentDetail struct {
 	Description      *string   `json:"description,omitempty"`
 	DisplayName      *string   `json:"display_name,omitempty"`
 	Folder           *string   `json:"folder,omitempty"`
-	MaxParallel      *int      `json:"max_parallel,omitempty"`
-	MaxSteps         *int      `json:"max_steps,omitempty"`
+
+	// GenerativeUi Enable generated result cards on eligible ward-agent turns.
+	GenerativeUi *bool `json:"generative_ui,omitempty"`
+
+	// InheritedSoul Read-only persona from the selected prompt kind, when available locally.
+	InheritedSoul        *string                  `json:"inherited_soul,omitempty"`
+	LegacySource         *AgentDetailLegacySource `json:"legacy_source,omitempty"`
+	LegacySourceRevision *string                  `json:"legacy_source_revision,omitempty"`
+	MaxParallel          *int                     `json:"max_parallel,omitempty"`
+	MaxSteps             *int                     `json:"max_steps,omitempty"`
 
 	// Mcps MCP server allowlist (empty array = zero MCP servers; absent = all configured servers).
 	Mcps *[]string `json:"mcps,omitempty"`
@@ -2334,10 +3875,19 @@ type AgentDetail struct {
 	MemoryRecallLimit int     `json:"memory_recall_limit"`
 	Model             *string `json:"model,omitempty"`
 	Name              string  `json:"name"`
-	PromptKind        *string `json:"prompt_kind,omitempty"`
+
+	// OperatingInstructions Agent-authored sections. Guided ward setup requires a goal, workflow, and guardrails.
+	OperatingInstructions *AgentOperatingInstructions `json:"operating_instructions,omitempty"`
+	PromptKind            *string                     `json:"prompt_kind,omitempty"`
+
+	// Revision Revision of the saved configuration and custom Soul.
+	Revision *string `json:"revision,omitempty"`
 
 	// Skills Whether `karta skill list/search` are offered.
-	Skills       bool    `json:"skills"`
+	Skills bool `json:"skills"`
+
+	// Soul Authored SOUL.md text. Empty means inherit the prompt kind persona.
+	Soul         *string `json:"soul,omitempty"`
 	Source       *string `json:"source,omitempty"`
 	SystemPrompt string  `json:"system_prompt"`
 
@@ -2355,31 +3905,95 @@ type AgentDetail struct {
 	WardPrompt *bool `json:"ward_prompt,omitempty"`
 }
 
+// AgentDetailLegacySource defines model for AgentDetail.LegacySource.
+type AgentDetailLegacySource string
+
 // AgentDraft defines model for AgentDraft.
 type AgentDraft struct {
 	ErrorHandling string `json:"error_handling"`
 	Procedures    string `json:"procedures"`
-	Workflow      string `json:"workflow"`
+
+	// SectionText The generated text for a single requested wizard section.
+	SectionText *string `json:"section_text,omitempty"`
+	Workflow    string  `json:"workflow"`
 }
 
 // AgentDraftRequest defines model for AgentDraftRequest.
 type AgentDraftRequest struct {
 	// AdoptPath Existing folder being linked. Karta checks its model policy locally before sending the draft input.
-	AdoptPath        *string             `json:"adopt_path,omitempty"`
-	Goal             string              `json:"goal"`
-	Notes            *string             `json:"notes,omitempty"`
-	SetupFingerprint *string             `json:"setup_fingerprint,omitempty"`
-	SetupLocation    *AgentSetupLocation `json:"setup_location,omitempty"`
+	AdoptPath *string `json:"adopt_path,omitempty"`
+	Goal      string  `json:"goal"`
+	Notes     *string `json:"notes,omitempty"`
+
+	// Section Request one wizard section instead of the legacy three-section draft.
+	Section          *AgentDraftRequestSection `json:"section,omitempty"`
+	SetupFingerprint *string                   `json:"setup_fingerprint,omitempty"`
+	SetupLocation    *AgentSetupLocation       `json:"setup_location,omitempty"`
 
 	// Ward Existing ward whose local-model policy applies to this draft.
 	Ward *string `json:"ward,omitempty"`
 }
+
+// AgentDraftRequestSection Request one wizard section instead of the legacy three-section draft.
+type AgentDraftRequestSection string
 
 // AgentList defines model for AgentList.
 type AgentList struct {
 	Agents     []Agent              `json:"agents"`
 	LoadErrors *[]RegistryLoadError `json:"load_errors,omitempty"`
 }
+
+// AgentOperatingInstructions Agent-authored sections. Guided ward setup requires a goal, workflow, and guardrails.
+type AgentOperatingInstructions struct {
+	Goal       *string `json:"goal,omitempty"`
+	Guardrails *string `json:"guardrails,omitempty"`
+	Identity   *string `json:"identity,omitempty"`
+	Procedure  *string `json:"procedure,omitempty"`
+
+	// Soul Custom Soul Markdown. An explicit empty value selects inheritance on update.
+	Soul           *string `json:"soul,omitempty"`
+	ToolsAndMemory *string `json:"tools_and_memory,omitempty"`
+	Verification   *string `json:"verification,omitempty"`
+	Workflow       *string `json:"workflow,omitempty"`
+}
+
+// AgentPromptPatch defines model for AgentPromptPatch.
+type AgentPromptPatch struct {
+	LegacySourceRevision *string `json:"legacy_source_revision,omitempty"`
+
+	// OperatingInstructions Agent-authored sections. Guided ward setup requires a goal, workflow, and guardrails.
+	OperatingInstructions *AgentOperatingInstructions `json:"operating_instructions,omitempty"`
+	PromptKind            *string                     `json:"prompt_kind,omitempty"`
+	SystemPrompt          *string                     `json:"system_prompt,omitempty"`
+}
+
+// AgentPromptPreview defines model for AgentPromptPreview.
+type AgentPromptPreview struct {
+	CompiledPrompt string                          `json:"compiled_prompt"`
+	LegacySource   *AgentPromptPreviewLegacySource `json:"legacy_source,omitempty"`
+	Scope          AgentPromptPreviewScope         `json:"scope"`
+	SoulSource     AgentPromptPreviewSoulSource    `json:"soul_source"`
+}
+
+// AgentPromptPreviewLegacySource defines model for AgentPromptPreview.LegacySource.
+type AgentPromptPreviewLegacySource string
+
+// AgentPromptPreviewScope defines model for AgentPromptPreview.Scope.
+type AgentPromptPreviewScope string
+
+// AgentPromptPreviewSoulSource defines model for AgentPromptPreview.SoulSource.
+type AgentPromptPreviewSoulSource string
+
+// AgentPromptPreviewRequest defines model for AgentPromptPreviewRequest.
+type AgentPromptPreviewRequest struct {
+	Draft    AgentPromptPatch              `json:"draft"`
+	Mode     AgentPromptPreviewRequestMode `json:"mode"`
+	Name     *string                       `json:"name,omitempty"`
+	Revision *string                       `json:"revision,omitempty"`
+}
+
+// AgentPromptPreviewRequestMode defines model for AgentPromptPreviewRequest.Mode.
+type AgentPromptPreviewRequestMode string
 
 // AgentSetupAction defines model for AgentSetupAction.
 type AgentSetupAction string
@@ -2402,11 +4016,14 @@ type AgentSetupInspection struct {
 	Actions         []AgentSetupAction `json:"actions"`
 	Fingerprint     string             `json:"fingerprint"`
 	HasInstructions bool               `json:"has_instructions"`
-	LocalOnly       bool               `json:"local_only"`
-	LocalityUnknown bool               `json:"locality_unknown"`
-	Message         *string            `json:"message,omitempty"`
-	Path            string             `json:"path"`
-	RegisteredPath  *string            `json:"registered_path,omitempty"`
+
+	// InheritedSoul Read-only persona from the selected prompt kind, when available locally.
+	InheritedSoul   *string `json:"inherited_soul,omitempty"`
+	LocalOnly       bool    `json:"local_only"`
+	LocalityUnknown bool    `json:"locality_unknown"`
+	Message         *string `json:"message,omitempty"`
+	Path            string  `json:"path"`
+	RegisteredPath  *string `json:"registered_path,omitempty"`
 }
 
 // AgentSetupLocation defines model for AgentSetupLocation.
@@ -2417,28 +4034,59 @@ type AgentSetupLocation struct {
 	Path *string `json:"path,omitempty"`
 }
 
+// AgentSurface defines model for AgentSurface.
+type AgentSurface struct {
+	LayoutId       *string `json:"layout_id,omitempty"`
+	LayoutRevision *int    `json:"layout_revision,omitempty"`
+	Message        struct {
+		CreateSurface struct {
+			CatalogId  string             `json:"catalogId"`
+			Components []SurfaceComponent `json:"components"`
+			SurfaceId  string             `json:"surfaceId"`
+		} `json:"createSurface"`
+		Version AgentSurfaceMessageVersion `json:"version"`
+	} `json:"message"`
+	ReviewExecutionId *string `json:"review_execution_id,omitempty"`
+}
+
+// AgentSurfaceMessageVersion defines model for AgentSurface.Message.Version.
+type AgentSurfaceMessageVersion string
+
 // AgentType Ward agents lead ward sessions. Companions receive delegated work.
 type AgentType string
 
 // AgentUpdate defines model for AgentUpdate.
 type AgentUpdate struct {
 	// AlayaEnabled Enable Alaya tools, automatic recall, and distillation. Defaults to true.
-	AlayaEnabled      *bool     `json:"alaya_enabled,omitempty"`
-	AllowedSubagents  *[]string `json:"allowed_subagents,omitempty"`
-	Compaction        *string   `json:"compaction,omitempty"`
-	Description       *string   `json:"description,omitempty"`
-	DisplayName       *string   `json:"display_name,omitempty"`
-	Folder            *string   `json:"folder,omitempty"`
+	AlayaEnabled     *bool     `json:"alaya_enabled,omitempty"`
+	AllowedSubagents *[]string `json:"allowed_subagents,omitempty"`
+	Compaction       *string   `json:"compaction,omitempty"`
+	Description      *string   `json:"description,omitempty"`
+	DisplayName      *string   `json:"display_name,omitempty"`
+	Folder           *string   `json:"folder,omitempty"`
+
+	// GenerativeUi Enable generated result cards on eligible ward-agent turns.
+	GenerativeUi      *bool     `json:"generative_ui,omitempty"`
 	MaxParallel       *int      `json:"max_parallel,omitempty"`
 	MaxSteps          *int      `json:"max_steps,omitempty"`
 	Mcps              *[]string `json:"mcps,omitempty"`
 	MemoryRecall      *bool     `json:"memory_recall,omitempty"`
 	MemoryRecallLimit *int      `json:"memory_recall_limit,omitempty"`
 	Model             *string   `json:"model,omitempty"`
-	PromptKind        *string   `json:"prompt_kind,omitempty"`
-	Skills            *bool     `json:"skills,omitempty"`
-	SystemPrompt      *string   `json:"system_prompt,omitempty"`
-	Tools             *[]string `json:"tools,omitempty"`
+
+	// OperatingInstructions Omitted sections keep their saved values. Send an empty string to clear a section.
+	OperatingInstructions *AgentOperatingInstructions `json:"operating_instructions,omitempty"`
+	PromptKind            *string                     `json:"prompt_kind,omitempty"`
+	PromptPatch           *AgentPromptPatch           `json:"prompt_patch,omitempty"`
+
+	// Revision If supplied, reject the edit when the saved agent changed.
+	Revision *string `json:"revision,omitempty"`
+	Skills   *bool   `json:"skills,omitempty"`
+
+	// Soul Authored SOUL.md text. Empty means inherit the prompt kind persona.
+	Soul         *string   `json:"soul,omitempty"`
+	SystemPrompt *string   `json:"system_prompt,omitempty"`
+	Tools        *[]string `json:"tools,omitempty"`
 
 	// Type Omit to retain the stored agent type.
 	Type *AgentType `json:"type,omitempty"`
@@ -2471,6 +4119,121 @@ type AlayaToolInvokedPayloadOutcome string
 
 // AlayaToolInvokedPayloadProvenanceSource defines model for AlayaToolInvokedPayload.Provenance.Source.
 type AlayaToolInvokedPayloadProvenanceSource string
+
+// Artifact defines model for Artifact.
+type Artifact struct {
+	Agent           string             `json:"agent"`
+	CurrentRevision string             `json:"current_revision"`
+	ExecutionId     string             `json:"execution_id"`
+	Id              string             `json:"id"`
+	Published       bool               `json:"published"`
+	Revisions       []ArtifactRevision `json:"revisions"`
+	SessionId       string             `json:"session_id"`
+	Title           string             `json:"title"`
+	Ward            string             `json:"ward"`
+}
+
+// ArtifactInteractiveInput defines model for ArtifactInteractiveInput.
+type ArtifactInteractiveInput struct {
+	Delta *int                         `json:"delta,omitempty"`
+	Key   *string                      `json:"key,omitempty"`
+	Kind  ArtifactInteractiveInputKind `json:"kind"`
+	Text  *string                      `json:"text,omitempty"`
+	X     *int                         `json:"x,omitempty"`
+	Y     *int                         `json:"y,omitempty"`
+}
+
+// ArtifactInteractiveInputKind defines model for ArtifactInteractiveInput.Kind.
+type ArtifactInteractiveInputKind string
+
+// ArtifactInteractiveSession defines model for ArtifactInteractiveSession.
+type ArtifactInteractiveSession struct {
+	Height int    `json:"height"`
+	Id     string `json:"id"`
+	Token  string `json:"token"`
+	Width  int    `json:"width"`
+}
+
+// ArtifactReceipt defines model for ArtifactReceipt.
+type ArtifactReceipt struct {
+	ContentUrl string `json:"content_url"`
+	Id         string `json:"id"`
+	RevisionId string `json:"revision_id"`
+	ViewerUrl  string `json:"viewer_url"`
+}
+
+// ArtifactRevision defines model for ArtifactRevision.
+type ArtifactRevision struct {
+	CreatedAt string `json:"created_at"`
+	Digest    string `json:"digest"`
+	Filename  string `json:"filename"`
+	Id        string `json:"id"`
+	Mime      string `json:"mime"`
+
+	// ShareAllowed Source policy permits explicit guest sharing
+	ShareAllowed *bool `json:"share_allowed,omitempty"`
+	Size         int64 `json:"size"`
+}
+
+// ArtifactSettings defines model for ArtifactSettings.
+type ArtifactSettings struct {
+	Enabled              bool    `json:"enabled"`
+	ExternalSharing      bool    `json:"external_sharing"`
+	InteractiveAvailable *bool   `json:"interactive_available,omitempty"`
+	InteractiveHtml      bool    `json:"interactive_html"`
+	OfficeAvailable      *bool   `json:"office_available,omitempty"`
+	RichPreviews         bool    `json:"rich_previews"`
+	ShareAddress         *string `json:"share_address,omitempty"`
+	ShareBaseUrl         *string `json:"share_base_url,omitempty"`
+}
+
+// ArtifactShare defines model for ArtifactShare.
+type ArtifactShare struct {
+	ExpiresAt  string `json:"expires_at"`
+	Id         string `json:"id"`
+	RevisionId string `json:"revision_id"`
+}
+
+// ArtifactShareReceipt defines model for ArtifactShareReceipt.
+type ArtifactShareReceipt struct {
+	ExpiresAt  string `json:"expires_at"`
+	Id         string `json:"id"`
+	RevisionId string `json:"revision_id"`
+	Url        string `json:"url"`
+}
+
+// ArtifactViewport defines model for ArtifactViewport.
+type ArtifactViewport struct {
+	Height int `json:"height"`
+	Width  int `json:"width"`
+}
+
+// AttachmentSubmission defines model for AttachmentSubmission.
+type AttachmentSubmission struct {
+	Attachments []ChatAttachment `json:"attachments"`
+	Id          string           `json:"id"`
+
+	// SavedMessage The user row was recorded even if the run did not deliver it to the model.
+	SavedMessage *bool                      `json:"saved_message,omitempty"`
+	Status       AttachmentSubmissionStatus `json:"status"`
+}
+
+// AttachmentSubmissionStatus defines model for AttachmentSubmission.Status.
+type AttachmentSubmissionStatus string
+
+// ChatAttachment defines model for ChatAttachment.
+type ChatAttachment struct {
+	Id   string `json:"id"`
+	Name string `json:"name"`
+	Size int64  `json:"size"`
+}
+
+// ChatAttachmentLimits defines model for ChatAttachmentLimits.
+type ChatAttachmentLimits struct {
+	MaxFileBytes    int64 `json:"max_file_bytes"`
+	MaxFiles        int   `json:"max_files"`
+	MaxMessageBytes int64 `json:"max_message_bytes"`
+}
 
 // ChatDelta defines model for ChatDelta.
 type ChatDelta struct {
@@ -2505,12 +4268,13 @@ type ChatExchangeFailure struct {
 // ChatMessage defines model for ChatMessage.
 type ChatMessage struct {
 	// Agent The acting agent — `root` for root and chat rows (rows that predate attribution arrive as `root` too), the delegated sub-agent's name for a child's rows.
-	Agent            *string   `json:"agent,omitempty"`
-	CompletionTokens *int      `json:"completion_tokens,omitempty"`
-	Content          string    `json:"content"`
-	CreatedAt        time.Time `json:"created_at"`
-	ExecutionId      *Id       `json:"execution_id,omitempty"`
-	Id               string    `json:"id"`
+	Agent            *string           `json:"agent,omitempty"`
+	Attachments      *[]ChatAttachment `json:"attachments,omitempty"`
+	CompletionTokens *int              `json:"completion_tokens,omitempty"`
+	Content          string            `json:"content"`
+	CreatedAt        time.Time         `json:"created_at"`
+	ExecutionId      *Id               `json:"execution_id,omitempty"`
+	Id               string            `json:"id"`
 
 	// Model Provenance — which model answered (assistant rows).
 	Model *string `json:"model,omitempty"`
@@ -2522,10 +4286,12 @@ type ChatMessage struct {
 	Provider *string `json:"provider,omitempty"`
 
 	// Reasoning The model's final reasoning/thinking text (assistant rows from reasoning models; null when the model produced none).
-	Reasoning  *string         `json:"reasoning,omitempty"`
-	Role       ChatMessageRole `json:"role"`
-	Seq        int             `json:"seq"`
-	ToolCallId *string         `json:"tool_call_id,omitempty"`
+	Reasoning    *string         `json:"reasoning,omitempty"`
+	Role         ChatMessageRole `json:"role"`
+	Seq          int             `json:"seq"`
+	SubmissionId *string         `json:"submission_id,omitempty"`
+	Surface      *AgentSurface   `json:"surface,omitempty"`
+	ToolCallId   *string         `json:"tool_call_id,omitempty"`
 
 	// ToolCalls JSON array of tool calls (assistant intent rows).
 	ToolCalls *string `json:"tool_calls,omitempty"`
@@ -2537,6 +4303,8 @@ type ChatMessageRole string
 
 // ChatSend defines model for ChatSend.
 type ChatSend struct {
+	AttachmentIds *[]string `json:"attachment_ids,omitempty"`
+
 	// Model Qualified selection from the picker (`provider/model-id`).
 	Model string `json:"model"`
 
@@ -2547,7 +4315,12 @@ type ChatSend struct {
 	// since 38b). Default `default` (the quick chat). Unknown ids
 	// fail 404.
 	SessionId *string `json:"session_id,omitempty"`
-	Text      string  `json:"text"`
+
+	// SubmissionId Stable client identifier for an attachment-bearing send and its retries.
+	SubmissionId *string `json:"submission_id,omitempty"`
+
+	// Text May be empty when attachments are included.
+	Text string `json:"text"`
 }
 
 // ChatSync defines model for ChatSync.
@@ -2567,6 +4340,959 @@ type CompactionStats struct {
 	TokensAfter    int    `json:"tokens_after"`
 	TokensBefore   int    `json:"tokens_before"`
 }
+
+// ComponentAgent defines model for ComponentAgent.
+type ComponentAgent struct {
+	Id   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// ComponentCatalog defines model for ComponentCatalog.
+type ComponentCatalog struct {
+	Agents    []ComponentAgent       `json:"agents"`
+	Layouts   []ComponentLayoutEntry `json:"layouts"`
+	LoadError *string                `json:"load_error,omitempty"`
+}
+
+// ComponentLayout defines model for ComponentLayout.
+type ComponentLayout struct {
+	// AgentIds Omit for all eligible agents. An empty list grants access to nobody.
+	AgentIds    *[]string     `json:"agent_ids,omitempty"`
+	Blocks      []LayoutBlock `json:"blocks"`
+	Description string        `json:"description"`
+	Title       string        `json:"title"`
+}
+
+// ComponentLayoutEntry defines model for ComponentLayoutEntry.
+type ComponentLayoutEntry struct {
+	BuiltIn    bool             `json:"built_in"`
+	Draft      *ComponentLayout `json:"draft,omitempty"`
+	Generation int              `json:"generation"`
+	Id         string           `json:"id"`
+	Published  *ComponentLayout `json:"published,omitempty"`
+	Retired    bool             `json:"retired"`
+	Revision   int              `json:"revision"`
+}
+
+// ComponentMutation defines model for ComponentMutation.
+type ComponentMutation struct {
+	Generation int                        `json:"generation"`
+	Id         string                     `json:"id"`
+	Layout     *ComponentLayout           `json:"layout,omitempty"`
+	Operation  ComponentMutationOperation `json:"operation"`
+}
+
+// ComponentMutationOperation defines model for ComponentMutation.Operation.
+type ComponentMutationOperation string
+
+// ComponentPreview defines model for ComponentPreview.
+type ComponentPreview struct {
+	Layout ComponentLayout `json:"layout"`
+
+	// SampleValues JSON object of typed sample values for the draft.
+	SampleValues string `json:"sample_values"`
+}
+
+// ConnectorActionGrantDraft defines model for ConnectorActionGrantDraft.
+type ConnectorActionGrantDraft struct {
+	Agent     ConnectorWorkerId            `json:"agent"`
+	Operation ConnectorWorkerActionVersion `json:"operation"`
+	Scope     ConnectorWorkerId            `json:"scope"`
+}
+
+// ConnectorActivation defines model for ConnectorActivation.
+type ConnectorActivation struct {
+	Agent ConnectorWorkerId `json:"agent"`
+
+	// AutomaticStart Explicit local approval for automatic startup of the reviewed package. Omitted or false authorizes the current lifetime only.
+	AutomaticStart *bool             `json:"automatic_start,omitempty"`
+	Scope          ConnectorWorkerId `json:"scope"`
+}
+
+// ConnectorActivationBlocker defines model for ConnectorActivationBlocker.
+type ConnectorActivationBlocker string
+
+// ConnectorActivationErrorCode defines model for ConnectorActivationErrorCode.
+type ConnectorActivationErrorCode string
+
+// ConnectorActivationOffer defines model for ConnectorActivationOffer.
+type ConnectorActivationOffer struct {
+	Actions []ConnectorWorkerActionVersion `json:"actions"`
+
+	// AutomaticStartSupported This host supports verified automatic worker recovery.
+	AutomaticStartSupported *bool `json:"automatic_start_supported,omitempty"`
+
+	// IntegrityRecorded Import recorded a file-tree digest that will be checked before activation.
+	IntegrityRecorded bool                            `json:"integrity_recorded"`
+	Runtime           ConnectorActivationOfferRuntime `json:"runtime"`
+}
+
+// ConnectorActivationOfferRuntime defines model for ConnectorActivationOffer.Runtime.
+type ConnectorActivationOfferRuntime string
+
+// ConnectorAppAssociation defines model for ConnectorAppAssociation.
+type ConnectorAppAssociation struct {
+	Blockers          []string                     `json:"blockers"`
+	ConnectionIds     []ConnectorWorkerId          `json:"connection_ids"`
+	Editable          bool                         `json:"editable"`
+	LatestOperationId *ConnectorWorkerId           `json:"latest_operation_id,omitempty"`
+	Launches          []ConnectorAssociationLaunch `json:"launches"`
+	OauthSupported    bool                         `json:"oauth_supported"`
+	Paused            *bool                        `json:"paused,omitempty"`
+	Retired           *bool                        `json:"retired,omitempty"`
+	Revision          string                       `json:"revision"`
+}
+
+// ConnectorApprovedSource defines model for ConnectorApprovedSource.
+type ConnectorApprovedSource struct {
+	GitUrl   *string                     `json:"git_url,omitempty"`
+	Kind     ConnectorApprovedSourceKind `json:"kind"`
+	Revision string                      `json:"revision"`
+}
+
+// ConnectorApprovedSourceKind defines model for ConnectorApprovedSource.Kind.
+type ConnectorApprovedSourceKind string
+
+// ConnectorAssociationEdit defines model for ConnectorAssociationEdit.
+type ConnectorAssociationEdit struct {
+	ActionGrants []ConnectorActionGrantDraft `json:"action_grants"`
+	Revision     string                      `json:"revision"`
+	Routes       []ConnectorRouteDraft       `json:"routes"`
+}
+
+// ConnectorAssociationLaunch defines model for ConnectorAssociationLaunch.
+type ConnectorAssociationLaunch struct {
+	Approved          bool               `json:"approved"`
+	Detached          bool               `json:"detached"`
+	Id                ConnectorWorkerId  `json:"id"`
+	LatestOperationId *ConnectorWorkerId `json:"latest_operation_id,omitempty"`
+}
+
+// ConnectorAssociationView defines model for ConnectorAssociationView.
+type ConnectorAssociationView struct {
+	ActionGrants []ConnectorActionGrantDraft `json:"action_grants"`
+	Blockers     []string                    `json:"blockers"`
+	Catalog      ConnectorCapabilityCatalog  `json:"catalog"`
+	Editable     bool                        `json:"editable"`
+	Revision     string                      `json:"revision"`
+	Routes       []ConnectorRouteDraft       `json:"routes"`
+}
+
+// ConnectorAvailabilityReason defines model for ConnectorAvailabilityReason.
+type ConnectorAvailabilityReason string
+
+// ConnectorAvailabilityStatus defines model for ConnectorAvailabilityStatus.
+type ConnectorAvailabilityStatus string
+
+// ConnectorCapabilityCatalog defines model for ConnectorCapabilityCatalog.
+type ConnectorCapabilityCatalog struct {
+	Actions    []ConnectorDeclaredAction        `json:"actions"`
+	EventTypes []ConnectorWorkerEventType       `json:"event_types"`
+	JobKinds   []ConnectorWorkerJobKind         `json:"job_kinds"`
+	Source     ConnectorCapabilityCatalogSource `json:"source"`
+}
+
+// ConnectorCapabilityCatalogSource defines model for ConnectorCapabilityCatalog.Source.
+type ConnectorCapabilityCatalogSource string
+
+// ConnectorConfigurationStatus defines model for ConnectorConfigurationStatus.
+type ConnectorConfigurationStatus string
+
+// ConnectorConnectionRegistration defines model for ConnectorConnectionRegistration.
+type ConnectorConnectionRegistration struct {
+	ConnectionId      ConnectorWorkerId `json:"connection_id"`
+	LaunchId          ConnectorWorkerId `json:"launch_id"`
+	ProviderAccountId *string           `json:"provider_account_id,omitempty"`
+	Revision          string            `json:"revision"`
+}
+
+// ConnectorDeclaredAction defines model for ConnectorDeclaredAction.
+type ConnectorDeclaredAction struct {
+	Effect      ConnectorDeclaredActionEffect `json:"effect"`
+	InputBytes  int                           `json:"input_bytes"`
+	Operation   ConnectorWorkerActionVersion  `json:"operation"`
+	ResultBytes int                           `json:"result_bytes"`
+}
+
+// ConnectorDeclaredActionEffect defines model for ConnectorDeclaredAction.Effect.
+type ConnectorDeclaredActionEffect string
+
+// ConnectorDesktopBootstrap defines model for ConnectorDesktopBootstrap.
+type ConnectorDesktopBootstrap struct {
+	Ticket *string `json:"ticket,omitempty"`
+}
+
+// ConnectorDesktopSession defines model for ConnectorDesktopSession.
+type ConnectorDesktopSession struct {
+	Session *string `json:"session,omitempty"`
+}
+
+// ConnectorFieldValidation defines model for ConnectorFieldValidation.
+type ConnectorFieldValidation struct {
+	Choices   *[]ConnectorSetupChoice `json:"choices,omitempty"`
+	MaxLength *int                    `json:"max_length,omitempty"`
+	Maximum   *int64                  `json:"maximum,omitempty"`
+	MinLength *int                    `json:"min_length,omitempty"`
+	Minimum   *int64                  `json:"minimum,omitempty"`
+}
+
+// ConnectorInventory defines model for ConnectorInventory.
+type ConnectorInventory struct {
+	Apps []ConnectorInventoryApp `json:"apps"`
+}
+
+// ConnectorInventoryActionGrant defines model for ConnectorInventoryActionGrant.
+type ConnectorInventoryActionGrant struct {
+	Agent              string                       `json:"agent"`
+	AvailabilityStatus *ConnectorAvailabilityStatus `json:"availability_status,omitempty"`
+
+	// Effective The action version is eligible under the current connection authorization. The execution and resource grant are checked when called.
+	Effective         bool                         `json:"effective"`
+	Operation         ConnectorWorkerActionVersion `json:"operation"`
+	Scope             string                       `json:"scope"`
+	UnavailableReason *ConnectorAvailabilityReason `json:"unavailable_reason,omitempty"`
+}
+
+// ConnectorInventoryApp defines model for ConnectorInventoryApp.
+type ConnectorInventoryApp struct {
+	ApprovedSource      *ConnectorApprovedSource       `json:"approved_source,omitempty"`
+	Catalog             *ConnectorCapabilityCatalog    `json:"catalog,omitempty"`
+	ConfigurationStatus *ConnectorConfigurationStatus  `json:"configuration_status,omitempty"`
+	Connections         []ConnectorInventoryConnection `json:"connections"`
+
+	// Documentation Optional installed package README.md as untrusted Markdown; local operator inventory only.
+	Documentation   *string                               `json:"documentation,omitempty"`
+	GuideStatus     *ConnectorInventoryAppGuideStatus     `json:"guide_status,omitempty"`
+	Id              ConnectorWorkerId                     `json:"id"`
+	Label           string                                `json:"label"`
+	SourceIntegrity *ConnectorInventoryAppSourceIntegrity `json:"source_integrity,omitempty"`
+	Ux              *ConnectorUxMetadata                  `json:"ux,omitempty"`
+
+	// Version Installed package version when available.
+	Version *string `json:"version,omitempty"`
+}
+
+// ConnectorInventoryAppGuideStatus defines model for ConnectorInventoryApp.GuideStatus.
+type ConnectorInventoryAppGuideStatus string
+
+// ConnectorInventoryAppSourceIntegrity defines model for ConnectorInventoryApp.SourceIntegrity.
+type ConnectorInventoryAppSourceIntegrity string
+
+// ConnectorInventoryConnection defines model for ConnectorInventoryConnection.
+type ConnectorInventoryConnection struct {
+	ActionGrants        []ConnectorInventoryActionGrant            `json:"action_grants"`
+	Activation          *ConnectorActivationOffer                  `json:"activation,omitempty"`
+	AppPaused           bool                                       `json:"app_paused"`
+	Authorization       *ConnectorInventoryConnectionAuthorization `json:"authorization,omitempty"`
+	ConfigurationStatus *ConnectorConfigurationStatus              `json:"configuration_status,omitempty"`
+	Enabled             bool                                       `json:"enabled"`
+	EventSource         *ConnectorInventoryConnectionEventSource   `json:"event_source,omitempty"`
+	Id                  ConnectorWorkerId                          `json:"id"`
+	LatestOperationId   *ConnectorWorkerId                         `json:"latest_operation_id,omitempty"`
+	OauthSupported      bool                                       `json:"oauth_supported"`
+	Resume              *ConnectorResumeStatus                     `json:"resume,omitempty"`
+	Retired             bool                                       `json:"retired"`
+	Routes              []ConnectorInventoryRoute                  `json:"routes"`
+	WorkerStatus        ConnectorInventoryConnectionWorkerStatus   `json:"worker_status"`
+}
+
+// ConnectorInventoryConnectionAuthorization defines model for ConnectorInventoryConnection.Authorization.
+type ConnectorInventoryConnectionAuthorization string
+
+// ConnectorInventoryConnectionEventSource defines model for ConnectorInventoryConnection.EventSource.
+type ConnectorInventoryConnectionEventSource string
+
+// ConnectorInventoryConnectionWorkerStatus defines model for ConnectorInventoryConnection.WorkerStatus.
+type ConnectorInventoryConnectionWorkerStatus string
+
+// ConnectorInventoryRoute defines model for ConnectorInventoryRoute.
+type ConnectorInventoryRoute struct {
+	Agent              string                               `json:"agent"`
+	AvailabilityStatus *ConnectorAvailabilityStatus         `json:"availability_status,omitempty"`
+	Enabled            bool                                 `json:"enabled"`
+	EventType          ConnectorWorkerEventType             `json:"event_type"`
+	Id                 ConnectorWorkerId                    `json:"id"`
+	Match              map[string]string                    `json:"match"`
+	ReplyMode          ConnectorInventoryRouteReplyMode     `json:"reply_mode"`
+	SessionPolicy      ConnectorInventoryRouteSessionPolicy `json:"session_policy"`
+	UnavailableReason  *ConnectorAvailabilityReason         `json:"unavailable_reason,omitempty"`
+}
+
+// ConnectorInventoryRouteReplyMode defines model for ConnectorInventoryRoute.ReplyMode.
+type ConnectorInventoryRouteReplyMode string
+
+// ConnectorInventoryRouteSessionPolicy defines model for ConnectorInventoryRoute.SessionPolicy.
+type ConnectorInventoryRouteSessionPolicy string
+
+// ConnectorLifecycleAction defines model for ConnectorLifecycleAction.
+type ConnectorLifecycleAction string
+
+// ConnectorLifecycleApply defines model for ConnectorLifecycleApply.
+type ConnectorLifecycleApply struct {
+	Input    ConnectorLifecycleInput `json:"input"`
+	Revision string                  `json:"revision"`
+}
+
+// ConnectorLifecycleCleanup defines model for ConnectorLifecycleCleanup.
+type ConnectorLifecycleCleanup struct {
+	OwnerId    ConnectorWorkerId               `json:"owner_id"`
+	ResourceId ConnectorWorkerId               `json:"resource_id"`
+	Scope      ConnectorLifecycleScope         `json:"scope"`
+	Status     ConnectorLifecycleCleanupStatus `json:"status"`
+}
+
+// ConnectorLifecycleCleanupStatus defines model for ConnectorLifecycleCleanup.Status.
+type ConnectorLifecycleCleanupStatus string
+
+// ConnectorLifecycleEvidence defines model for ConnectorLifecycleEvidence.
+type ConnectorLifecycleEvidence struct {
+	EvidenceRef       ConnectorWorkerProviderId         `json:"evidence_ref"`
+	Outcome           ConnectorLifecycleEvidenceOutcome `json:"outcome"`
+	ProviderReceiptId *ConnectorWorkerProviderId        `json:"provider_receipt_id,omitempty"`
+}
+
+// ConnectorLifecycleEvidenceOutcome defines model for ConnectorLifecycleEvidence.Outcome.
+type ConnectorLifecycleEvidenceOutcome string
+
+// ConnectorLifecycleImpact defines model for ConnectorLifecycleImpact.
+type ConnectorLifecycleImpact struct {
+	AppId           ConnectorWorkerId                  `json:"app_id"`
+	BegunJobs       int                                `json:"begun_jobs"`
+	ConnectionId    ConnectorWorkerId                  `json:"connection_id"`
+	DrainUntil      *time.Time                         `json:"drain_until,omitempty"`
+	Events          int                                `json:"events"`
+	Generation      int                                `json:"generation"`
+	LaunchId        ConnectorWorkerId                  `json:"launch_id"`
+	PendingEvents   int                                `json:"pending_events"`
+	PendingJobs     int                                `json:"pending_jobs"`
+	Routes          []ConnectorWorkerId                `json:"routes"`
+	UnknownAttempts []ConnectorLifecycleUnknownAttempt `json:"unknown_attempts"`
+	UnknownJobs     []ConnectorWorkerId                `json:"unknown_jobs"`
+}
+
+// ConnectorLifecycleInput defines model for ConnectorLifecycleInput.
+type ConnectorLifecycleInput struct {
+	Action ConnectorLifecycleAction `json:"action"`
+
+	// HardRevoke Refuse all subsequent reports and end begun leases immediately.
+	HardRevoke *bool `json:"hard_revoke,omitempty"`
+
+	// ProviderCleanup Approve cleanup of eligible operator-declared provider resources.
+	ProviderCleanup *bool                   `json:"provider_cleanup,omitempty"`
+	Scope           ConnectorLifecycleScope `json:"scope"`
+	TargetId        ConnectorWorkerId       `json:"target_id"`
+}
+
+// ConnectorLifecycleOperation defines model for ConnectorLifecycleOperation.
+type ConnectorLifecycleOperation struct {
+	Affected    []ConnectorLifecycleImpact             `json:"affected"`
+	AppliedAt   time.Time                              `json:"applied_at"`
+	Cleanup     []ConnectorLifecycleCleanup            `json:"cleanup"`
+	LocalStatus ConnectorLifecycleOperationLocalStatus `json:"local_status"`
+	OperationId ConnectorWorkerId                      `json:"operation_id"`
+	Preview     ConnectorLifecyclePreview              `json:"preview"`
+}
+
+// ConnectorLifecycleOperationLocalStatus defines model for ConnectorLifecycleOperation.LocalStatus.
+type ConnectorLifecycleOperationLocalStatus string
+
+// ConnectorLifecyclePreview defines model for ConnectorLifecyclePreview.
+type ConnectorLifecyclePreview struct {
+	Affected     []ConnectorLifecycleImpact  `json:"affected"`
+	Blockers     []string                    `json:"blockers"`
+	Cleanup      []ConnectorLifecycleCleanup `json:"cleanup"`
+	Input        ConnectorLifecycleInput     `json:"input"`
+	ManagedFiles []string                    `json:"managed_files"`
+	Revision     string                      `json:"revision"`
+}
+
+// ConnectorLifecycleScope defines model for ConnectorLifecycleScope.
+type ConnectorLifecycleScope string
+
+// ConnectorLifecycleUnknownAttempt defines model for ConnectorLifecycleUnknownAttempt.
+type ConnectorLifecycleUnknownAttempt struct {
+	ExecutionAttempt int               `json:"execution_attempt"`
+	JobId            ConnectorWorkerId `json:"job_id"`
+}
+
+// ConnectorMobileApproval defines model for ConnectorMobileApproval.
+type ConnectorMobileApproval struct {
+	Code  *string                      `json:"code,omitempty"`
+	State ConnectorMobileApprovalState `json:"state"`
+}
+
+// ConnectorMobileApprovalState defines model for ConnectorMobileApproval.State.
+type ConnectorMobileApprovalState string
+
+// ConnectorMobileDecision defines model for ConnectorMobileDecision.
+type ConnectorMobileDecision struct {
+	Approve bool   `json:"approve"`
+	Code    string `json:"code"`
+}
+
+// ConnectorMobileOffer defines model for ConnectorMobileOffer.
+type ConnectorMobileOffer struct {
+	Activation ConnectorActivationOffer `json:"activation"`
+	AppId      ConnectorWorkerId        `json:"app_id"`
+	Enabled    bool                     `json:"enabled"`
+	Id         ConnectorWorkerId        `json:"id"`
+}
+
+// ConnectorMobileRequest defines model for ConnectorMobileRequest.
+type ConnectorMobileRequest struct {
+	Code       string `json:"code"`
+	Credential string `json:"credential"`
+}
+
+// ConnectorMobileView defines model for ConnectorMobileView.
+type ConnectorMobileView struct {
+	Approval ConnectorMobileApproval `json:"approval"`
+	Offers   []ConnectorMobileOffer  `json:"offers"`
+}
+
+// ConnectorOAuthCompletion defines model for ConnectorOAuthCompletion.
+type ConnectorOAuthCompletion struct {
+	RedirectUrl *string `json:"redirect_url,omitempty"`
+}
+
+// ConnectorOAuthOptions defines model for ConnectorOAuthOptions.
+type ConnectorOAuthOptions = map[string]interface{}
+
+// ConnectorOAuthStart defines model for ConnectorOAuthStart.
+type ConnectorOAuthStart struct {
+	AuthorizationUrl string    `json:"authorization_url"`
+	ExpiresAt        time.Time `json:"expires_at"`
+}
+
+// ConnectorPackageApproval defines model for ConnectorPackageApproval.
+type ConnectorPackageApproval struct {
+	// Activation Explicit approval to start an eligible installed worker after registration.
+	Activation *ConnectorActivation `json:"activation,omitempty"`
+
+	// Commit The reviewed Git commit or ZIP SHA-256 digest.
+	Commit string `json:"commit"`
+
+	// ReplaceRevision Explicit expected installed revision for a compatible stopped-package replacement.
+	ReplaceRevision *string `json:"replace_revision,omitempty"`
+}
+
+// ConnectorPackageReview defines model for ConnectorPackageReview.
+type ConnectorPackageReview struct {
+	// Activation Present when the reviewed package supports managed startup.
+	Activation          *ConnectorActivationOffer     `json:"activation,omitempty"`
+	ActivationErrorCode *ConnectorActivationErrorCode `json:"activation_error_code,omitempty"`
+
+	// ActivationResult Present on install when activation was requested. A failure leaves the package installed for recovery.
+	ActivationResult            *ConnectorPackageReviewActivationResult `json:"activation_result,omitempty"`
+	ActivationUnavailableReason *ConnectorActivationBlocker             `json:"activation_unavailable_reason,omitempty"`
+
+	// Commit Git commit for a Git source or SHA-256 of the selected ZIP bytes.
+	Commit          string                     `json:"commit"`
+	DeclaredActions *[]ConnectorDeclaredAction `json:"declared_actions,omitempty"`
+	Entrypoint      string                     `json:"entrypoint"`
+	EventTypes      []ConnectorWorkerEventType `json:"event_types"`
+	Fields          []ConnectorSetupField      `json:"fields"`
+
+	// GitUrl HTTPS repository URL. Present for Git reviews.
+	GitUrl         *string                       `json:"git_url,omitempty"`
+	Id             ConnectorWorkerId             `json:"id"`
+	JobKinds       []ConnectorWorkerJobKind      `json:"job_kinds"`
+	Label          string                        `json:"label"`
+	ReadmeIncluded *bool                         `json:"readme_included,omitempty"`
+	ReviewId       ConnectorWorkerId             `json:"review_id"`
+	Runtime        ConnectorPackageReviewRuntime `json:"runtime"`
+	Ux             *ConnectorUxMetadata          `json:"ux,omitempty"`
+	Version        string                        `json:"version"`
+}
+
+// ConnectorPackageReviewActivationResult Present on install when activation was requested. A failure leaves the package installed for recovery.
+type ConnectorPackageReviewActivationResult string
+
+// ConnectorPackageReviewRuntime defines model for ConnectorPackageReview.Runtime.
+type ConnectorPackageReviewRuntime string
+
+// ConnectorPackageSource defines model for ConnectorPackageSource.
+type ConnectorPackageSource struct {
+	GitUrl string `json:"git_url"`
+}
+
+// ConnectorResumeRevision defines model for ConnectorResumeRevision.
+type ConnectorResumeRevision struct {
+	Revision string `json:"revision"`
+}
+
+// ConnectorResumeStatus defines model for ConnectorResumeStatus.
+type ConnectorResumeStatus struct {
+	Agent          ConnectorWorkerId          `json:"agent"`
+	AutomaticStart bool                       `json:"automatic_start"`
+	DesiredEnabled bool                       `json:"desired_enabled"`
+	LastAttemptAt  *time.Time                 `json:"last_attempt_at,omitempty"`
+	NextRetryAt    *time.Time                 `json:"next_retry_at,omitempty"`
+	Reason         *string                    `json:"reason,omitempty"`
+	Revision       string                     `json:"revision"`
+	Scope          ConnectorWorkerId          `json:"scope"`
+	State          ConnectorResumeStatusState `json:"state"`
+}
+
+// ConnectorResumeStatusState defines model for ConnectorResumeStatus.State.
+type ConnectorResumeStatusState string
+
+// ConnectorRetainedVersion defines model for ConnectorRetainedVersion.
+type ConnectorRetainedVersion struct {
+	// Available Recorded package copy exists and may be reviewed. Integrity is checked at review.
+	Available bool                    `json:"available"`
+	Source    ConnectorApprovedSource `json:"source"`
+}
+
+// ConnectorRouteDraft defines model for ConnectorRouteDraft.
+type ConnectorRouteDraft struct {
+	Agent     ConnectorWorkerId        `json:"agent"`
+	Enabled   bool                     `json:"enabled"`
+	EventType ConnectorWorkerEventType `json:"event_type"`
+	Id        ConnectorWorkerId        `json:"id"`
+	Match     map[string]string        `json:"match"`
+
+	// ReplyMode none or same_origin.
+	ReplyMode string `json:"reply_mode"`
+
+	// SessionPolicy per_origin or per_sender.
+	SessionPolicy string `json:"session_policy"`
+}
+
+// ConnectorSetupChoice Exactly one typed value matching the declared field kind is required.
+type ConnectorSetupChoice struct {
+	IntegerValue *int64  `json:"integer_value,omitempty"`
+	Label        string  `json:"label"`
+	TextValue    *string `json:"text_value,omitempty"`
+}
+
+// ConnectorSetupField defines model for ConnectorSetupField.
+type ConnectorSetupField struct {
+	Key        string                    `json:"key"`
+	Kind       string                    `json:"kind"`
+	Label      string                    `json:"label"`
+	Required   bool                      `json:"required"`
+	Scope      string                    `json:"scope"`
+	Validation *ConnectorFieldValidation `json:"validation,omitempty"`
+}
+
+// ConnectorSetupPresentation defines model for ConnectorSetupPresentation.
+type ConnectorSetupPresentation struct {
+	Fields        map[string]ConnectorUxField `json:"fields"`
+	Groups        []ConnectorUxGroup          `json:"groups"`
+	ScopePurposes map[string]string           `json:"scope_purposes"`
+	Steps         map[string]ConnectorUxStep  `json:"steps"`
+}
+
+// ConnectorSetupSecretInput defines model for ConnectorSetupSecretInput.
+type ConnectorSetupSecretInput struct {
+	Revision string  `json:"revision"`
+	Value    *string `json:"value,omitempty"`
+}
+
+// ConnectorSetupSettings defines model for ConnectorSetupSettings.
+type ConnectorSetupSettings struct {
+	Revision string                 `json:"revision"`
+	Values   map[string]interface{} `json:"values"`
+}
+
+// ConnectorSetupStep defines model for ConnectorSetupStep.
+type ConnectorSetupStep struct {
+	Key   string `json:"key"`
+	Kind  string `json:"kind"`
+	Label string `json:"label"`
+	Scope string `json:"scope"`
+}
+
+// ConnectorSetupView defines model for ConnectorSetupView.
+type ConnectorSetupView struct {
+	AccountId              *string                         `json:"account_id,omitempty"`
+	Authorization          ConnectorSetupViewAuthorization `json:"authorization"`
+	DefinitionId           string                          `json:"definition_id"`
+	EventScopeRequirements map[string][]string             `json:"event_scope_requirements"`
+	EventSource            ConnectorSetupViewEventSource   `json:"event_source"`
+	EventTypes             []ConnectorWorkerEventType      `json:"event_types"`
+	ExpiresAt              *time.Time                      `json:"expires_at,omitempty"`
+	Fields                 []ConnectorSetupField           `json:"fields"`
+	GrantedScopes          []string                        `json:"granted_scopes"`
+	Id                     string                          `json:"id"`
+	JobKinds               []ConnectorWorkerJobKind        `json:"job_kinds"`
+	JobScopeRequirements   map[string][]string             `json:"job_scope_requirements"`
+	Label                  string                          `json:"label"`
+	OauthPendingUntil      *time.Time                      `json:"oauth_pending_until,omitempty"`
+
+	// OauthStartAllowed Current local setup authority permits starting or completing synthetic OAuth. Worker admission remains independently fenced.
+	OauthStartAllowed *bool                                `json:"oauth_start_allowed,omitempty"`
+	RequestedScopes   []string                             `json:"requested_scopes"`
+	Revision          string                               `json:"revision"`
+	Scope             string                               `json:"scope"`
+	Secrets           map[string]ConnectorSetupViewSecrets `json:"secrets"`
+	SetupPresentation *ConnectorSetupPresentation          `json:"setup_presentation,omitempty"`
+	SetupVersion      int                                  `json:"setup_version"`
+	Steps             []ConnectorSetupStep                 `json:"steps"`
+	Values            map[string]interface{}               `json:"values"`
+}
+
+// ConnectorSetupViewAuthorization defines model for ConnectorSetupView.Authorization.
+type ConnectorSetupViewAuthorization string
+
+// ConnectorSetupViewEventSource defines model for ConnectorSetupView.EventSource.
+type ConnectorSetupViewEventSource string
+
+// ConnectorSetupViewSecrets defines model for ConnectorSetupView.Secrets.
+type ConnectorSetupViewSecrets string
+
+// ConnectorStartupPolicy defines model for ConnectorStartupPolicy.
+type ConnectorStartupPolicy struct {
+	AutomaticStart bool   `json:"automatic_start"`
+	Revision       string `json:"revision"`
+}
+
+// ConnectorSummary defines model for ConnectorSummary.
+type ConnectorSummary struct {
+	// DesiredEnabled Present for a managed single-connection app with saved startup preference.
+	DesiredEnabled *bool                         `json:"desired_enabled,omitempty"`
+	Enabled        bool                          `json:"enabled"`
+	Id             ConnectorWorkerId             `json:"id"`
+	Label          string                        `json:"label"`
+	RuntimeState   *ConnectorSummaryRuntimeState `json:"runtime_state,omitempty"`
+}
+
+// ConnectorSummaryRuntimeState defines model for ConnectorSummary.RuntimeState.
+type ConnectorSummaryRuntimeState string
+
+// ConnectorSummaryList defines model for ConnectorSummaryList.
+type ConnectorSummaryList struct {
+	Apps []ConnectorSummary `json:"apps"`
+}
+
+// ConnectorUxAction defines model for ConnectorUxAction.
+type ConnectorUxAction struct {
+	Description string                       `json:"description"`
+	Example     *ConnectorUxExample          `json:"example,omitempty"`
+	Label       string                       `json:"label"`
+	Operation   ConnectorWorkerActionVersion `json:"operation"`
+}
+
+// ConnectorUxEvent defines model for ConnectorUxEvent.
+type ConnectorUxEvent struct {
+	Description string `json:"description"`
+	Label       string `json:"label"`
+}
+
+// ConnectorUxExample defines model for ConnectorUxExample.
+type ConnectorUxExample struct {
+	Input  *map[string]interface{} `json:"input,omitempty"`
+	Prompt string                  `json:"prompt"`
+}
+
+// ConnectorUxField defines model for ConnectorUxField.
+type ConnectorUxField struct {
+	Description *string            `json:"description,omitempty"`
+	GroupId     *ConnectorWorkerId `json:"group_id,omitempty"`
+	Placeholder *string            `json:"placeholder,omitempty"`
+}
+
+// ConnectorUxGroup defines model for ConnectorUxGroup.
+type ConnectorUxGroup struct {
+	Description *string           `json:"description,omitempty"`
+	Id          ConnectorWorkerId `json:"id"`
+	Label       string            `json:"label"`
+
+	// Scope App or connection scope.
+	Scope string `json:"scope"`
+}
+
+// ConnectorUxMetadata defines model for ConnectorUxMetadata.
+type ConnectorUxMetadata struct {
+	Actions       *[]ConnectorUxAction             `json:"actions,omitempty"`
+	Category      *ConnectorUxMetadataCategory     `json:"category,omitempty"`
+	Events        *map[string]ConnectorUxEvent     `json:"events,omitempty"`
+	Fields        *map[string]ConnectorUxField     `json:"fields,omitempty"`
+	Groups        *[]ConnectorUxGroup              `json:"groups,omitempty"`
+	Icon          *ConnectorUxMetadataIcon         `json:"icon,omitempty"`
+	SchemaVersion ConnectorUxMetadataSchemaVersion `json:"schema_version"`
+	ScopePurposes *map[string]string               `json:"scope_purposes,omitempty"`
+	Steps         *map[string]ConnectorUxStep      `json:"steps,omitempty"`
+	Summary       string                           `json:"summary"`
+}
+
+// ConnectorUxMetadataCategory defines model for ConnectorUxMetadata.Category.
+type ConnectorUxMetadataCategory string
+
+// ConnectorUxMetadataIcon defines model for ConnectorUxMetadata.Icon.
+type ConnectorUxMetadataIcon string
+
+// ConnectorUxMetadataSchemaVersion defines model for ConnectorUxMetadata.SchemaVersion.
+type ConnectorUxMetadataSchemaVersion int
+
+// ConnectorUxStep defines model for ConnectorUxStep.
+type ConnectorUxStep struct {
+	Description string `json:"description"`
+}
+
+// ConnectorVersionConfirmation defines model for ConnectorVersionConfirmation.
+type ConnectorVersionConfirmation struct {
+	Revision string `json:"revision"`
+}
+
+// ConnectorVersions defines model for ConnectorVersions.
+type ConnectorVersions struct {
+	Blockers        []string                   `json:"blockers"`
+	CanReplace      bool                       `json:"can_replace"`
+	CurrentRevision *string                    `json:"current_revision,omitempty"`
+	Retained        []ConnectorRetainedVersion `json:"retained"`
+	Revision        string                     `json:"revision"`
+}
+
+// ConnectorWorkerActionData JSON object validated by the daemon against the registered schema and byte limit.
+type ConnectorWorkerActionData = json.RawMessage
+
+// ConnectorWorkerActionPayload defines model for ConnectorWorkerActionPayload.
+type ConnectorWorkerActionPayload struct {
+	Deadline ConnectorWorkerTimestamp `json:"deadline"`
+
+	// Input JSON object validated by the daemon against the registered schema and byte limit.
+	Input     ConnectorWorkerActionData    `json:"input"`
+	Operation ConnectorWorkerActionVersion `json:"operation"`
+	Scope     ConnectorWorkerProviderId    `json:"scope"`
+}
+
+// ConnectorWorkerActionVersion defines model for ConnectorWorkerActionVersion.
+type ConnectorWorkerActionVersion struct {
+	Name    ConnectorWorkerId `json:"name"`
+	Version int               `json:"version"`
+}
+
+// ConnectorWorkerBeginAck defines model for ConnectorWorkerBeginAck.
+type ConnectorWorkerBeginAck struct {
+	Attempt              int                    `json:"attempt"`
+	JobId                ConnectorWorkerId      `json:"job_id"`
+	Status               interface{}            `json:"status"`
+	AdditionalProperties map[string]interface{} `json:"-"`
+}
+
+// ConnectorWorkerCapabilities defines model for ConnectorWorkerCapabilities.
+type ConnectorWorkerCapabilities struct {
+	Actions    *[]ConnectorWorkerActionVersion `json:"actions,omitempty"`
+	EventTypes []ConnectorWorkerEventType      `json:"event_types"`
+	JobKinds   []ConnectorWorkerJobKind        `json:"job_kinds"`
+}
+
+// ConnectorWorkerClaim defines model for ConnectorWorkerClaim.
+type ConnectorWorkerClaim struct {
+	ClaimId ConnectorWorkerId        `json:"claim_id"`
+	Mode    ConnectorWorkerLeaseMode `json:"mode"`
+}
+
+// ConnectorWorkerClaimedJob defines model for ConnectorWorkerClaimedJob.
+type ConnectorWorkerClaimedJob struct {
+	// ExecutionAttempt The original execute attempt for synthetic reconciliation evidence.
+	ExecutionAttempt     *int                              `json:"execution_attempt,omitempty"`
+	IdempotencyKey       ConnectorWorkerId                 `json:"idempotency_key"`
+	InvocationId         *ConnectorWorkerId                `json:"invocation_id,omitempty"`
+	JobId                ConnectorWorkerId                 `json:"job_id"`
+	Kind                 ConnectorWorkerJobKind            `json:"kind"`
+	Lease                ConnectorWorkerLease              `json:"lease"`
+	OriginEventId        *ConnectorWorkerId                `json:"origin_event_id,omitempty"`
+	Payload              ConnectorWorkerClaimedJob_Payload `json:"payload"`
+	AdditionalProperties map[string]interface{}            `json:"-"`
+}
+
+// ConnectorWorkerClaimedJob_Payload defines model for ConnectorWorkerClaimedJob.Payload.
+type ConnectorWorkerClaimedJob_Payload struct {
+	Action               *ConnectorWorkerActionPayload `json:"action,omitempty"`
+	Target               *ConnectorWorkerReplyTarget   `json:"target,omitempty"`
+	Text                 *ConnectorWorkerText          `json:"text,omitempty"`
+	AdditionalProperties map[string]interface{}        `json:"-"`
+}
+
+// ConnectorWorkerEvent defines model for ConnectorWorkerEvent.
+type ConnectorWorkerEvent struct {
+	union json.RawMessage
+}
+
+// ConnectorWorkerEventType defines model for ConnectorWorkerEventType.
+type ConnectorWorkerEventType string
+
+// ConnectorWorkerId defines model for ConnectorWorkerId.
+type ConnectorWorkerId = string
+
+// ConnectorWorkerJobKind defines model for ConnectorWorkerJobKind.
+type ConnectorWorkerJobKind string
+
+// ConnectorWorkerJobStatus defines model for ConnectorWorkerJobStatus.
+type ConnectorWorkerJobStatus struct {
+	ErrorCode            *ConnectorWorkerId             `json:"error_code,omitempty"`
+	InvocationId         *ConnectorWorkerId             `json:"invocation_id,omitempty"`
+	JobId                ConnectorWorkerId              `json:"job_id"`
+	Kind                 ConnectorWorkerJobKind         `json:"kind"`
+	OriginEventId        *ConnectorWorkerId             `json:"origin_event_id,omitempty"`
+	ProviderReceiptId    *ConnectorWorkerProviderId     `json:"provider_receipt_id,omitempty"`
+	Status               ConnectorWorkerJobStatusStatus `json:"status"`
+	AdditionalProperties map[string]interface{}         `json:"-"`
+}
+
+// ConnectorWorkerJobStatusStatus defines model for ConnectorWorkerJobStatus.Status.
+type ConnectorWorkerJobStatusStatus string
+
+// ConnectorWorkerLease defines model for ConnectorWorkerLease.
+type ConnectorWorkerLease struct {
+	Attempt              int                      `json:"attempt"`
+	LeaseExpiresAt       ConnectorWorkerTimestamp `json:"lease_expires_at"`
+	LeaseToken           string                   `json:"lease_token"`
+	Mode                 ConnectorWorkerLeaseMode `json:"mode"`
+	AdditionalProperties map[string]interface{}   `json:"-"`
+}
+
+// ConnectorWorkerLeaseMode defines model for ConnectorWorkerLeaseMode.
+type ConnectorWorkerLeaseMode string
+
+// ConnectorWorkerLeaseProof defines model for ConnectorWorkerLeaseProof.
+type ConnectorWorkerLeaseProof struct {
+	Attempt    int    `json:"attempt"`
+	LeaseToken string `json:"lease_token"`
+}
+
+// ConnectorWorkerLimits defines model for ConnectorWorkerLimits.
+type ConnectorWorkerLimits struct {
+	DrainSeconds       int `json:"drain_seconds"`
+	EventBytes         int `json:"event_bytes"`
+	LeaseSeconds       int `json:"lease_seconds"`
+	MaxExecuteAttempts int `json:"max_execute_attempts"`
+	PendingEvents      int `json:"pending_events"`
+	PendingJobs        int `json:"pending_jobs"`
+	ReplyBytes         int `json:"reply_bytes"`
+	RetentionSeconds   int `json:"retention_seconds"`
+}
+
+// ConnectorWorkerManifest defines model for ConnectorWorkerManifest.
+type ConnectorWorkerManifest struct {
+	Actions         *[]ConnectorWorkerActionVersion `json:"actions,omitempty"`
+	EventTypes      []ConnectorWorkerEventType      `json:"event_types"`
+	JobKinds        []ConnectorWorkerJobKind        `json:"job_kinds"`
+	ProtocolVersion int                             `json:"protocol_version"`
+}
+
+// ConnectorWorkerMessageEvent defines model for ConnectorWorkerMessageEvent.
+type ConnectorWorkerMessageEvent struct {
+	Data struct {
+		MessageId ConnectorWorkerProviderId `json:"message_id"`
+		Text      ConnectorWorkerText       `json:"text"`
+	} `json:"data"`
+	Source struct {
+		ConversationId ConnectorWorkerProviderId  `json:"conversation_id"`
+		ScopeId        *ConnectorWorkerProviderId `json:"scope_id,omitempty"`
+		SenderId       *ConnectorWorkerProviderId `json:"sender_id,omitempty"`
+		ThreadId       *ConnectorWorkerProviderId `json:"thread_id,omitempty"`
+	} `json:"source"`
+	Type interface{} `json:"type"`
+}
+
+// ConnectorWorkerProblem defines model for ConnectorWorkerProblem.
+type ConnectorWorkerProblem struct {
+	Code   ConnectorWorkerProblemCode `json:"code"`
+	Detail string                     `json:"detail"`
+	Status int                        `json:"status"`
+	Title  string                     `json:"title"`
+	Type   string                     `json:"type"`
+}
+
+// ConnectorWorkerProblemCode defines model for ConnectorWorkerProblem.Code.
+type ConnectorWorkerProblemCode string
+
+// ConnectorWorkerProviderId defines model for ConnectorWorkerProviderId.
+type ConnectorWorkerProviderId = string
+
+// ConnectorWorkerReceipt Current dispatch state for this connection-scoped event.
+type ConnectorWorkerReceipt struct {
+	// ErrorCode A stable disposition code when work cannot proceed or a run ends unsuccessfully.
+	ErrorCode *ConnectorWorkerId `json:"error_code,omitempty"`
+	EventId   ConnectorWorkerId  `json:"event_id"`
+	JobId     *ConnectorWorkerId `json:"job_id,omitempty"`
+
+	// RunId The original keyed agent attempt, present once known after admission.
+	RunId                *ConnectorWorkerId           `json:"run_id,omitempty"`
+	Status               ConnectorWorkerReceiptStatus `json:"status"`
+	AdditionalProperties map[string]interface{}       `json:"-"`
+}
+
+// ConnectorWorkerReceiptStatus defines model for ConnectorWorkerReceipt.Status.
+type ConnectorWorkerReceiptStatus string
+
+// ConnectorWorkerReconciliation defines model for ConnectorWorkerReconciliation.
+type ConnectorWorkerReconciliation struct {
+	Attempt           int                                  `json:"attempt"`
+	Detail            *string                              `json:"detail,omitempty"`
+	EvidenceRef       *ConnectorWorkerProviderId           `json:"evidence_ref,omitempty"`
+	LeaseToken        string                               `json:"lease_token"`
+	Outcome           ConnectorWorkerReconciliationOutcome `json:"outcome"`
+	ProviderReceiptId *ConnectorWorkerProviderId           `json:"provider_receipt_id,omitempty"`
+}
+
+// ConnectorWorkerReconciliationOutcome defines model for ConnectorWorkerReconciliation.Outcome.
+type ConnectorWorkerReconciliationOutcome string
+
+// ConnectorWorkerReplyTarget defines model for ConnectorWorkerReplyTarget.
+type ConnectorWorkerReplyTarget struct {
+	ConversationId       ConnectorWorkerProviderId  `json:"conversation_id"`
+	ReplyToMessageId     ConnectorWorkerProviderId  `json:"reply_to_message_id"`
+	ScopeId              *ConnectorWorkerProviderId `json:"scope_id,omitempty"`
+	ThreadId             *ConnectorWorkerProviderId `json:"thread_id,omitempty"`
+	AdditionalProperties map[string]interface{}     `json:"-"`
+}
+
+// ConnectorWorkerResourceEvent defines model for ConnectorWorkerResourceEvent.
+type ConnectorWorkerResourceEvent struct {
+	Data struct {
+		Change   ConnectorWorkerResourceEventDataChange `json:"change"`
+		Resource struct {
+			Id   ConnectorWorkerProviderId `json:"id"`
+			Kind ConnectorWorkerId         `json:"kind"`
+		} `json:"resource"`
+	} `json:"data"`
+	Source struct {
+		ScopeId *ConnectorWorkerProviderId `json:"scope_id,omitempty"`
+	} `json:"source"`
+	Type interface{} `json:"type"`
+}
+
+// ConnectorWorkerResourceEventDataChange defines model for ConnectorWorkerResourceEvent.Data.Change.
+type ConnectorWorkerResourceEventDataChange string
+
+// ConnectorWorkerResult defines model for ConnectorWorkerResult.
+type ConnectorWorkerResult struct {
+	Attempt             int                          `json:"attempt"`
+	Detail              *string                      `json:"detail,omitempty"`
+	ErrorCode           *ConnectorWorkerId           `json:"error_code,omitempty"`
+	LeaseToken          string                       `json:"lease_token"`
+	NoEffectEvidenceRef *ConnectorWorkerProviderId   `json:"no_effect_evidence_ref,omitempty"`
+	Outcome             ConnectorWorkerResultOutcome `json:"outcome"`
+	ProviderReceiptId   *ConnectorWorkerProviderId   `json:"provider_receipt_id,omitempty"`
+
+	// Result JSON object validated by the daemon against the registered schema and byte limit.
+	Result *ConnectorWorkerActionData `json:"result,omitempty"`
+}
+
+// ConnectorWorkerResultOutcome defines model for ConnectorWorkerResult.Outcome.
+type ConnectorWorkerResultOutcome string
+
+// ConnectorWorkerSelf defines model for ConnectorWorkerSelf.
+type ConnectorWorkerSelf struct {
+	Capabilities    ConnectorWorkerCapabilities        `json:"capabilities"`
+	ConnectionId    ConnectorWorkerId                  `json:"connection_id"`
+	Limits          ConnectorWorkerLimits              `json:"limits"`
+	ProtocolVersion ConnectorWorkerSelfProtocolVersion `json:"protocol_version"`
+}
+
+// ConnectorWorkerSelfProtocolVersion defines model for ConnectorWorkerSelf.ProtocolVersion.
+type ConnectorWorkerSelfProtocolVersion int
+
+// ConnectorWorkerText defines model for ConnectorWorkerText.
+type ConnectorWorkerText = string
+
+// ConnectorWorkerTimestamp defines model for ConnectorWorkerTimestamp.
+type ConnectorWorkerTimestamp = time.Time
 
 // CreateSessionRequest defines model for CreateSessionRequest.
 type CreateSessionRequest struct {
@@ -2712,9 +5438,12 @@ type EntityPage struct {
 
 // Error defines model for Error.
 type Error struct {
-	Code      string `json:"code"`
-	Message   string `json:"message"`
-	SessionId *Id    `json:"session_id,omitempty"`
+	Code    string `json:"code"`
+	Message string `json:"message"`
+
+	// Path Safe field or package JSON pointer when applicable.
+	Path      *string `json:"path,omitempty"`
+	SessionId *Id     `json:"session_id,omitempty"`
 }
 
 // EvidenceReview A bounded independent relevance assessment, not factual verification.
@@ -2847,6 +5576,34 @@ type GoalRequest struct {
 	SessionId *Id     `json:"session_id,omitempty"`
 }
 
+// GoalSubmission defines model for GoalSubmission.
+type GoalSubmission struct {
+	Error  *string `json:"error,omitempty"`
+	Result *struct {
+		MessageId Id     `json:"message_id"`
+		Text      string `json:"text"`
+	} `json:"result,omitempty"`
+
+	// RunId Individual attempt ID also accepted by guarded session cancellation.
+	RunId        string               `json:"run_id"`
+	SessionId    Id                   `json:"session_id"`
+	Status       GoalSubmissionStatus `json:"status"`
+	SubmissionId string               `json:"submission_id"`
+}
+
+// GoalSubmissionStatus defines model for GoalSubmission.Status.
+type GoalSubmissionStatus string
+
+// GoalSubmissionInput defines model for GoalSubmissionInput.
+type GoalSubmissionInput struct {
+	// Budget Optional run-specific limits. Goal, child and model time limits apply only when explicitly supplied for the run; retrieval limits may use daemon configuration. Child and retrieval deadlines cannot extend a parent deadline.
+	Budget *GoalExecutionBudget `json:"budget,omitempty"`
+	Goal   string               `json:"goal"`
+
+	// Model Optional provider/model override. Otherwise use the assigned agent's model.
+	Model *string `json:"model,omitempty"`
+}
+
 // Health defines model for Health.
 type Health struct {
 	Memory  *MemoryHealth `json:"memory,omitempty"`
@@ -2955,6 +5712,17 @@ type KnowledgeTypePage struct {
 
 // KnowledgeTypeStatus defines model for KnowledgeTypeStatus.
 type KnowledgeTypeStatus string
+
+// LayoutBlock defines model for LayoutBlock.
+type LayoutBlock struct {
+	Columns   *[]string            `json:"columns,omitempty"`
+	Component LayoutBlockComponent `json:"component"`
+	Input     string               `json:"input"`
+	Title     string               `json:"title"`
+}
+
+// LayoutBlockComponent defines model for LayoutBlock.Component.
+type LayoutBlockComponent string
 
 // Mcp defines model for Mcp.
 type Mcp struct {
@@ -3146,6 +5914,18 @@ type MemoryProvenance struct {
 // MemoryProvenanceSource defines model for MemoryProvenance.Source.
 type MemoryProvenanceSource string
 
+// MemoryRecallContext Daemon-owned summary of automatic Alaya context. Carries neither the query nor retrieved contents.
+type MemoryRecallContext struct {
+	// GoalMessageId The user message that started the turn.
+	GoalMessageId  string                    `json:"goal_message_id"`
+	KnowledgeCount int                       `json:"knowledge_count"`
+	MemoryCount    int                       `json:"memory_count"`
+	Status         MemoryRecallContextStatus `json:"status"`
+}
+
+// MemoryRecallContextStatus defines model for MemoryRecallContext.Status.
+type MemoryRecallContextStatus string
+
 // MemoryRecord defines model for MemoryRecord.
 type MemoryRecord struct {
 	Confidence      float64          `json:"confidence"`
@@ -3245,6 +6025,9 @@ type ModelEntry struct {
 	// AcceptedEfforts The reasoning effort levels the bound vendor declares the model accepts; absent outside a bound match.
 	AcceptedEfforts *[]string `json:"accepted_efforts,omitempty"`
 
+	// ChatCapability Chat generation eligibility from provider declarations and bound metadata. Unknown models remain available in the Unverified group.
+	ChatCapability *ModelEntryChatCapability `json:"chat_capability,omitempty"`
+
 	// ContextWindow The window the provider reported at refresh (Ollama); absent when the provider does not report one.
 	ContextWindow *int `json:"context_window,omitempty"`
 
@@ -3271,6 +6054,9 @@ type ModelEntry struct {
 	// WindowSource Where a model's resolved context window came from — the one chain, in order: the operator's `model_limits.yaml` (`file`), the provider's own report (`ollama`), the model-metadata vendor the configured provider is bound to (`catalog`), the residual built-in table for local families (`table`), the model-metadata catalog's cross-vendor minimum (`catalog-min`, the smallest context any vendor publishes for this exact id — conservative, labelled), then the 128K default (`fallback`).
 	WindowSource *WindowSource `json:"window_source,omitempty"`
 }
+
+// ModelEntryChatCapability Chat generation eligibility from provider declarations and bound metadata. Unknown models remain available in the Unverified group.
+type ModelEntryChatCapability string
 
 // ModelList defines model for ModelList.
 type ModelList struct {
@@ -3671,6 +6457,22 @@ type ScheduleList struct {
 	Schedules []Schedule `json:"schedules"`
 }
 
+// SchedulePreview defines model for SchedulePreview.
+type SchedulePreview struct {
+	// LocalTime Next fire formatted by the daemon in its local time.
+	LocalTime string    `json:"local_time"`
+	NextFire  time.Time `json:"next_fire"`
+
+	// Timezone Daemon timezone abbreviation with UTC offset at next fire.
+	Timezone string `json:"timezone"`
+}
+
+// SchedulePreviewRequest defines model for SchedulePreviewRequest.
+type SchedulePreviewRequest struct {
+	// Schedule A supported cron expression or descriptor.
+	Schedule string `json:"schedule"`
+}
+
 // Session defines model for Session.
 type Session struct {
 	Agent     *string   `json:"agent,omitempty"`
@@ -3703,6 +6505,12 @@ type SessionRun string
 // and immutable (the session model: no mode toggle).
 type SessionType string
 
+// SessionDraft defines model for SessionDraft.
+type SessionDraft struct {
+	Revision int64  `json:"revision"`
+	Text     string `json:"text"`
+}
+
 // SessionExecution defines model for SessionExecution.
 type SessionExecution struct {
 	Agent      string               `json:"agent"`
@@ -3733,6 +6541,9 @@ type SessionList struct {
 
 // SessionState defines model for SessionState.
 type SessionState struct {
+	// CancellableRunId The opaque identifier of the current engine attempt that can accept cancellation. Absent while idle, starting, stopping, or terminal.
+	CancellableRunId *string `json:"cancellable_run_id,omitempty"`
+
 	// Executions The session's execution rows (root, the intent analyst, every delegated child) with their token usage — the run's cost, readable without a new endpoint.
 	Executions *[]SessionExecution `json:"executions,omitempty"`
 
@@ -3950,6 +6761,72 @@ type SkillUpdate struct {
 	Name *string `json:"name,omitempty"`
 }
 
+// SpeechJob defines model for SpeechJob.
+type SpeechJob struct {
+	Error         *string        `json:"error,omitempty"`
+	Id            string         `json:"id"`
+	ReadySegments int            `json:"ready_segments"`
+	State         SpeechJobState `json:"state"`
+
+	// Token Capability returned only on creation
+	Token         *string `json:"token,omitempty"`
+	TotalSegments int     `json:"total_segments"`
+}
+
+// SpeechJobState defines model for SpeechJob.State.
+type SpeechJobState string
+
+// SpeechProfile defines model for SpeechProfile.
+type SpeechProfile struct {
+	Engine  SpeechProfileEngine `json:"engine"`
+	Id      string              `json:"id"`
+	Model   string              `json:"model"`
+	Name    string              `json:"name"`
+	Ready   bool                `json:"ready"`
+	Version string              `json:"version"`
+	Voices  []SpeechVoice       `json:"voices"`
+}
+
+// SpeechProfileEngine defines model for SpeechProfile.Engine.
+type SpeechProfileEngine string
+
+// SpeechProfileRegistration defines model for SpeechProfileRegistration.
+type SpeechProfileRegistration struct {
+	// Directory Relative directory within the local speech model store
+	Directory *string `json:"directory,omitempty"`
+
+	// Endpoint Loopback HTTP speech endpoint for the local HTTP adapter
+	Endpoint *string                         `json:"endpoint,omitempty"`
+	Engine   SpeechProfileRegistrationEngine `json:"engine"`
+	Id       string                          `json:"id"`
+	Model    string                          `json:"model"`
+	Name     string                          `json:"name"`
+	Version  string                          `json:"version"`
+	Voices   []SpeechVoice                   `json:"voices"`
+}
+
+// SpeechProfileRegistrationEngine defines model for SpeechProfileRegistration.Engine.
+type SpeechProfileRegistrationEngine string
+
+// SpeechSelection defines model for SpeechSelection.
+type SpeechSelection struct {
+	ProfileId string  `json:"profile_id"`
+	Speed     float64 `json:"speed"`
+	VoiceId   string  `json:"voice_id"`
+}
+
+// SpeechStatus defines model for SpeechStatus.
+type SpeechStatus struct {
+	Profiles []SpeechProfile  `json:"profiles"`
+	Selected *SpeechSelection `json:"selected,omitempty"`
+}
+
+// SpeechVoice defines model for SpeechVoice.
+type SpeechVoice struct {
+	Id   string `json:"id"`
+	Name string `json:"name"`
+}
+
 // SteerResult defines model for SteerResult.
 type SteerResult struct {
 	// Queued Messages queued for the session's next model call, including this one. 1 means the message will be read at the very next call; higher means earlier steers are still waiting.
@@ -3958,19 +6835,72 @@ type SteerResult struct {
 
 // SteeringEvent One user steering submission. The ID correlates lifecycle events; queued means accepted but does not claim model delivery. Text is present on the queued event so an undelivered instruction is recoverable.
 type SteeringEvent struct {
-	// Status dispatched means the exact instruction was included in a request handed to the model; no response has been observed yet. confirmed means a successful non-streaming response or the first real stream chunk was observed for a request containing the exact instruction; it does not prove that the model followed it. unknown includes ambiguous provider failures. undelivered means the instruction remained queued when the run ended, or preparation failed before model invocation. Events recorded before confirmed existed carry dispatched only after a response was observed, so a dispatched event with no later outcome in an ended run is a delivered instruction.
+	// HasAttachments The queued submission includes files recoverable through the attachment submission endpoint.
+	HasAttachments *bool `json:"has_attachments,omitempty"`
+
+	// Status dispatched means the exact instruction was included in a request handed to the model; no response has been observed yet. confirmed means a successful non-streaming response or the first real stream chunk was observed for a request containing the exact instruction; it does not prove that the model followed it. unknown includes ambiguous provider failures. withdrawn means the operator removed it from the live queue before delivery. undelivered means the instruction remained queued when the run ended, or preparation failed before model invocation. Events recorded before confirmed existed carry dispatched only after a response was observed, so a dispatched event with no later outcome in an ended run is a delivered instruction.
 	Status       SteeringEventStatus `json:"status"`
 	SubmissionId Id                  `json:"submission_id"`
 	Text         *string             `json:"text,omitempty"`
 }
 
-// SteeringEventStatus dispatched means the exact instruction was included in a request handed to the model; no response has been observed yet. confirmed means a successful non-streaming response or the first real stream chunk was observed for a request containing the exact instruction; it does not prove that the model followed it. unknown includes ambiguous provider failures. undelivered means the instruction remained queued when the run ended, or preparation failed before model invocation. Events recorded before confirmed existed carry dispatched only after a response was observed, so a dispatched event with no later outcome in an ended run is a delivered instruction.
+// SteeringEventStatus dispatched means the exact instruction was included in a request handed to the model; no response has been observed yet. confirmed means a successful non-streaming response or the first real stream chunk was observed for a request containing the exact instruction; it does not prove that the model followed it. unknown includes ambiguous provider failures. withdrawn means the operator removed it from the live queue before delivery. undelivered means the instruction remained queued when the run ended, or preparation failed before model invocation. Events recorded before confirmed existed carry dispatched only after a response was observed, so a dispatched event with no later outcome in an ended run is a delivered instruction.
 type SteeringEventStatus string
 
 // Subgraph defines model for Subgraph.
 type Subgraph struct {
 	Entities      []Entity       `json:"entities"`
 	Relationships []Relationship `json:"relationships"`
+}
+
+// SurfaceChart defines model for SurfaceChart.
+type SurfaceChart struct {
+	Kind   SurfaceChartKind `json:"kind"`
+	Labels []string         `json:"labels"`
+	Series []SurfaceSeries  `json:"series"`
+	Unit   string           `json:"unit"`
+}
+
+// SurfaceChartKind defines model for SurfaceChart.Kind.
+type SurfaceChartKind string
+
+// SurfaceComponent defines model for SurfaceComponent.
+type SurfaceComponent struct {
+	Chart     *SurfaceChart             `json:"chart,omitempty"`
+	Children  *[]string                 `json:"children,omitempty"`
+	Columns   *[]string                 `json:"columns,omitempty"`
+	Component SurfaceComponentComponent `json:"component"`
+	Id        string                    `json:"id"`
+	Image     *SurfaceImage             `json:"image,omitempty"`
+	Rows      *[][]string               `json:"rows,omitempty"`
+	Sticker   *SurfaceComponentSticker  `json:"sticker,omitempty"`
+	Text      *string                   `json:"text,omitempty"`
+	Title     *string                   `json:"title,omitempty"`
+}
+
+// SurfaceComponentComponent defines model for SurfaceComponent.Component.
+type SurfaceComponentComponent string
+
+// SurfaceComponentSticker defines model for SurfaceComponent.Sticker.
+type SurfaceComponentSticker string
+
+// SurfaceImage defines model for SurfaceImage.
+type SurfaceImage struct {
+	Alt  string             `json:"alt"`
+	Pins *[]SurfaceImagePin `json:"pins,omitempty"`
+}
+
+// SurfaceImagePin defines model for SurfaceImagePin.
+type SurfaceImagePin struct {
+	Label string  `json:"label"`
+	X     float64 `json:"x"`
+	Y     float64 `json:"y"`
+}
+
+// SurfaceSeries defines model for SurfaceSeries.
+type SurfaceSeries struct {
+	Name   string    `json:"name"`
+	Values []float64 `json:"values"`
 }
 
 // SynthesisCandidate defines model for SynthesisCandidate.
@@ -4009,6 +6939,7 @@ type TimelineEvent struct {
 
 	// AlayaToolInvoked One alaya tool invocation (memory_* / knowledge_* tools) — the observable heartbeat of the alaya capability.
 	AlayaToolInvoked *AlayaToolInvokedPayload `json:"alaya_tool_invoked,omitempty"`
+	Artifact         *ArtifactReceipt         `json:"artifact,omitempty"`
 	Compaction       *CompactionStats         `json:"compaction,omitempty"`
 
 	// Delegation A delegation's lifecycle. `delegation_started` carries the agent, task and execution; `delegation_completed` adds the child's token usage, duration, terminal status and approved handoff when available.
@@ -4030,18 +6961,24 @@ type TimelineEvent struct {
 	Id           Id            `json:"id"`
 
 	// Kind Mirrors the domain TimelineEventKind set. The analyst's four `analysis_*` kinds are retired (38c) — rows already stored stay in the database and are never replayed.
-	Kind      TimelineEventKind `json:"kind"`
-	ParentId  *Id               `json:"parent_id,omitempty"`
-	SessionId Id                `json:"session_id"`
+	Kind TimelineEventKind `json:"kind"`
+
+	// MemoryRecallContext Daemon-owned summary of automatic Alaya context. Carries neither the query nor retrieved contents.
+	MemoryRecallContext *MemoryRecallContext `json:"memory_recall_context,omitempty"`
+	ParentId            *Id                  `json:"parent_id,omitempty"`
+	SessionId           Id                   `json:"session_id"`
 
 	// SessionState Carries the metadata for the five post_* and follow_granted kinds. Never a post body: a private feed's content is readable only through the feed's visibility rules.
 	SessionState *SessionStatePayload `json:"session_state,omitempty"`
 
 	// Steering One user steering submission. The ID correlates lifecycle events; queued means accepted but does not claim model delivery. Text is present on the queued event so an undelivered instruction is recoverable.
-	Steering  *SteeringEvent   `json:"steering,omitempty"`
-	Text      *string          `json:"text,omitempty"`
-	Timestamp time.Time        `json:"timestamp"`
-	ToolCall  *ToolCallPayload `json:"tool_call,omitempty"`
+	Steering *SteeringEvent `json:"steering,omitempty"`
+
+	// SurfaceMessageId Final assistant message that owns the committed result card.
+	SurfaceMessageId *string          `json:"surface_message_id,omitempty"`
+	Text             *string          `json:"text,omitempty"`
+	Timestamp        time.Time        `json:"timestamp"`
+	ToolCall         *ToolCallPayload `json:"tool_call,omitempty"`
 
 	// Ward A ward hosting transition on a session — `ward_entered` (enter
 	// or switch into an existing ward) or `ward_created` (a new ward
@@ -4108,9 +7045,15 @@ type UiLayout struct {
 	LeftLastShown *UiLayoutLeftLastShown `json:"left_last_shown,omitempty"`
 	LeftMode      *UiLayoutLeftMode      `json:"left_mode,omitempty"`
 	LeftWidth     *int                   `json:"left_width,omitempty"`
-	RightMode     *UiLayoutRightMode     `json:"right_mode,omitempty"`
-	RightTab      *UiLayoutRightTab      `json:"right_tab,omitempty"`
-	RightWidth    *int                   `json:"right_width,omitempty"`
+
+	// PinnedSessions Ordered conversation shortcuts chosen by the operator.
+	PinnedSessions *[]Id `json:"pinned_sessions,omitempty"`
+
+	// RecentChatModels Recent provider-qualified chat model selections, newest first. Keep up to four so the picker can show three other models alongside the current selection.
+	RecentChatModels *[]string          `json:"recent_chat_models,omitempty"`
+	RightMode        *UiLayoutRightMode `json:"right_mode,omitempty"`
+	RightTab         *UiLayoutRightTab  `json:"right_tab,omitempty"`
+	RightWidth       *int               `json:"right_width,omitempty"`
 }
 
 // UiLayoutLeftLastShown defines model for UiLayout.LeftLastShown.
@@ -4159,6 +7102,10 @@ type UnresolvedRequirementStatus string
 
 // UserInput defines model for UserInput.
 type UserInput struct {
+	AttachmentIds *[]string `json:"attachment_ids,omitempty"`
+	SubmissionId  *string   `json:"submission_id,omitempty"`
+
+	// Text May be empty when attachments are included.
 	Text string `json:"text"`
 }
 
@@ -4350,6 +7297,9 @@ type BadRequest = Error
 // Conflict defines model for Conflict.
 type Conflict = Error
 
+// ConnectorWorkerUnauthenticated defines model for ConnectorWorkerUnauthenticated.
+type ConnectorWorkerUnauthenticated = ConnectorWorkerProblem
+
 // InternalError defines model for InternalError.
 type InternalError = Error
 
@@ -4367,6 +7317,43 @@ type Unauthorized = Error
 
 // ShutdownDaemonJSONBody defines parameters for ShutdownDaemon.
 type ShutdownDaemonJSONBody = map[string]interface{}
+
+// ListArtifactsParams defines parameters for ListArtifacts.
+type ListArtifactsParams struct {
+	SessionId *string `form:"session_id,omitempty" json:"session_id,omitempty"`
+}
+
+// CloseArtifactInteractiveParams defines parameters for CloseArtifactInteractive.
+type CloseArtifactInteractiveParams struct {
+	XArtifactToken string `json:"X-Artifact-Token"`
+}
+
+// GetArtifactInteractiveFrameParams defines parameters for GetArtifactInteractiveFrame.
+type GetArtifactInteractiveFrameParams struct {
+	XArtifactToken string `json:"X-Artifact-Token"`
+}
+
+// InputArtifactInteractiveParams defines parameters for InputArtifactInteractive.
+type InputArtifactInteractiveParams struct {
+	XArtifactToken string `json:"X-Artifact-Token"`
+}
+
+// SetArtifactPublicationJSONBody defines parameters for SetArtifactPublication.
+type SetArtifactPublicationJSONBody struct {
+	Published  bool   `json:"published"`
+	RevisionId string `json:"revision_id"`
+}
+
+// GetArtifactContentParams defines parameters for GetArtifactContent.
+type GetArtifactContentParams struct {
+	Preview *bool `form:"preview,omitempty" json:"preview,omitempty"`
+}
+
+// CreateArtifactShareJSONBody defines parameters for CreateArtifactShare.
+type CreateArtifactShareJSONBody struct {
+	Hours      int    `json:"hours"`
+	RevisionId string `json:"revision_id"`
+}
 
 // ClearChatParams defines parameters for ClearChat.
 type ClearChatParams struct {
@@ -4468,6 +7455,17 @@ type ListSessionsParams struct {
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// StageChatAttachmentParams defines parameters for StageChatAttachment.
+type StageChatAttachmentParams struct {
+	Name string `form:"name" json:"name"`
+}
+
+// CancelSessionParams defines parameters for CancelSession.
+type CancelSessionParams struct {
+	// RunId If supplied, cancel only this current run attempt.
+	RunId *string `form:"run_id,omitempty" json:"run_id,omitempty"`
+}
+
 // ContinueSessionJSONBody defines parameters for ContinueSession.
 type ContinueSessionJSONBody struct {
 	// AdditionalIterations Additional iterations to grant.
@@ -4483,6 +7481,21 @@ type PreviewSkillArchiveMultipartBody struct {
 // SearchSkillMarketplaceParams defines parameters for SearchSkillMarketplace.
 type SearchSkillMarketplaceParams struct {
 	Q string `form:"q" json:"q"`
+}
+
+// CancelSpeechJobParams defines parameters for CancelSpeechJob.
+type CancelSpeechJobParams struct {
+	XSpeechToken string `json:"X-Speech-Token"`
+}
+
+// GetSpeechJobParams defines parameters for GetSpeechJob.
+type GetSpeechJobParams struct {
+	XSpeechToken string `json:"X-Speech-Token"`
+}
+
+// GetSpeechSegmentParams defines parameters for GetSpeechSegment.
+type GetSpeechSegmentParams struct {
+	XSpeechToken string `json:"X-Speech-Token"`
 }
 
 // PutUiPreferencesJSONBody defines parameters for PutUiPreferences.
@@ -4512,6 +7525,69 @@ type OpenAiChatCompletion200JSONResponseBody struct {
 	union json.RawMessage
 }
 
+// CreateConnectorConnectionJSONRequestBody defines body for CreateConnectorConnection for application/json ContentType.
+type CreateConnectorConnectionJSONRequestBody = ConnectorConnectionRegistration
+
+// RemoveInactiveConnectorVersionJSONRequestBody defines body for RemoveInactiveConnectorVersion for application/json ContentType.
+type RemoveInactiveConnectorVersionJSONRequestBody = ConnectorVersionConfirmation
+
+// ReviewInstalledConnectorVersionJSONRequestBody defines body for ReviewInstalledConnectorVersion for application/json ContentType.
+type ReviewInstalledConnectorVersionJSONRequestBody = ConnectorVersionConfirmation
+
+// ActivateConnectorJSONRequestBody defines body for ActivateConnector for application/json ContentType.
+type ActivateConnectorJSONRequestBody = ConnectorActivation
+
+// ApplyConnectorAssociationJSONRequestBody defines body for ApplyConnectorAssociation for application/json ContentType.
+type ApplyConnectorAssociationJSONRequestBody = ConnectorAssociationEdit
+
+// PreviewConnectorAssociationJSONRequestBody defines body for PreviewConnectorAssociation for application/json ContentType.
+type PreviewConnectorAssociationJSONRequestBody = ConnectorAssociationEdit
+
+// RetryConnectorStartupJSONRequestBody defines body for RetryConnectorStartup for application/json ContentType.
+type RetryConnectorStartupJSONRequestBody = ConnectorResumeRevision
+
+// SetConnectorStartupPolicyJSONRequestBody defines body for SetConnectorStartupPolicy for application/json ContentType.
+type SetConnectorStartupPolicyJSONRequestBody = ConnectorStartupPolicy
+
+// OpenConnectorDesktopSessionJSONRequestBody defines body for OpenConnectorDesktopSession for application/json ContentType.
+type OpenConnectorDesktopSessionJSONRequestBody = ConnectorDesktopBootstrap
+
+// ApplyConnectorLifecycleJSONRequestBody defines body for ApplyConnectorLifecycle for application/json ContentType.
+type ApplyConnectorLifecycleJSONRequestBody = ConnectorLifecycleApply
+
+// SettleConnectorLifecycleOutcomeJSONRequestBody defines body for SettleConnectorLifecycleOutcome for application/json ContentType.
+type SettleConnectorLifecycleOutcomeJSONRequestBody = ConnectorLifecycleEvidence
+
+// PreviewConnectorLifecycleJSONRequestBody defines body for PreviewConnectorLifecycle for application/json ContentType.
+type PreviewConnectorLifecycleJSONRequestBody = ConnectorLifecycleInput
+
+// DecideConnectorMobileApprovalJSONRequestBody defines body for DecideConnectorMobileApproval for application/json ContentType.
+type DecideConnectorMobileApprovalJSONRequestBody = ConnectorMobileDecision
+
+// ReviewConnectorPackageJSONRequestBody defines body for ReviewConnectorPackage for application/json ContentType.
+type ReviewConnectorPackageJSONRequestBody = ConnectorPackageSource
+
+// InstallConnectorPackageJSONRequestBody defines body for InstallConnectorPackage for application/json ContentType.
+type InstallConnectorPackageJSONRequestBody = ConnectorPackageApproval
+
+// CompleteConnectorOAuthJSONRequestBody defines body for CompleteConnectorOAuth for application/json ContentType.
+type CompleteConnectorOAuthJSONRequestBody = ConnectorOAuthCompletion
+
+// RefreshConnectorOAuthJSONRequestBody defines body for RefreshConnectorOAuth for application/json ContentType.
+type RefreshConnectorOAuthJSONRequestBody = ConnectorOAuthOptions
+
+// RevokeConnectorOAuthJSONRequestBody defines body for RevokeConnectorOAuth for application/json ContentType.
+type RevokeConnectorOAuthJSONRequestBody = ConnectorOAuthOptions
+
+// StartConnectorOAuthJSONRequestBody defines body for StartConnectorOAuth for application/json ContentType.
+type StartConnectorOAuthJSONRequestBody = ConnectorOAuthOptions
+
+// PutConnectorSetupJSONRequestBody defines body for PutConnectorSetup for application/json ContentType.
+type PutConnectorSetupJSONRequestBody = ConnectorSetupSettings
+
+// PutConnectorSetupSecretJSONRequestBody defines body for PutConnectorSetupSecret for application/json ContentType.
+type PutConnectorSetupSecretJSONRequestBody = ConnectorSetupSecretInput
+
 // ShutdownDaemonJSONRequestBody defines body for ShutdownDaemon for application/json ContentType.
 type ShutdownDaemonJSONRequestBody = ShutdownDaemonJSONBody
 
@@ -4520,6 +7596,9 @@ type CreateAgentJSONRequestBody = AgentCreate
 
 // DraftAgentInstructionsJSONRequestBody defines body for DraftAgentInstructions for application/json ContentType.
 type DraftAgentInstructionsJSONRequestBody = AgentDraftRequest
+
+// PreviewAgentPromptJSONRequestBody defines body for PreviewAgentPrompt for application/json ContentType.
+type PreviewAgentPromptJSONRequestBody = AgentPromptPreviewRequest
 
 // CommitAgentSetupJSONRequestBody defines body for CommitAgentSetup for application/json ContentType.
 type CommitAgentSetupJSONRequestBody = AgentSetupCommit
@@ -4530,11 +7609,47 @@ type InspectAgentSetupJSONRequestBody = AgentSetupLocation
 // UpdateAgentJSONRequestBody defines body for UpdateAgent for application/json ContentType.
 type UpdateAgentJSONRequestBody = AgentUpdate
 
+// InputArtifactInteractiveJSONRequestBody defines body for InputArtifactInteractive for application/json ContentType.
+type InputArtifactInteractiveJSONRequestBody = ArtifactInteractiveInput
+
+// PutArtifactSettingsJSONRequestBody defines body for PutArtifactSettings for application/json ContentType.
+type PutArtifactSettingsJSONRequestBody = ArtifactSettings
+
+// SetArtifactPublicationJSONRequestBody defines body for SetArtifactPublication for application/json ContentType.
+type SetArtifactPublicationJSONRequestBody SetArtifactPublicationJSONBody
+
+// StartArtifactInteractiveJSONRequestBody defines body for StartArtifactInteractive for application/json ContentType.
+type StartArtifactInteractiveJSONRequestBody = ArtifactViewport
+
+// CreateArtifactShareJSONRequestBody defines body for CreateArtifactShare for application/json ContentType.
+type CreateArtifactShareJSONRequestBody CreateArtifactShareJSONBody
+
 // SendChatMessageJSONRequestBody defines body for SendChatMessage for application/json ContentType.
 type SendChatMessageJSONRequestBody = ChatSend
 
 // StreamChatMessageJSONRequestBody defines body for StreamChatMessage for application/json ContentType.
 type StreamChatMessageJSONRequestBody = ChatSend
+
+// ActivateConnectorFromMobileJSONRequestBody defines body for ActivateConnectorFromMobile for application/json ContentType.
+type ActivateConnectorFromMobileJSONRequestBody = ConnectorActivation
+
+// PutConnectorEventJSONRequestBody defines body for PutConnectorEvent for application/json ContentType.
+type PutConnectorEventJSONRequestBody = ConnectorWorkerEvent
+
+// ClaimConnectorJobJSONRequestBody defines body for ClaimConnectorJob for application/json ContentType.
+type ClaimConnectorJobJSONRequestBody = ConnectorWorkerClaim
+
+// BeginConnectorJobJSONRequestBody defines body for BeginConnectorJob for application/json ContentType.
+type BeginConnectorJobJSONRequestBody = ConnectorWorkerLeaseProof
+
+// PutConnectorJobReconciliationJSONRequestBody defines body for PutConnectorJobReconciliation for application/json ContentType.
+type PutConnectorJobReconciliationJSONRequestBody = ConnectorWorkerReconciliation
+
+// PutConnectorJobResultJSONRequestBody defines body for PutConnectorJobResult for application/json ContentType.
+type PutConnectorJobResultJSONRequestBody = ConnectorWorkerResult
+
+// PutConnectorManifestJSONRequestBody defines body for PutConnectorManifest for application/json ContentType.
+type PutConnectorManifestJSONRequestBody = ConnectorWorkerManifest
 
 // PutDistillationJSONRequestBody defines body for PutDistillation for application/json ContentType.
 type PutDistillationJSONRequestBody = DistillationSettings
@@ -4563,6 +7678,9 @@ type UpdateProviderJSONRequestBody = ProviderUpdate
 // CreateScheduleJSONRequestBody defines body for CreateSchedule for application/json ContentType.
 type CreateScheduleJSONRequestBody = ScheduleCreate
 
+// PreviewScheduleJSONRequestBody defines body for PreviewSchedule for application/json ContentType.
+type PreviewScheduleJSONRequestBody = SchedulePreviewRequest
+
 // UpdateScheduleJSONRequestBody defines body for UpdateSchedule for application/json ContentType.
 type UpdateScheduleJSONRequestBody = ScheduleCreate
 
@@ -4571,6 +7689,15 @@ type CreateSessionJSONRequestBody = CreateSessionRequest
 
 // ContinueSessionJSONRequestBody defines body for ContinueSession for application/json ContentType.
 type ContinueSessionJSONRequestBody ContinueSessionJSONBody
+
+// PutSessionDraftJSONRequestBody defines body for PutSessionDraft for application/json ContentType.
+type PutSessionDraftJSONRequestBody = SessionDraft
+
+// SubmitSessionGoalJSONRequestBody defines body for SubmitSessionGoal for application/json ContentType.
+type SubmitSessionGoalJSONRequestBody = GoalSubmissionInput
+
+// StartMessageSpeechJSONRequestBody defines body for StartMessageSpeech for application/json ContentType.
+type StartMessageSpeechJSONRequestBody = SpeechSelection
 
 // ResumeSessionJSONRequestBody defines body for ResumeSession for application/json ContentType.
 type ResumeSessionJSONRequestBody = UserInput
@@ -4599,6 +7726,21 @@ type PreviewSkillSourceJSONRequestBody = SkillSourceInput
 // UpdateSkillJSONRequestBody defines body for UpdateSkill for application/json ContentType.
 type UpdateSkillJSONRequestBody = SkillUpdate
 
+// SetSpeechDefaultJSONRequestBody defines body for SetSpeechDefault for application/json ContentType.
+type SetSpeechDefaultJSONRequestBody = SpeechSelection
+
+// PreviewSpeechJSONRequestBody defines body for PreviewSpeech for application/json ContentType.
+type PreviewSpeechJSONRequestBody = SpeechSelection
+
+// RegisterSpeechProfileJSONRequestBody defines body for RegisterSpeechProfile for application/json ContentType.
+type RegisterSpeechProfileJSONRequestBody = SpeechProfileRegistration
+
+// MutateComponentLayoutJSONRequestBody defines body for MutateComponentLayout for application/json ContentType.
+type MutateComponentLayoutJSONRequestBody = ComponentMutation
+
+// PreviewComponentLayoutJSONRequestBody defines body for PreviewComponentLayout for application/json ContentType.
+type PreviewComponentLayoutJSONRequestBody = ComponentPreview
+
 // PutUiPreferencesJSONRequestBody defines body for PutUiPreferences for application/json ContentType.
 type PutUiPreferencesJSONRequestBody PutUiPreferencesJSONBody
 
@@ -4616,6 +7758,911 @@ type RelocateWardJSONRequestBody = WardRelocation
 
 // OpenAiChatCompletionJSONRequestBody defines body for OpenAiChatCompletion for application/json ContentType.
 type OpenAiChatCompletionJSONRequestBody = OpenAiCompletionRequest
+
+// Getter for additional properties for ConnectorWorkerBeginAck. Returns the specified
+// element and whether it was found
+func (a ConnectorWorkerBeginAck) Get(fieldName string) (value interface{}, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for ConnectorWorkerBeginAck
+func (a *ConnectorWorkerBeginAck) Set(fieldName string, value interface{}) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]interface{})
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for ConnectorWorkerBeginAck to handle AdditionalProperties
+func (a *ConnectorWorkerBeginAck) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := json.Unmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["attempt"]; found {
+		err = json.Unmarshal(raw, &a.Attempt)
+		if err != nil {
+			return fmt.Errorf("error reading 'attempt': %w", err)
+		}
+		delete(object, "attempt")
+	}
+
+	if raw, found := object["job_id"]; found {
+		err = json.Unmarshal(raw, &a.JobId)
+		if err != nil {
+			return fmt.Errorf("error reading 'job_id': %w", err)
+		}
+		delete(object, "job_id")
+	}
+
+	if raw, found := object["status"]; found {
+		err = json.Unmarshal(raw, &a.Status)
+		if err != nil {
+			return fmt.Errorf("error reading 'status': %w", err)
+		}
+		delete(object, "status")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]interface{})
+		for fieldName, fieldBuf := range object {
+			var fieldVal interface{}
+			err := json.Unmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for ConnectorWorkerBeginAck to handle AdditionalProperties
+func (a ConnectorWorkerBeginAck) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	object["attempt"], err = json.Marshal(a.Attempt)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'attempt': %w", err)
+	}
+
+	object["job_id"], err = json.Marshal(a.JobId)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'job_id': %w", err)
+	}
+
+	object["status"], err = json.Marshal(a.Status)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'status': %w", err)
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = json.Marshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return json.Marshal(object)
+}
+
+// Getter for additional properties for ConnectorWorkerClaimedJob. Returns the specified
+// element and whether it was found
+func (a ConnectorWorkerClaimedJob) Get(fieldName string) (value interface{}, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for ConnectorWorkerClaimedJob
+func (a *ConnectorWorkerClaimedJob) Set(fieldName string, value interface{}) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]interface{})
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for ConnectorWorkerClaimedJob to handle AdditionalProperties
+func (a *ConnectorWorkerClaimedJob) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := json.Unmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["execution_attempt"]; found {
+		err = json.Unmarshal(raw, &a.ExecutionAttempt)
+		if err != nil {
+			return fmt.Errorf("error reading 'execution_attempt': %w", err)
+		}
+		delete(object, "execution_attempt")
+	}
+
+	if raw, found := object["idempotency_key"]; found {
+		err = json.Unmarshal(raw, &a.IdempotencyKey)
+		if err != nil {
+			return fmt.Errorf("error reading 'idempotency_key': %w", err)
+		}
+		delete(object, "idempotency_key")
+	}
+
+	if raw, found := object["invocation_id"]; found {
+		err = json.Unmarshal(raw, &a.InvocationId)
+		if err != nil {
+			return fmt.Errorf("error reading 'invocation_id': %w", err)
+		}
+		delete(object, "invocation_id")
+	}
+
+	if raw, found := object["job_id"]; found {
+		err = json.Unmarshal(raw, &a.JobId)
+		if err != nil {
+			return fmt.Errorf("error reading 'job_id': %w", err)
+		}
+		delete(object, "job_id")
+	}
+
+	if raw, found := object["kind"]; found {
+		err = json.Unmarshal(raw, &a.Kind)
+		if err != nil {
+			return fmt.Errorf("error reading 'kind': %w", err)
+		}
+		delete(object, "kind")
+	}
+
+	if raw, found := object["lease"]; found {
+		err = json.Unmarshal(raw, &a.Lease)
+		if err != nil {
+			return fmt.Errorf("error reading 'lease': %w", err)
+		}
+		delete(object, "lease")
+	}
+
+	if raw, found := object["origin_event_id"]; found {
+		err = json.Unmarshal(raw, &a.OriginEventId)
+		if err != nil {
+			return fmt.Errorf("error reading 'origin_event_id': %w", err)
+		}
+		delete(object, "origin_event_id")
+	}
+
+	if raw, found := object["payload"]; found {
+		err = json.Unmarshal(raw, &a.Payload)
+		if err != nil {
+			return fmt.Errorf("error reading 'payload': %w", err)
+		}
+		delete(object, "payload")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]interface{})
+		for fieldName, fieldBuf := range object {
+			var fieldVal interface{}
+			err := json.Unmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for ConnectorWorkerClaimedJob to handle AdditionalProperties
+func (a ConnectorWorkerClaimedJob) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.ExecutionAttempt != nil {
+		object["execution_attempt"], err = json.Marshal(a.ExecutionAttempt)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'execution_attempt': %w", err)
+		}
+	}
+
+	object["idempotency_key"], err = json.Marshal(a.IdempotencyKey)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'idempotency_key': %w", err)
+	}
+
+	if a.InvocationId != nil {
+		object["invocation_id"], err = json.Marshal(a.InvocationId)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'invocation_id': %w", err)
+		}
+	}
+
+	object["job_id"], err = json.Marshal(a.JobId)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'job_id': %w", err)
+	}
+
+	object["kind"], err = json.Marshal(a.Kind)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'kind': %w", err)
+	}
+
+	object["lease"], err = json.Marshal(a.Lease)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'lease': %w", err)
+	}
+
+	if a.OriginEventId != nil {
+		object["origin_event_id"], err = json.Marshal(a.OriginEventId)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'origin_event_id': %w", err)
+		}
+	}
+
+	object["payload"], err = json.Marshal(a.Payload)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'payload': %w", err)
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = json.Marshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return json.Marshal(object)
+}
+
+// Getter for additional properties for ConnectorWorkerClaimedJob_Payload. Returns the specified
+// element and whether it was found
+func (a ConnectorWorkerClaimedJob_Payload) Get(fieldName string) (value interface{}, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for ConnectorWorkerClaimedJob_Payload
+func (a *ConnectorWorkerClaimedJob_Payload) Set(fieldName string, value interface{}) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]interface{})
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for ConnectorWorkerClaimedJob_Payload to handle AdditionalProperties
+func (a *ConnectorWorkerClaimedJob_Payload) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := json.Unmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["action"]; found {
+		err = json.Unmarshal(raw, &a.Action)
+		if err != nil {
+			return fmt.Errorf("error reading 'action': %w", err)
+		}
+		delete(object, "action")
+	}
+
+	if raw, found := object["target"]; found {
+		err = json.Unmarshal(raw, &a.Target)
+		if err != nil {
+			return fmt.Errorf("error reading 'target': %w", err)
+		}
+		delete(object, "target")
+	}
+
+	if raw, found := object["text"]; found {
+		err = json.Unmarshal(raw, &a.Text)
+		if err != nil {
+			return fmt.Errorf("error reading 'text': %w", err)
+		}
+		delete(object, "text")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]interface{})
+		for fieldName, fieldBuf := range object {
+			var fieldVal interface{}
+			err := json.Unmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for ConnectorWorkerClaimedJob_Payload to handle AdditionalProperties
+func (a ConnectorWorkerClaimedJob_Payload) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.Action != nil {
+		object["action"], err = json.Marshal(a.Action)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'action': %w", err)
+		}
+	}
+
+	if a.Target != nil {
+		object["target"], err = json.Marshal(a.Target)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'target': %w", err)
+		}
+	}
+
+	if a.Text != nil {
+		object["text"], err = json.Marshal(a.Text)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'text': %w", err)
+		}
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = json.Marshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return json.Marshal(object)
+}
+
+// Getter for additional properties for ConnectorWorkerJobStatus. Returns the specified
+// element and whether it was found
+func (a ConnectorWorkerJobStatus) Get(fieldName string) (value interface{}, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for ConnectorWorkerJobStatus
+func (a *ConnectorWorkerJobStatus) Set(fieldName string, value interface{}) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]interface{})
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for ConnectorWorkerJobStatus to handle AdditionalProperties
+func (a *ConnectorWorkerJobStatus) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := json.Unmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["error_code"]; found {
+		err = json.Unmarshal(raw, &a.ErrorCode)
+		if err != nil {
+			return fmt.Errorf("error reading 'error_code': %w", err)
+		}
+		delete(object, "error_code")
+	}
+
+	if raw, found := object["invocation_id"]; found {
+		err = json.Unmarshal(raw, &a.InvocationId)
+		if err != nil {
+			return fmt.Errorf("error reading 'invocation_id': %w", err)
+		}
+		delete(object, "invocation_id")
+	}
+
+	if raw, found := object["job_id"]; found {
+		err = json.Unmarshal(raw, &a.JobId)
+		if err != nil {
+			return fmt.Errorf("error reading 'job_id': %w", err)
+		}
+		delete(object, "job_id")
+	}
+
+	if raw, found := object["kind"]; found {
+		err = json.Unmarshal(raw, &a.Kind)
+		if err != nil {
+			return fmt.Errorf("error reading 'kind': %w", err)
+		}
+		delete(object, "kind")
+	}
+
+	if raw, found := object["origin_event_id"]; found {
+		err = json.Unmarshal(raw, &a.OriginEventId)
+		if err != nil {
+			return fmt.Errorf("error reading 'origin_event_id': %w", err)
+		}
+		delete(object, "origin_event_id")
+	}
+
+	if raw, found := object["provider_receipt_id"]; found {
+		err = json.Unmarshal(raw, &a.ProviderReceiptId)
+		if err != nil {
+			return fmt.Errorf("error reading 'provider_receipt_id': %w", err)
+		}
+		delete(object, "provider_receipt_id")
+	}
+
+	if raw, found := object["status"]; found {
+		err = json.Unmarshal(raw, &a.Status)
+		if err != nil {
+			return fmt.Errorf("error reading 'status': %w", err)
+		}
+		delete(object, "status")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]interface{})
+		for fieldName, fieldBuf := range object {
+			var fieldVal interface{}
+			err := json.Unmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for ConnectorWorkerJobStatus to handle AdditionalProperties
+func (a ConnectorWorkerJobStatus) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.ErrorCode != nil {
+		object["error_code"], err = json.Marshal(a.ErrorCode)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'error_code': %w", err)
+		}
+	}
+
+	if a.InvocationId != nil {
+		object["invocation_id"], err = json.Marshal(a.InvocationId)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'invocation_id': %w", err)
+		}
+	}
+
+	object["job_id"], err = json.Marshal(a.JobId)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'job_id': %w", err)
+	}
+
+	object["kind"], err = json.Marshal(a.Kind)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'kind': %w", err)
+	}
+
+	if a.OriginEventId != nil {
+		object["origin_event_id"], err = json.Marshal(a.OriginEventId)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'origin_event_id': %w", err)
+		}
+	}
+
+	if a.ProviderReceiptId != nil {
+		object["provider_receipt_id"], err = json.Marshal(a.ProviderReceiptId)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'provider_receipt_id': %w", err)
+		}
+	}
+
+	object["status"], err = json.Marshal(a.Status)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'status': %w", err)
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = json.Marshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return json.Marshal(object)
+}
+
+// Getter for additional properties for ConnectorWorkerLease. Returns the specified
+// element and whether it was found
+func (a ConnectorWorkerLease) Get(fieldName string) (value interface{}, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for ConnectorWorkerLease
+func (a *ConnectorWorkerLease) Set(fieldName string, value interface{}) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]interface{})
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for ConnectorWorkerLease to handle AdditionalProperties
+func (a *ConnectorWorkerLease) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := json.Unmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["attempt"]; found {
+		err = json.Unmarshal(raw, &a.Attempt)
+		if err != nil {
+			return fmt.Errorf("error reading 'attempt': %w", err)
+		}
+		delete(object, "attempt")
+	}
+
+	if raw, found := object["lease_expires_at"]; found {
+		err = json.Unmarshal(raw, &a.LeaseExpiresAt)
+		if err != nil {
+			return fmt.Errorf("error reading 'lease_expires_at': %w", err)
+		}
+		delete(object, "lease_expires_at")
+	}
+
+	if raw, found := object["lease_token"]; found {
+		err = json.Unmarshal(raw, &a.LeaseToken)
+		if err != nil {
+			return fmt.Errorf("error reading 'lease_token': %w", err)
+		}
+		delete(object, "lease_token")
+	}
+
+	if raw, found := object["mode"]; found {
+		err = json.Unmarshal(raw, &a.Mode)
+		if err != nil {
+			return fmt.Errorf("error reading 'mode': %w", err)
+		}
+		delete(object, "mode")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]interface{})
+		for fieldName, fieldBuf := range object {
+			var fieldVal interface{}
+			err := json.Unmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for ConnectorWorkerLease to handle AdditionalProperties
+func (a ConnectorWorkerLease) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	object["attempt"], err = json.Marshal(a.Attempt)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'attempt': %w", err)
+	}
+
+	object["lease_expires_at"], err = json.Marshal(a.LeaseExpiresAt)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'lease_expires_at': %w", err)
+	}
+
+	object["lease_token"], err = json.Marshal(a.LeaseToken)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'lease_token': %w", err)
+	}
+
+	object["mode"], err = json.Marshal(a.Mode)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'mode': %w", err)
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = json.Marshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return json.Marshal(object)
+}
+
+// Getter for additional properties for ConnectorWorkerReceipt. Returns the specified
+// element and whether it was found
+func (a ConnectorWorkerReceipt) Get(fieldName string) (value interface{}, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for ConnectorWorkerReceipt
+func (a *ConnectorWorkerReceipt) Set(fieldName string, value interface{}) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]interface{})
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for ConnectorWorkerReceipt to handle AdditionalProperties
+func (a *ConnectorWorkerReceipt) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := json.Unmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["error_code"]; found {
+		err = json.Unmarshal(raw, &a.ErrorCode)
+		if err != nil {
+			return fmt.Errorf("error reading 'error_code': %w", err)
+		}
+		delete(object, "error_code")
+	}
+
+	if raw, found := object["event_id"]; found {
+		err = json.Unmarshal(raw, &a.EventId)
+		if err != nil {
+			return fmt.Errorf("error reading 'event_id': %w", err)
+		}
+		delete(object, "event_id")
+	}
+
+	if raw, found := object["job_id"]; found {
+		err = json.Unmarshal(raw, &a.JobId)
+		if err != nil {
+			return fmt.Errorf("error reading 'job_id': %w", err)
+		}
+		delete(object, "job_id")
+	}
+
+	if raw, found := object["run_id"]; found {
+		err = json.Unmarshal(raw, &a.RunId)
+		if err != nil {
+			return fmt.Errorf("error reading 'run_id': %w", err)
+		}
+		delete(object, "run_id")
+	}
+
+	if raw, found := object["status"]; found {
+		err = json.Unmarshal(raw, &a.Status)
+		if err != nil {
+			return fmt.Errorf("error reading 'status': %w", err)
+		}
+		delete(object, "status")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]interface{})
+		for fieldName, fieldBuf := range object {
+			var fieldVal interface{}
+			err := json.Unmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for ConnectorWorkerReceipt to handle AdditionalProperties
+func (a ConnectorWorkerReceipt) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.ErrorCode != nil {
+		object["error_code"], err = json.Marshal(a.ErrorCode)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'error_code': %w", err)
+		}
+	}
+
+	object["event_id"], err = json.Marshal(a.EventId)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'event_id': %w", err)
+	}
+
+	if a.JobId != nil {
+		object["job_id"], err = json.Marshal(a.JobId)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'job_id': %w", err)
+		}
+	}
+
+	if a.RunId != nil {
+		object["run_id"], err = json.Marshal(a.RunId)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'run_id': %w", err)
+		}
+	}
+
+	object["status"], err = json.Marshal(a.Status)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'status': %w", err)
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = json.Marshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return json.Marshal(object)
+}
+
+// Getter for additional properties for ConnectorWorkerReplyTarget. Returns the specified
+// element and whether it was found
+func (a ConnectorWorkerReplyTarget) Get(fieldName string) (value interface{}, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for ConnectorWorkerReplyTarget
+func (a *ConnectorWorkerReplyTarget) Set(fieldName string, value interface{}) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]interface{})
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for ConnectorWorkerReplyTarget to handle AdditionalProperties
+func (a *ConnectorWorkerReplyTarget) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := json.Unmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["conversation_id"]; found {
+		err = json.Unmarshal(raw, &a.ConversationId)
+		if err != nil {
+			return fmt.Errorf("error reading 'conversation_id': %w", err)
+		}
+		delete(object, "conversation_id")
+	}
+
+	if raw, found := object["reply_to_message_id"]; found {
+		err = json.Unmarshal(raw, &a.ReplyToMessageId)
+		if err != nil {
+			return fmt.Errorf("error reading 'reply_to_message_id': %w", err)
+		}
+		delete(object, "reply_to_message_id")
+	}
+
+	if raw, found := object["scope_id"]; found {
+		err = json.Unmarshal(raw, &a.ScopeId)
+		if err != nil {
+			return fmt.Errorf("error reading 'scope_id': %w", err)
+		}
+		delete(object, "scope_id")
+	}
+
+	if raw, found := object["thread_id"]; found {
+		err = json.Unmarshal(raw, &a.ThreadId)
+		if err != nil {
+			return fmt.Errorf("error reading 'thread_id': %w", err)
+		}
+		delete(object, "thread_id")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]interface{})
+		for fieldName, fieldBuf := range object {
+			var fieldVal interface{}
+			err := json.Unmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for ConnectorWorkerReplyTarget to handle AdditionalProperties
+func (a ConnectorWorkerReplyTarget) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	object["conversation_id"], err = json.Marshal(a.ConversationId)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'conversation_id': %w", err)
+	}
+
+	object["reply_to_message_id"], err = json.Marshal(a.ReplyToMessageId)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'reply_to_message_id': %w", err)
+	}
+
+	if a.ScopeId != nil {
+		object["scope_id"], err = json.Marshal(a.ScopeId)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'scope_id': %w", err)
+		}
+	}
+
+	if a.ThreadId != nil {
+		object["thread_id"], err = json.Marshal(a.ThreadId)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'thread_id': %w", err)
+		}
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = json.Marshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return json.Marshal(object)
+}
+
+// AsConnectorWorkerMessageEvent returns the union data inside the ConnectorWorkerEvent as a ConnectorWorkerMessageEvent
+func (t ConnectorWorkerEvent) AsConnectorWorkerMessageEvent() (ConnectorWorkerMessageEvent, error) {
+	var body ConnectorWorkerMessageEvent
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromConnectorWorkerMessageEvent overwrites any union data inside the ConnectorWorkerEvent as the provided ConnectorWorkerMessageEvent
+func (t *ConnectorWorkerEvent) FromConnectorWorkerMessageEvent(v ConnectorWorkerMessageEvent) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeConnectorWorkerMessageEvent performs a merge with any union data inside the ConnectorWorkerEvent, using the provided ConnectorWorkerMessageEvent
+func (t *ConnectorWorkerEvent) MergeConnectorWorkerMessageEvent(v ConnectorWorkerMessageEvent) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsConnectorWorkerResourceEvent returns the union data inside the ConnectorWorkerEvent as a ConnectorWorkerResourceEvent
+func (t ConnectorWorkerEvent) AsConnectorWorkerResourceEvent() (ConnectorWorkerResourceEvent, error) {
+	var body ConnectorWorkerResourceEvent
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromConnectorWorkerResourceEvent overwrites any union data inside the ConnectorWorkerEvent as the provided ConnectorWorkerResourceEvent
+func (t *ConnectorWorkerEvent) FromConnectorWorkerResourceEvent(v ConnectorWorkerResourceEvent) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeConnectorWorkerResourceEvent performs a merge with any union data inside the ConnectorWorkerEvent, using the provided ConnectorWorkerResourceEvent
+func (t *ConnectorWorkerEvent) MergeConnectorWorkerResourceEvent(v ConnectorWorkerResourceEvent) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t ConnectorWorkerEvent) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *ConnectorWorkerEvent) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
 
 // AsOpenAiCompletionResponse returns the union data inside the OpenAiChatCompletion200JSONResponseBody as a OpenAiCompletionResponse
 func (t OpenAiChatCompletion200JSONResponseBody) AsOpenAiCompletionResponse() (OpenAiCompletionResponse, error) {
@@ -4753,6 +8800,342 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 // The interface specification for the client above.
 type ClientInterface interface {
 
+	// ListConnectorInventory List redacted registered connector apps and connections
+	//
+	// Corresponds with GET /api/admin/connectors (the `ListConnectorInventory` operationId).
+	ListConnectorInventory(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetConnectorAppAssociation Read the app's account registration revision and available launches
+	//
+	// Corresponds with GET /api/admin/connectors/apps/{app_id}/association (the `GetConnectorAppAssociation` operationId).
+	GetConnectorAppAssociation(ctx context.Context, appId ConnectorWorkerId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateConnectorConnectionWithBody Register a disabled account for an existing app and launch
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/admin/connectors/apps/{app_id}/association (the `CreateConnectorConnection` operationId).
+	CreateConnectorConnectionWithBody(ctx context.Context, appId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateConnectorConnection Register a disabled account for an existing app and launch
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/admin/connectors/apps/{app_id}/association (the `CreateConnectorConnection` operationId).
+	CreateConnectorConnection(ctx context.Context, appId ConnectorWorkerId, body CreateConnectorConnectionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListConnectorVersions Read current and retained approved package versions
+	//
+	// Corresponds with GET /api/admin/connectors/apps/{app_id}/versions (the `ListConnectorVersions` operationId).
+	ListConnectorVersions(ctx context.Context, appId ConnectorWorkerId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RemoveInactiveConnectorVersionWithBody Remove an explicitly confirmed inactive managed package copy
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/admin/connectors/apps/{app_id}/versions/{package_revision}/remove (the `RemoveInactiveConnectorVersion` operationId).
+	RemoveInactiveConnectorVersionWithBody(ctx context.Context, appId ConnectorWorkerId, packageRevision string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RemoveInactiveConnectorVersion Remove an explicitly confirmed inactive managed package copy
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/admin/connectors/apps/{app_id}/versions/{package_revision}/remove (the `RemoveInactiveConnectorVersion` operationId).
+	RemoveInactiveConnectorVersion(ctx context.Context, appId ConnectorWorkerId, packageRevision string, body RemoveInactiveConnectorVersionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReviewInstalledConnectorVersionWithBody Stage a retained integrity-checked package for rollback approval
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/admin/connectors/apps/{app_id}/versions/{package_revision}/review (the `ReviewInstalledConnectorVersion` operationId).
+	ReviewInstalledConnectorVersionWithBody(ctx context.Context, appId ConnectorWorkerId, packageRevision string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReviewInstalledConnectorVersion Stage a retained integrity-checked package for rollback approval
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/admin/connectors/apps/{app_id}/versions/{package_revision}/review (the `ReviewInstalledConnectorVersion` operationId).
+	ReviewInstalledConnectorVersion(ctx context.Context, appId ConnectorWorkerId, packageRevision string, body ReviewInstalledConnectorVersionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ActivateConnectorWithBody Approve and start a managed local read-action connector
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/admin/connectors/connections/{connection_id}/activate (the `ActivateConnector` operationId).
+	ActivateConnectorWithBody(ctx context.Context, connectionId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ActivateConnector Approve and start a managed local read-action connector
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/admin/connectors/connections/{connection_id}/activate (the `ActivateConnector` operationId).
+	ActivateConnector(ctx context.Context, connectionId ConnectorWorkerId, body ActivateConnectorJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetConnectorAssociation Read current routes and action grants with revision and edit blockers
+	//
+	// Corresponds with GET /api/admin/connectors/connections/{connection_id}/association (the `GetConnectorAssociation` operationId).
+	GetConnectorAssociation(ctx context.Context, connectionId ConnectorWorkerId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ApplyConnectorAssociationWithBody Apply a reviewed assignment to a stopped drained connection
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/admin/connectors/connections/{connection_id}/association (the `ApplyConnectorAssociation` operationId).
+	ApplyConnectorAssociationWithBody(ctx context.Context, connectionId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ApplyConnectorAssociation Apply a reviewed assignment to a stopped drained connection
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/admin/connectors/connections/{connection_id}/association (the `ApplyConnectorAssociation` operationId).
+	ApplyConnectorAssociation(ctx context.Context, connectionId ConnectorWorkerId, body ApplyConnectorAssociationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewConnectorAssociationWithBody Validate and bind a proposed assignment to current lifecycle state
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/admin/connectors/connections/{connection_id}/association/preview (the `PreviewConnectorAssociation` operationId).
+	PreviewConnectorAssociationWithBody(ctx context.Context, connectionId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewConnectorAssociation Validate and bind a proposed assignment to current lifecycle state
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/admin/connectors/connections/{connection_id}/association/preview (the `PreviewConnectorAssociation` operationId).
+	PreviewConnectorAssociation(ctx context.Context, connectionId ConnectorWorkerId, body PreviewConnectorAssociationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RetryConnectorStartupWithBody Retry startup of the exact previously approved managed connection
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/admin/connectors/connections/{connection_id}/retry (the `RetryConnectorStartup` operationId).
+	RetryConnectorStartupWithBody(ctx context.Context, connectionId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RetryConnectorStartup Retry startup of the exact previously approved managed connection
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/admin/connectors/connections/{connection_id}/retry (the `RetryConnectorStartup` operationId).
+	RetryConnectorStartup(ctx context.Context, connectionId ConnectorWorkerId, body RetryConnectorStartupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetConnectorStartupPolicyWithBody Change the startup policy of an approved managed connection
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/admin/connectors/connections/{connection_id}/startup-policy (the `SetConnectorStartupPolicy` operationId).
+	SetConnectorStartupPolicyWithBody(ctx context.Context, connectionId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetConnectorStartupPolicy Change the startup policy of an approved managed connection
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/admin/connectors/connections/{connection_id}/startup-policy (the `SetConnectorStartupPolicy` operationId).
+	SetConnectorStartupPolicy(ctx context.Context, connectionId ConnectorWorkerId, body SetConnectorStartupPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// OpenConnectorDesktopSessionWithBody Exchange a one-time desktop bootstrap credential
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/admin/connectors/desktop-session (the `OpenConnectorDesktopSession` operationId).
+	OpenConnectorDesktopSessionWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// OpenConnectorDesktopSession Exchange a one-time desktop bootstrap credential
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/admin/connectors/desktop-session (the `OpenConnectorDesktopSession` operationId).
+	OpenConnectorDesktopSession(ctx context.Context, body OpenConnectorDesktopSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetConnectorLifecycle Read a recorded operator action and unsettled job IDs
+	//
+	// Corresponds with GET /api/admin/connectors/lifecycle/operations/{operation_id} (the `GetConnectorLifecycle` operationId).
+	GetConnectorLifecycle(ctx context.Context, operationId ConnectorWorkerId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ApplyConnectorLifecycleWithBody Apply a connector lifecycle preview or resume an existing operation
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/admin/connectors/lifecycle/operations/{operation_id} (the `ApplyConnectorLifecycle` operationId).
+	ApplyConnectorLifecycleWithBody(ctx context.Context, operationId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ApplyConnectorLifecycle Apply a connector lifecycle preview or resume an existing operation
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/admin/connectors/lifecycle/operations/{operation_id} (the `ApplyConnectorLifecycle` operationId).
+	ApplyConnectorLifecycle(ctx context.Context, operationId ConnectorWorkerId, body ApplyConnectorLifecycleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SettleConnectorLifecycleOutcomeWithBody Settle a fenced unknown reply from authoritative evidence
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/admin/connectors/lifecycle/operations/{operation_id}/outcomes/{job_id} (the `SettleConnectorLifecycleOutcome` operationId).
+	SettleConnectorLifecycleOutcomeWithBody(ctx context.Context, operationId ConnectorWorkerId, jobId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SettleConnectorLifecycleOutcome Settle a fenced unknown reply from authoritative evidence
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/admin/connectors/lifecycle/operations/{operation_id}/outcomes/{job_id} (the `SettleConnectorLifecycleOutcome` operationId).
+	SettleConnectorLifecycleOutcome(ctx context.Context, operationId ConnectorWorkerId, jobId ConnectorWorkerId, body SettleConnectorLifecycleOutcomeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewConnectorLifecycleWithBody Preview a scoped connector lifecycle operation
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/admin/connectors/lifecycle/preview (the `PreviewConnectorLifecycle` operationId).
+	PreviewConnectorLifecycleWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewConnectorLifecycle Preview a scoped connector lifecycle operation
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/admin/connectors/lifecycle/preview (the `PreviewConnectorLifecycle` operationId).
+	PreviewConnectorLifecycle(ctx context.Context, body PreviewConnectorLifecycleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetConnectorMobileApproval Read pending or approved mobile access on the host device
+	//
+	// Corresponds with GET /api/admin/connectors/mobile-access (the `GetConnectorMobileApproval` operationId).
+	GetConnectorMobileApproval(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DecideConnectorMobileApprovalWithBody Approve or revoke the matching mobile browser's activation access
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/admin/connectors/mobile-access (the `DecideConnectorMobileApproval` operationId).
+	DecideConnectorMobileApprovalWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DecideConnectorMobileApproval Approve or revoke the matching mobile browser's activation access
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/admin/connectors/mobile-access (the `DecideConnectorMobileApproval` operationId).
+	DecideConnectorMobileApproval(ctx context.Context, body DecideConnectorMobileApprovalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReviewConnectorPackageWithBody Read and stage a connector manifest from an HTTPS Git URL
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/admin/connectors/packages/review (the `ReviewConnectorPackage` operationId).
+	ReviewConnectorPackageWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReviewConnectorPackage Read and stage a connector manifest from an HTTPS Git URL
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/admin/connectors/packages/review (the `ReviewConnectorPackage` operationId).
+	ReviewConnectorPackage(ctx context.Context, body ReviewConnectorPackageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReviewConnectorArchiveWithBody Stage a connector manifest from a locally selected ZIP file
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/admin/connectors/packages/review-zip (the `ReviewConnectorArchive` operationId).
+	ReviewConnectorArchiveWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// InstallConnectorPackageWithBody Add the reviewed connector package to the local workspace
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/admin/connectors/packages/{review_id} (the `InstallConnectorPackage` operationId).
+	InstallConnectorPackageWithBody(ctx context.Context, reviewId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// InstallConnectorPackage Add the reviewed connector package to the local workspace
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/admin/connectors/packages/{review_id} (the `InstallConnectorPackage` operationId).
+	InstallConnectorPackage(ctx context.Context, reviewId ConnectorWorkerId, body InstallConnectorPackageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CompleteConnectorOAuthWithBody Complete a bound synthetic OAuth callback
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/admin/connectors/setup/connection/{setup_id}/oauth/complete (the `CompleteConnectorOAuth` operationId).
+	CompleteConnectorOAuthWithBody(ctx context.Context, setupId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CompleteConnectorOAuth Complete a bound synthetic OAuth callback
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/admin/connectors/setup/connection/{setup_id}/oauth/complete (the `CompleteConnectorOAuth` operationId).
+	CompleteConnectorOAuth(ctx context.Context, setupId ConnectorWorkerId, body CompleteConnectorOAuthJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RefreshConnectorOAuthWithBody Refresh a verified synthetic account
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/admin/connectors/setup/connection/{setup_id}/oauth/refresh (the `RefreshConnectorOAuth` operationId).
+	RefreshConnectorOAuthWithBody(ctx context.Context, setupId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RefreshConnectorOAuth Refresh a verified synthetic account
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/admin/connectors/setup/connection/{setup_id}/oauth/refresh (the `RefreshConnectorOAuth` operationId).
+	RefreshConnectorOAuth(ctx context.Context, setupId ConnectorWorkerId, body RefreshConnectorOAuthJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RevokeConnectorOAuthWithBody Revoke the local connector account link
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/admin/connectors/setup/connection/{setup_id}/oauth/revoke (the `RevokeConnectorOAuth` operationId).
+	RevokeConnectorOAuthWithBody(ctx context.Context, setupId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RevokeConnectorOAuth Revoke the local connector account link
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/admin/connectors/setup/connection/{setup_id}/oauth/revoke (the `RevokeConnectorOAuth` operationId).
+	RevokeConnectorOAuth(ctx context.Context, setupId ConnectorWorkerId, body RevokeConnectorOAuthJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartConnectorOAuthWithBody Start a synthetic authorization-code flow
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/admin/connectors/setup/connection/{setup_id}/oauth/start (the `StartConnectorOAuth` operationId).
+	StartConnectorOAuthWithBody(ctx context.Context, setupId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartConnectorOAuth Start a synthetic authorization-code flow
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/admin/connectors/setup/connection/{setup_id}/oauth/start (the `StartConnectorOAuth` operationId).
+	StartConnectorOAuth(ctx context.Context, setupId ConnectorWorkerId, body StartConnectorOAuthJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetConnectorSetup Read connector setup descriptor and redacted status
+	//
+	// Corresponds with GET /api/admin/connectors/setup/{scope}/{setup_id} (the `GetConnectorSetup` operationId).
+	GetConnectorSetup(ctx context.Context, scope ConnectorWorkerId, setupId ConnectorWorkerId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutConnectorSetupWithBody Save declared ordinary connector settings
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/admin/connectors/setup/{scope}/{setup_id} (the `PutConnectorSetup` operationId).
+	PutConnectorSetupWithBody(ctx context.Context, scope ConnectorWorkerId, setupId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutConnectorSetup Save declared ordinary connector settings
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/admin/connectors/setup/{scope}/{setup_id} (the `PutConnectorSetup` operationId).
+	PutConnectorSetup(ctx context.Context, scope ConnectorWorkerId, setupId ConnectorWorkerId, body PutConnectorSetupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutConnectorSetupSecretWithBody Set or clear a declared write-only secret
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/admin/connectors/setup/{scope}/{setup_id}/secrets/{field} (the `PutConnectorSetupSecret` operationId).
+	PutConnectorSetupSecretWithBody(ctx context.Context, scope ConnectorWorkerId, setupId ConnectorWorkerId, field ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutConnectorSetupSecret Set or clear a declared write-only secret
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/admin/connectors/setup/{scope}/{setup_id}/secrets/{field} (the `PutConnectorSetupSecret` operationId).
+	PutConnectorSetupSecret(ctx context.Context, scope ConnectorWorkerId, setupId ConnectorWorkerId, field ConnectorWorkerId, body PutConnectorSetupSecretJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ShutdownDaemonWithBody Stop the daemon gracefully (the SIGTERM path)
 	//
 	// Acknowledges with 202 `stopping`, then stops the way SIGTERM does
@@ -4833,6 +9216,20 @@ type ClientInterface interface {
 	// Corresponds with POST /api/agents/draft (the `DraftAgentInstructions` operationId).
 	DraftAgentInstructions(ctx context.Context, body DraftAgentInstructionsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// PreviewAgentPromptWithBody Compile the authored agent prompt without saving or calling a model
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/agents/prompt/preview (the `PreviewAgentPrompt` operationId).
+	PreviewAgentPromptWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewAgentPrompt Compile the authored agent prompt without saving or calling a model
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/agents/prompt/preview (the `PreviewAgentPrompt` operationId).
+	PreviewAgentPrompt(ctx context.Context, body PreviewAgentPromptJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// CommitAgentSetupWithBody Create an agent with the selected ward recovery action
 	//
 	// Takes any type of body and a specified content type.
@@ -4901,6 +9298,146 @@ type ClientInterface interface {
 	//
 	// Corresponds with PATCH /api/agents/{name} (the `UpdateAgent` operationId).
 	UpdateAgent(ctx context.Context, name AgentName, body UpdateAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListArtifacts List published artifacts
+	//
+	// Corresponds with GET /api/artifacts (the `ListArtifacts` operationId).
+	ListArtifacts(ctx context.Context, params *ListArtifactsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CloseArtifactInteractive Close isolated preview session
+	//
+	// Corresponds with DELETE /api/artifacts/interactive/{interactiveId} (the `CloseArtifactInteractive` operationId).
+	CloseArtifactInteractive(ctx context.Context, interactiveId string, params *CloseArtifactInteractiveParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetArtifactInteractiveFrame Return current isolated preview frame
+	//
+	// Corresponds with GET /api/artifacts/interactive/{interactiveId} (the `GetArtifactInteractiveFrame` operationId).
+	GetArtifactInteractiveFrame(ctx context.Context, interactiveId string, params *GetArtifactInteractiveFrameParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// InputArtifactInteractiveWithBody Send pointer or keyboard input to the isolated preview
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/artifacts/interactive/{interactiveId}/input (the `InputArtifactInteractive` operationId).
+	InputArtifactInteractiveWithBody(ctx context.Context, interactiveId string, params *InputArtifactInteractiveParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// InputArtifactInteractive Send pointer or keyboard input to the isolated preview
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/artifacts/interactive/{interactiveId}/input (the `InputArtifactInteractive` operationId).
+	InputArtifactInteractive(ctx context.Context, interactiveId string, params *InputArtifactInteractiveParams, body InputArtifactInteractiveJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetArtifactSettings Read artifact feature settings
+	//
+	// Corresponds with GET /api/artifacts/settings (the `GetArtifactSettings` operationId).
+	GetArtifactSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutArtifactSettingsWithBody Update artifact feature settings
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/artifacts/settings (the `PutArtifactSettings` operationId).
+	PutArtifactSettingsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutArtifactSettings Update artifact feature settings
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/artifacts/settings (the `PutArtifactSettings` operationId).
+	PutArtifactSettings(ctx context.Context, body PutArtifactSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteArtifact Delete an artifact
+	//
+	// Corresponds with DELETE /api/artifacts/{artifactId} (the `DeleteArtifact` operationId).
+	DeleteArtifact(ctx context.Context, artifactId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetArtifact Read artifact metadata
+	//
+	// Corresponds with GET /api/artifacts/{artifactId} (the `GetArtifact` operationId).
+	GetArtifact(ctx context.Context, artifactId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetCurrentArtifactContent Resolve current artifact content
+	//
+	// Corresponds with GET /api/artifacts/{artifactId}/content (the `GetCurrentArtifactContent` operationId).
+	GetCurrentArtifactContent(ctx context.Context, artifactId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// HeadCurrentArtifactContent Resolve current artifact headers
+	//
+	// Corresponds with HEAD /api/artifacts/{artifactId}/content (the `HeadCurrentArtifactContent` operationId).
+	HeadCurrentArtifactContent(ctx context.Context, artifactId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetArtifactPublicationWithBody Update artifact publication
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/artifacts/{artifactId}/publication (the `SetArtifactPublication` operationId).
+	SetArtifactPublicationWithBody(ctx context.Context, artifactId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetArtifactPublication Update artifact publication
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/artifacts/{artifactId}/publication (the `SetArtifactPublication` operationId).
+	SetArtifactPublication(ctx context.Context, artifactId string, body SetArtifactPublicationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetArtifactContent Read immutable artifact content
+	//
+	// Corresponds with GET /api/artifacts/{artifactId}/revisions/{revisionId}/content (the `GetArtifactContent` operationId).
+	GetArtifactContent(ctx context.Context, artifactId string, revisionId string, params *GetArtifactContentParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// HeadArtifactContent Read immutable artifact headers
+	//
+	// Corresponds with HEAD /api/artifacts/{artifactId}/revisions/{revisionId}/content (the `HeadArtifactContent` operationId).
+	HeadArtifactContent(ctx context.Context, artifactId string, revisionId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartArtifactInteractiveWithBody Start a network-isolated interactive HTML preview
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/artifacts/{artifactId}/revisions/{revisionId}/interactive (the `StartArtifactInteractive` operationId).
+	StartArtifactInteractiveWithBody(ctx context.Context, artifactId string, revisionId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartArtifactInteractive Start a network-isolated interactive HTML preview
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/artifacts/{artifactId}/revisions/{revisionId}/interactive (the `StartArtifactInteractive` operationId).
+	StartArtifactInteractive(ctx context.Context, artifactId string, revisionId string, body StartArtifactInteractiveJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetArtifactOfficePreview Render a local Office document as PDF
+	//
+	// Corresponds with GET /api/artifacts/{artifactId}/revisions/{revisionId}/preview (the `GetArtifactOfficePreview` operationId).
+	GetArtifactOfficePreview(ctx context.Context, artifactId string, revisionId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListArtifactShares List issued guest links
+	//
+	// Corresponds with GET /api/artifacts/{artifactId}/shares (the `ListArtifactShares` operationId).
+	ListArtifactShares(ctx context.Context, artifactId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateArtifactShareWithBody Create one explicitly authorized guest link
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/artifacts/{artifactId}/shares (the `CreateArtifactShare` operationId).
+	CreateArtifactShareWithBody(ctx context.Context, artifactId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateArtifactShare Create one explicitly authorized guest link
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/artifacts/{artifactId}/shares (the `CreateArtifactShare` operationId).
+	CreateArtifactShare(ctx context.Context, artifactId string, body CreateArtifactShareJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RevokeArtifactShare Revoke one guest link
+	//
+	// Corresponds with DELETE /api/artifacts/{artifactId}/shares/{shareId} (the `RevokeArtifactShare` operationId).
+	RevokeArtifactShare(ctx context.Context, artifactId string, shareId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetChatAttachmentLimits Read chat attachment limits
+	//
+	// Corresponds with GET /api/chat/attachment-limits (the `GetChatAttachmentLimits` operationId).
+	GetChatAttachmentLimits(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ClearChat Clear a session's transcript (user-initiated, destructive)
 	//
@@ -4982,6 +9519,141 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /api/chat/send (the `StreamChatMessage` operationId).
 	StreamChatMessage(ctx context.Context, body StreamChatMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetSurfaceImage Read the local raster image owned by a saved result card
+	//
+	// Corresponds with GET /api/chat/surface-images/{messageId}/{blockId} (the `GetSurfaceImage` operationId).
+	GetSurfaceImage(ctx context.Context, messageId string, blockId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListConnectorSummaries List registered connector names and enabled status
+	//
+	// Available to ordinary daemon clients under the existing daemon bind policy. Contains only app-level identity and enabled status. A connector is enabled when at least one connection is enabled under current lifecycle policy.
+	//
+	// Corresponds with GET /api/connectors (the `ListConnectorSummaries` operationId).
+	ListConnectorSummaries(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetConnectorMobileAccess Read this browser's approval and available activation offers
+	//
+	// Corresponds with GET /api/connectors/mobile-access (the `GetConnectorMobileAccess` operationId).
+	GetConnectorMobileAccess(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RequestConnectorMobileAccess Request desktop approval for mobile connector activation
+	//
+	// Corresponds with POST /api/connectors/mobile-access (the `RequestConnectorMobileAccess` operationId).
+	RequestConnectorMobileAccess(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ActivateConnectorFromMobileWithBody Start an installed managed connector after desktop approval
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/connectors/mobile-access/{connection_id}/activate (the `ActivateConnectorFromMobile` operationId).
+	ActivateConnectorFromMobileWithBody(ctx context.Context, connectionId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ActivateConnectorFromMobile Start an installed managed connector after desktop approval
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/connectors/mobile-access/{connection_id}/activate (the `ActivateConnectorFromMobile` operationId).
+	ActivateConnectorFromMobile(ctx context.Context, connectionId ConnectorWorkerId, body ActivateConnectorFromMobileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetConnectorEvent Read a connection-scoped event receipt
+	//
+	// Corresponds with GET /api/connectors/v1/events/{event_id} (the `GetConnectorEvent` operationId).
+	GetConnectorEvent(ctx context.Context, eventId ConnectorWorkerId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutConnectorEventWithBody Submit a normalized connector event
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/connectors/v1/events/{event_id} (the `PutConnectorEvent` operationId).
+	PutConnectorEventWithBody(ctx context.Context, eventId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutConnectorEvent Submit a normalized connector event
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/connectors/v1/events/{event_id} (the `PutConnectorEvent` operationId).
+	PutConnectorEvent(ctx context.Context, eventId ConnectorWorkerId, body PutConnectorEventJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ClaimConnectorJobWithBody Claim a reply or negotiated read action for execution, or a reply for reconciliation
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/connectors/v1/jobs/claim (the `ClaimConnectorJob` operationId).
+	ClaimConnectorJobWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ClaimConnectorJob Claim a reply or negotiated read action for execution, or a reply for reconciliation
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/connectors/v1/jobs/claim (the `ClaimConnectorJob` operationId).
+	ClaimConnectorJob(ctx context.Context, body ClaimConnectorJobJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetConnectorJob Read the current reply job disposition
+	//
+	// Corresponds with GET /api/connectors/v1/jobs/{job_id} (the `GetConnectorJob` operationId).
+	GetConnectorJob(ctx context.Context, jobId ConnectorWorkerId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// BeginConnectorJobWithBody Acquire one durable authorization to begin a provider call
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/connectors/v1/jobs/{job_id}/begin (the `BeginConnectorJob` operationId).
+	BeginConnectorJobWithBody(ctx context.Context, jobId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// BeginConnectorJob Acquire one durable authorization to begin a provider call
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/connectors/v1/jobs/{job_id}/begin (the `BeginConnectorJob` operationId).
+	BeginConnectorJob(ctx context.Context, jobId ConnectorWorkerId, body BeginConnectorJobJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutConnectorJobReconciliationWithBody Commit an outcome lookup under a reconciliation lease
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/connectors/v1/jobs/{job_id}/reconciliation (the `PutConnectorJobReconciliation` operationId).
+	PutConnectorJobReconciliationWithBody(ctx context.Context, jobId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutConnectorJobReconciliation Commit an outcome lookup under a reconciliation lease
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/connectors/v1/jobs/{job_id}/reconciliation (the `PutConnectorJobReconciliation` operationId).
+	PutConnectorJobReconciliation(ctx context.Context, jobId ConnectorWorkerId, body PutConnectorJobReconciliationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutConnectorJobResultWithBody Commit an execution attempt result
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/connectors/v1/jobs/{job_id}/result (the `PutConnectorJobResult` operationId).
+	PutConnectorJobResultWithBody(ctx context.Context, jobId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutConnectorJobResult Commit an execution attempt result
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/connectors/v1/jobs/{job_id}/result (the `PutConnectorJobResult` operationId).
+	PutConnectorJobResult(ctx context.Context, jobId ConnectorWorkerId, body PutConnectorJobResultJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutConnectorManifestWithBody Publish the authenticated worker's capabilities
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/connectors/v1/manifest (the `PutConnectorManifest` operationId).
+	PutConnectorManifestWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutConnectorManifest Publish the authenticated worker's capabilities
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/connectors/v1/manifest (the `PutConnectorManifest` operationId).
+	PutConnectorManifest(ctx context.Context, body PutConnectorManifestJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetConnectorSelf Read the effective worker connection profile
+	//
+	// Corresponds with GET /api/connectors/v1/self (the `GetConnectorSelf` operationId).
+	GetConnectorSelf(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetDistillation Current distillation settings (provider, model, prompt)
 	//
@@ -5441,6 +10113,20 @@ type ClientInterface interface {
 	// Corresponds with POST /api/schedules (the `CreateSchedule` operationId).
 	CreateSchedule(ctx context.Context, body CreateScheduleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// PreviewScheduleWithBody Preview the next fire of a schedule expression without saving it
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/schedules/preview (the `PreviewSchedule` operationId).
+	PreviewScheduleWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewSchedule Preview the next fire of a schedule expression without saving it
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/schedules/preview (the `PreviewSchedule` operationId).
+	PreviewSchedule(ctx context.Context, body PreviewScheduleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// DeleteSchedule Delete a schedule
 	//
 	// Corresponds with DELETE /api/schedules/{name} (the `DeleteSchedule` operationId).
@@ -5508,10 +10194,27 @@ type ClientInterface interface {
 	// Corresponds with GET /api/sessions/{sessionId} (the `GetSession` operationId).
 	GetSession(ctx context.Context, sessionId SessionId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetAttachmentSubmission Reconcile an attachment message or steering submission
+	//
+	// Corresponds with GET /api/sessions/{sessionId}/attachment-submissions/{submissionId} (the `GetAttachmentSubmission` operationId).
+	GetAttachmentSubmission(ctx context.Context, sessionId SessionId, submissionId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StageChatAttachmentWithBody Stage a file for a chat message
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/sessions/{sessionId}/attachments (the `StageChatAttachment` operationId).
+	StageChatAttachmentWithBody(ctx context.Context, sessionId SessionId, params *StageChatAttachmentParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DownloadChatAttachment Download a saved chat attachment
+	//
+	// Corresponds with GET /api/sessions/{sessionId}/attachments/{attachmentId} (the `DownloadChatAttachment` operationId).
+	DownloadChatAttachment(ctx context.Context, sessionId SessionId, attachmentId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// CancelSession Cancel a session's active run
 	//
 	// Corresponds with POST /api/sessions/{sessionId}/cancel (the `CancelSession` operationId).
-	CancelSession(ctx context.Context, sessionId SessionId, reqEditors ...RequestEditorFn) (*http.Response, error)
+	CancelSession(ctx context.Context, sessionId SessionId, params *CancelSessionParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ContinueSessionWithBody Grant additional iterations to a live run
 	//
@@ -5535,6 +10238,25 @@ type ClientInterface interface {
 	// Corresponds with POST /api/sessions/{sessionId}/continue (the `ContinueSession` operationId).
 	ContinueSession(ctx context.Context, sessionId string, body ContinueSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetSessionDraft Read the locally saved conversation draft
+	//
+	// Corresponds with GET /api/sessions/{sessionId}/draft (the `GetSessionDraft` operationId).
+	GetSessionDraft(ctx context.Context, sessionId SessionId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutSessionDraftWithBody Replace a conversation draft if its revision still matches
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/sessions/{sessionId}/draft (the `PutSessionDraft` operationId).
+	PutSessionDraftWithBody(ctx context.Context, sessionId SessionId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutSessionDraft Replace a conversation draft if its revision still matches
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/sessions/{sessionId}/draft (the `PutSessionDraft` operationId).
+	PutSessionDraft(ctx context.Context, sessionId SessionId, body PutSessionDraftJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// StreamSessionEvents Stream the session's Timeline Tree events over SSE
 	//
 	// Server-Sent Events stream of timeline events for one session. Each
@@ -5552,6 +10274,37 @@ type ClientInterface interface {
 	// Corresponds with GET /api/sessions/{sessionId}/events (the `StreamSessionEvents` operationId).
 	StreamSessionEvents(ctx context.Context, sessionId SessionId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetGoalSubmission Read an identified goal admission and its persisted outcome
+	//
+	// Only peers on the daemon host's loopback interface may call this operation.
+	//
+	// Corresponds with GET /api/sessions/{sessionId}/goal-submissions/{submissionId} (the `GetGoalSubmission` operationId).
+	GetGoalSubmission(ctx context.Context, sessionId SessionId, submissionId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SubmitSessionGoalWithBody Submit or recover one identified goal in an existing research session
+	//
+	// The daemon owns accepted work after the client disconnects. Repeating
+	// the same submission returns the original run. A reused identifier with
+	// changed input or another active run in the session returns a conflict.
+	// Only peers on the daemon host's loopback interface may call this operation.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/sessions/{sessionId}/goal-submissions/{submissionId} (the `SubmitSessionGoal` operationId).
+	SubmitSessionGoalWithBody(ctx context.Context, sessionId SessionId, submissionId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SubmitSessionGoal Submit or recover one identified goal in an existing research session
+	//
+	// The daemon owns accepted work after the client disconnects. Repeating
+	// the same submission returns the original run. A reused identifier with
+	// changed input or another active run in the session returns a conflict.
+	// Only peers on the daemon host's loopback interface may call this operation.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/sessions/{sessionId}/goal-submissions/{submissionId} (the `SubmitSessionGoal` operationId).
+	SubmitSessionGoal(ctx context.Context, sessionId SessionId, submissionId string, body SubmitSessionGoalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// LeaveWard Leave the session's ward (clear the binding)
 	//
 	// Clears the session's ward binding: the session stays a
@@ -5563,6 +10316,27 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /api/sessions/{sessionId}/leave-ward (the `LeaveWard` operationId).
 	LeaveWard(ctx context.Context, sessionId SessionId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartMessageSpeechWithBody Read a saved assistant response aloud
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/sessions/{sessionId}/messages/{messageId}/speech (the `StartMessageSpeech` operationId).
+	StartMessageSpeechWithBody(ctx context.Context, sessionId SessionId, messageId Id, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartMessageSpeech Read a saved assistant response aloud
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/sessions/{sessionId}/messages/{messageId}/speech (the `StartMessageSpeech` operationId).
+	StartMessageSpeech(ctx context.Context, sessionId SessionId, messageId Id, body StartMessageSpeechJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SaveSessionOutput Save a stored result card to its conversation's ward
+	//
+	// Explicit user action. Writes a new, immutable JSON file inside the registered ward. A retry of the same result returns its existing path. Existing unrelated files are never overwritten.
+	//
+	// Corresponds with POST /api/sessions/{sessionId}/outputs/{messageId}/save (the `SaveSessionOutput` operationId).
+	SaveSessionOutput(ctx context.Context, sessionId SessionId, messageId Id, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ResumeSessionWithBody Resume a waiting session with user input
 	//
@@ -5606,6 +10380,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /api/sessions/{sessionId}/steer (the `SteerSession` operationId).
 	SteerSession(ctx context.Context, sessionId SessionId, body SteerSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// WithdrawSteering Withdraw an instruction still queued before its model call
+	//
+	// Only a text instruction still in the live engine queue can be withdrawn. An instruction already taken for delivery cannot be withdrawn.
+	//
+	// Corresponds with DELETE /api/sessions/{sessionId}/steer/{submissionId} (the `WithdrawSteering` operationId).
+	WithdrawSteering(ctx context.Context, sessionId SessionId, submissionId Id, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RetrySynthesisWithBody Start a tool-free synthesis attempt from approved saved evidence
 	//
@@ -5822,6 +10603,101 @@ type ClientInterface interface {
 	// Corresponds with PATCH /api/skills/{name} (the `UpdateSkill` operationId).
 	UpdateSkill(ctx context.Context, name SkillName, body UpdateSkillJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// SetSpeechDefaultWithBody Select the default local speech profile
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/speech/default (the `SetSpeechDefault` operationId).
+	SetSpeechDefaultWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetSpeechDefault Select the default local speech profile
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/speech/default (the `SetSpeechDefault` operationId).
+	SetSpeechDefault(ctx context.Context, body SetSpeechDefaultJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CancelSpeechJob Cancel and release a speech job
+	//
+	// Corresponds with DELETE /api/speech/jobs/{jobId} (the `CancelSpeechJob` operationId).
+	CancelSpeechJob(ctx context.Context, jobId string, params *CancelSpeechJobParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetSpeechJob Read the current generation state
+	//
+	// Corresponds with GET /api/speech/jobs/{jobId} (the `GetSpeechJob` operationId).
+	GetSpeechJob(ctx context.Context, jobId string, params *GetSpeechJobParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetSpeechSegment Read one completed speech audio segment
+	//
+	// Corresponds with GET /api/speech/jobs/{jobId}/segments/{segment} (the `GetSpeechSegment` operationId).
+	GetSpeechSegment(ctx context.Context, jobId string, segment int, params *GetSpeechSegmentParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewSpeechWithBody Generate a fixed local voice sample
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/speech/preview (the `PreviewSpeech` operationId).
+	PreviewSpeechWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewSpeech Generate a fixed local voice sample
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/speech/preview (the `PreviewSpeech` operationId).
+	PreviewSpeech(ctx context.Context, body PreviewSpeechJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RegisterSpeechProfileWithBody Register an operator-provided local model profile
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/speech/profiles (the `RegisterSpeechProfile` operationId).
+	RegisterSpeechProfileWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RegisterSpeechProfile Register an operator-provided local model profile
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/speech/profiles (the `RegisterSpeechProfile` operationId).
+	RegisterSpeechProfile(ctx context.Context, body RegisterSpeechProfileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetSpeechStatus List local speech profiles and selected default
+	//
+	// Corresponds with GET /api/speech/status (the `GetSpeechStatus` operationId).
+	GetSpeechStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListComponentLayouts List reusable layouts and eligible agents
+	//
+	// Corresponds with GET /api/ui/components (the `ListComponentLayouts` operationId).
+	ListComponentLayouts(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MutateComponentLayoutWithBody Save, publish or retire a reusable layout
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/ui/components (the `MutateComponentLayout` operationId).
+	MutateComponentLayoutWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MutateComponentLayout Save, publish or retire a reusable layout
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/ui/components (the `MutateComponentLayout` operationId).
+	MutateComponentLayout(ctx context.Context, body MutateComponentLayoutJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewComponentLayoutWithBody Compile a draft with sample values locally
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/ui/components/preview (the `PreviewComponentLayout` operationId).
+	PreviewComponentLayoutWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewComponentLayout Compile a draft with sample values locally
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/ui/components/preview (the `PreviewComponentLayout` operationId).
+	PreviewComponentLayout(ctx context.Context, body PreviewComponentLayoutJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetUiPreferences The shell's stored layout and appearance preferences, with the write epoch reserved for this page (absent file = no preferences)
 	//
 	// Corresponds with GET /api/ui/preferences (the `GetUiPreferences` operationId).
@@ -6003,6 +10879,842 @@ type ClientInterface interface {
 	ListOpenAiModels(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
+// ListConnectorInventory List redacted registered connector apps and connections
+//
+// Corresponds with GET /api/admin/connectors (the `ListConnectorInventory` operationId).
+func (c *Client) ListConnectorInventory(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListConnectorInventoryRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetConnectorAppAssociation Read the app's account registration revision and available launches
+//
+// Corresponds with GET /api/admin/connectors/apps/{app_id}/association (the `GetConnectorAppAssociation` operationId).
+func (c *Client) GetConnectorAppAssociation(ctx context.Context, appId ConnectorWorkerId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetConnectorAppAssociationRequest(c.Server, appId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateConnectorConnectionWithBody Register a disabled account for an existing app and launch
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/admin/connectors/apps/{app_id}/association (the `CreateConnectorConnection` operationId).
+func (c *Client) CreateConnectorConnectionWithBody(ctx context.Context, appId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateConnectorConnectionRequestWithBody(c.Server, appId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateConnectorConnection Register a disabled account for an existing app and launch
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/admin/connectors/apps/{app_id}/association (the `CreateConnectorConnection` operationId).
+func (c *Client) CreateConnectorConnection(ctx context.Context, appId ConnectorWorkerId, body CreateConnectorConnectionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateConnectorConnectionRequest(c.Server, appId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListConnectorVersions Read current and retained approved package versions
+//
+// Corresponds with GET /api/admin/connectors/apps/{app_id}/versions (the `ListConnectorVersions` operationId).
+func (c *Client) ListConnectorVersions(ctx context.Context, appId ConnectorWorkerId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListConnectorVersionsRequest(c.Server, appId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RemoveInactiveConnectorVersionWithBody Remove an explicitly confirmed inactive managed package copy
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/admin/connectors/apps/{app_id}/versions/{package_revision}/remove (the `RemoveInactiveConnectorVersion` operationId).
+func (c *Client) RemoveInactiveConnectorVersionWithBody(ctx context.Context, appId ConnectorWorkerId, packageRevision string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemoveInactiveConnectorVersionRequestWithBody(c.Server, appId, packageRevision, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RemoveInactiveConnectorVersion Remove an explicitly confirmed inactive managed package copy
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/admin/connectors/apps/{app_id}/versions/{package_revision}/remove (the `RemoveInactiveConnectorVersion` operationId).
+func (c *Client) RemoveInactiveConnectorVersion(ctx context.Context, appId ConnectorWorkerId, packageRevision string, body RemoveInactiveConnectorVersionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemoveInactiveConnectorVersionRequest(c.Server, appId, packageRevision, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReviewInstalledConnectorVersionWithBody Stage a retained integrity-checked package for rollback approval
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/admin/connectors/apps/{app_id}/versions/{package_revision}/review (the `ReviewInstalledConnectorVersion` operationId).
+func (c *Client) ReviewInstalledConnectorVersionWithBody(ctx context.Context, appId ConnectorWorkerId, packageRevision string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReviewInstalledConnectorVersionRequestWithBody(c.Server, appId, packageRevision, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReviewInstalledConnectorVersion Stage a retained integrity-checked package for rollback approval
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/admin/connectors/apps/{app_id}/versions/{package_revision}/review (the `ReviewInstalledConnectorVersion` operationId).
+func (c *Client) ReviewInstalledConnectorVersion(ctx context.Context, appId ConnectorWorkerId, packageRevision string, body ReviewInstalledConnectorVersionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReviewInstalledConnectorVersionRequest(c.Server, appId, packageRevision, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ActivateConnectorWithBody Approve and start a managed local read-action connector
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/admin/connectors/connections/{connection_id}/activate (the `ActivateConnector` operationId).
+func (c *Client) ActivateConnectorWithBody(ctx context.Context, connectionId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewActivateConnectorRequestWithBody(c.Server, connectionId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ActivateConnector Approve and start a managed local read-action connector
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/admin/connectors/connections/{connection_id}/activate (the `ActivateConnector` operationId).
+func (c *Client) ActivateConnector(ctx context.Context, connectionId ConnectorWorkerId, body ActivateConnectorJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewActivateConnectorRequest(c.Server, connectionId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetConnectorAssociation Read current routes and action grants with revision and edit blockers
+//
+// Corresponds with GET /api/admin/connectors/connections/{connection_id}/association (the `GetConnectorAssociation` operationId).
+func (c *Client) GetConnectorAssociation(ctx context.Context, connectionId ConnectorWorkerId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetConnectorAssociationRequest(c.Server, connectionId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ApplyConnectorAssociationWithBody Apply a reviewed assignment to a stopped drained connection
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/admin/connectors/connections/{connection_id}/association (the `ApplyConnectorAssociation` operationId).
+func (c *Client) ApplyConnectorAssociationWithBody(ctx context.Context, connectionId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewApplyConnectorAssociationRequestWithBody(c.Server, connectionId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ApplyConnectorAssociation Apply a reviewed assignment to a stopped drained connection
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/admin/connectors/connections/{connection_id}/association (the `ApplyConnectorAssociation` operationId).
+func (c *Client) ApplyConnectorAssociation(ctx context.Context, connectionId ConnectorWorkerId, body ApplyConnectorAssociationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewApplyConnectorAssociationRequest(c.Server, connectionId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewConnectorAssociationWithBody Validate and bind a proposed assignment to current lifecycle state
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/admin/connectors/connections/{connection_id}/association/preview (the `PreviewConnectorAssociation` operationId).
+func (c *Client) PreviewConnectorAssociationWithBody(ctx context.Context, connectionId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewConnectorAssociationRequestWithBody(c.Server, connectionId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewConnectorAssociation Validate and bind a proposed assignment to current lifecycle state
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/admin/connectors/connections/{connection_id}/association/preview (the `PreviewConnectorAssociation` operationId).
+func (c *Client) PreviewConnectorAssociation(ctx context.Context, connectionId ConnectorWorkerId, body PreviewConnectorAssociationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewConnectorAssociationRequest(c.Server, connectionId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RetryConnectorStartupWithBody Retry startup of the exact previously approved managed connection
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/admin/connectors/connections/{connection_id}/retry (the `RetryConnectorStartup` operationId).
+func (c *Client) RetryConnectorStartupWithBody(ctx context.Context, connectionId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRetryConnectorStartupRequestWithBody(c.Server, connectionId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RetryConnectorStartup Retry startup of the exact previously approved managed connection
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/admin/connectors/connections/{connection_id}/retry (the `RetryConnectorStartup` operationId).
+func (c *Client) RetryConnectorStartup(ctx context.Context, connectionId ConnectorWorkerId, body RetryConnectorStartupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRetryConnectorStartupRequest(c.Server, connectionId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetConnectorStartupPolicyWithBody Change the startup policy of an approved managed connection
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/admin/connectors/connections/{connection_id}/startup-policy (the `SetConnectorStartupPolicy` operationId).
+func (c *Client) SetConnectorStartupPolicyWithBody(ctx context.Context, connectionId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetConnectorStartupPolicyRequestWithBody(c.Server, connectionId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetConnectorStartupPolicy Change the startup policy of an approved managed connection
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/admin/connectors/connections/{connection_id}/startup-policy (the `SetConnectorStartupPolicy` operationId).
+func (c *Client) SetConnectorStartupPolicy(ctx context.Context, connectionId ConnectorWorkerId, body SetConnectorStartupPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetConnectorStartupPolicyRequest(c.Server, connectionId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// OpenConnectorDesktopSessionWithBody Exchange a one-time desktop bootstrap credential
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/admin/connectors/desktop-session (the `OpenConnectorDesktopSession` operationId).
+func (c *Client) OpenConnectorDesktopSessionWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewOpenConnectorDesktopSessionRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// OpenConnectorDesktopSession Exchange a one-time desktop bootstrap credential
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/admin/connectors/desktop-session (the `OpenConnectorDesktopSession` operationId).
+func (c *Client) OpenConnectorDesktopSession(ctx context.Context, body OpenConnectorDesktopSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewOpenConnectorDesktopSessionRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetConnectorLifecycle Read a recorded operator action and unsettled job IDs
+//
+// Corresponds with GET /api/admin/connectors/lifecycle/operations/{operation_id} (the `GetConnectorLifecycle` operationId).
+func (c *Client) GetConnectorLifecycle(ctx context.Context, operationId ConnectorWorkerId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetConnectorLifecycleRequest(c.Server, operationId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ApplyConnectorLifecycleWithBody Apply a connector lifecycle preview or resume an existing operation
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/admin/connectors/lifecycle/operations/{operation_id} (the `ApplyConnectorLifecycle` operationId).
+func (c *Client) ApplyConnectorLifecycleWithBody(ctx context.Context, operationId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewApplyConnectorLifecycleRequestWithBody(c.Server, operationId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ApplyConnectorLifecycle Apply a connector lifecycle preview or resume an existing operation
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/admin/connectors/lifecycle/operations/{operation_id} (the `ApplyConnectorLifecycle` operationId).
+func (c *Client) ApplyConnectorLifecycle(ctx context.Context, operationId ConnectorWorkerId, body ApplyConnectorLifecycleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewApplyConnectorLifecycleRequest(c.Server, operationId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SettleConnectorLifecycleOutcomeWithBody Settle a fenced unknown reply from authoritative evidence
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/admin/connectors/lifecycle/operations/{operation_id}/outcomes/{job_id} (the `SettleConnectorLifecycleOutcome` operationId).
+func (c *Client) SettleConnectorLifecycleOutcomeWithBody(ctx context.Context, operationId ConnectorWorkerId, jobId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSettleConnectorLifecycleOutcomeRequestWithBody(c.Server, operationId, jobId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SettleConnectorLifecycleOutcome Settle a fenced unknown reply from authoritative evidence
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/admin/connectors/lifecycle/operations/{operation_id}/outcomes/{job_id} (the `SettleConnectorLifecycleOutcome` operationId).
+func (c *Client) SettleConnectorLifecycleOutcome(ctx context.Context, operationId ConnectorWorkerId, jobId ConnectorWorkerId, body SettleConnectorLifecycleOutcomeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSettleConnectorLifecycleOutcomeRequest(c.Server, operationId, jobId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewConnectorLifecycleWithBody Preview a scoped connector lifecycle operation
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/admin/connectors/lifecycle/preview (the `PreviewConnectorLifecycle` operationId).
+func (c *Client) PreviewConnectorLifecycleWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewConnectorLifecycleRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewConnectorLifecycle Preview a scoped connector lifecycle operation
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/admin/connectors/lifecycle/preview (the `PreviewConnectorLifecycle` operationId).
+func (c *Client) PreviewConnectorLifecycle(ctx context.Context, body PreviewConnectorLifecycleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewConnectorLifecycleRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetConnectorMobileApproval Read pending or approved mobile access on the host device
+//
+// Corresponds with GET /api/admin/connectors/mobile-access (the `GetConnectorMobileApproval` operationId).
+func (c *Client) GetConnectorMobileApproval(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetConnectorMobileApprovalRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DecideConnectorMobileApprovalWithBody Approve or revoke the matching mobile browser's activation access
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/admin/connectors/mobile-access (the `DecideConnectorMobileApproval` operationId).
+func (c *Client) DecideConnectorMobileApprovalWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDecideConnectorMobileApprovalRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DecideConnectorMobileApproval Approve or revoke the matching mobile browser's activation access
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/admin/connectors/mobile-access (the `DecideConnectorMobileApproval` operationId).
+func (c *Client) DecideConnectorMobileApproval(ctx context.Context, body DecideConnectorMobileApprovalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDecideConnectorMobileApprovalRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReviewConnectorPackageWithBody Read and stage a connector manifest from an HTTPS Git URL
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/admin/connectors/packages/review (the `ReviewConnectorPackage` operationId).
+func (c *Client) ReviewConnectorPackageWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReviewConnectorPackageRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReviewConnectorPackage Read and stage a connector manifest from an HTTPS Git URL
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/admin/connectors/packages/review (the `ReviewConnectorPackage` operationId).
+func (c *Client) ReviewConnectorPackage(ctx context.Context, body ReviewConnectorPackageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReviewConnectorPackageRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReviewConnectorArchiveWithBody Stage a connector manifest from a locally selected ZIP file
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/admin/connectors/packages/review-zip (the `ReviewConnectorArchive` operationId).
+func (c *Client) ReviewConnectorArchiveWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReviewConnectorArchiveRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// InstallConnectorPackageWithBody Add the reviewed connector package to the local workspace
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/admin/connectors/packages/{review_id} (the `InstallConnectorPackage` operationId).
+func (c *Client) InstallConnectorPackageWithBody(ctx context.Context, reviewId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewInstallConnectorPackageRequestWithBody(c.Server, reviewId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// InstallConnectorPackage Add the reviewed connector package to the local workspace
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/admin/connectors/packages/{review_id} (the `InstallConnectorPackage` operationId).
+func (c *Client) InstallConnectorPackage(ctx context.Context, reviewId ConnectorWorkerId, body InstallConnectorPackageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewInstallConnectorPackageRequest(c.Server, reviewId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CompleteConnectorOAuthWithBody Complete a bound synthetic OAuth callback
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/admin/connectors/setup/connection/{setup_id}/oauth/complete (the `CompleteConnectorOAuth` operationId).
+func (c *Client) CompleteConnectorOAuthWithBody(ctx context.Context, setupId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCompleteConnectorOAuthRequestWithBody(c.Server, setupId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CompleteConnectorOAuth Complete a bound synthetic OAuth callback
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/admin/connectors/setup/connection/{setup_id}/oauth/complete (the `CompleteConnectorOAuth` operationId).
+func (c *Client) CompleteConnectorOAuth(ctx context.Context, setupId ConnectorWorkerId, body CompleteConnectorOAuthJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCompleteConnectorOAuthRequest(c.Server, setupId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RefreshConnectorOAuthWithBody Refresh a verified synthetic account
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/admin/connectors/setup/connection/{setup_id}/oauth/refresh (the `RefreshConnectorOAuth` operationId).
+func (c *Client) RefreshConnectorOAuthWithBody(ctx context.Context, setupId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRefreshConnectorOAuthRequestWithBody(c.Server, setupId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RefreshConnectorOAuth Refresh a verified synthetic account
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/admin/connectors/setup/connection/{setup_id}/oauth/refresh (the `RefreshConnectorOAuth` operationId).
+func (c *Client) RefreshConnectorOAuth(ctx context.Context, setupId ConnectorWorkerId, body RefreshConnectorOAuthJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRefreshConnectorOAuthRequest(c.Server, setupId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RevokeConnectorOAuthWithBody Revoke the local connector account link
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/admin/connectors/setup/connection/{setup_id}/oauth/revoke (the `RevokeConnectorOAuth` operationId).
+func (c *Client) RevokeConnectorOAuthWithBody(ctx context.Context, setupId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRevokeConnectorOAuthRequestWithBody(c.Server, setupId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RevokeConnectorOAuth Revoke the local connector account link
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/admin/connectors/setup/connection/{setup_id}/oauth/revoke (the `RevokeConnectorOAuth` operationId).
+func (c *Client) RevokeConnectorOAuth(ctx context.Context, setupId ConnectorWorkerId, body RevokeConnectorOAuthJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRevokeConnectorOAuthRequest(c.Server, setupId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartConnectorOAuthWithBody Start a synthetic authorization-code flow
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/admin/connectors/setup/connection/{setup_id}/oauth/start (the `StartConnectorOAuth` operationId).
+func (c *Client) StartConnectorOAuthWithBody(ctx context.Context, setupId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartConnectorOAuthRequestWithBody(c.Server, setupId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartConnectorOAuth Start a synthetic authorization-code flow
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/admin/connectors/setup/connection/{setup_id}/oauth/start (the `StartConnectorOAuth` operationId).
+func (c *Client) StartConnectorOAuth(ctx context.Context, setupId ConnectorWorkerId, body StartConnectorOAuthJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartConnectorOAuthRequest(c.Server, setupId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetConnectorSetup Read connector setup descriptor and redacted status
+//
+// Corresponds with GET /api/admin/connectors/setup/{scope}/{setup_id} (the `GetConnectorSetup` operationId).
+func (c *Client) GetConnectorSetup(ctx context.Context, scope ConnectorWorkerId, setupId ConnectorWorkerId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetConnectorSetupRequest(c.Server, scope, setupId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutConnectorSetupWithBody Save declared ordinary connector settings
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/admin/connectors/setup/{scope}/{setup_id} (the `PutConnectorSetup` operationId).
+func (c *Client) PutConnectorSetupWithBody(ctx context.Context, scope ConnectorWorkerId, setupId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutConnectorSetupRequestWithBody(c.Server, scope, setupId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutConnectorSetup Save declared ordinary connector settings
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/admin/connectors/setup/{scope}/{setup_id} (the `PutConnectorSetup` operationId).
+func (c *Client) PutConnectorSetup(ctx context.Context, scope ConnectorWorkerId, setupId ConnectorWorkerId, body PutConnectorSetupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutConnectorSetupRequest(c.Server, scope, setupId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutConnectorSetupSecretWithBody Set or clear a declared write-only secret
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/admin/connectors/setup/{scope}/{setup_id}/secrets/{field} (the `PutConnectorSetupSecret` operationId).
+func (c *Client) PutConnectorSetupSecretWithBody(ctx context.Context, scope ConnectorWorkerId, setupId ConnectorWorkerId, field ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutConnectorSetupSecretRequestWithBody(c.Server, scope, setupId, field, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutConnectorSetupSecret Set or clear a declared write-only secret
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/admin/connectors/setup/{scope}/{setup_id}/secrets/{field} (the `PutConnectorSetupSecret` operationId).
+func (c *Client) PutConnectorSetupSecret(ctx context.Context, scope ConnectorWorkerId, setupId ConnectorWorkerId, field ConnectorWorkerId, body PutConnectorSetupSecretJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutConnectorSetupSecretRequest(c.Server, scope, setupId, field, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ShutdownDaemonWithBody Stop the daemon gracefully (the SIGTERM path)
 //
 // Acknowledges with 202 `stopping`, then stops the way SIGTERM does
@@ -6143,6 +11855,40 @@ func (c *Client) DraftAgentInstructionsWithBody(ctx context.Context, contentType
 // Corresponds with POST /api/agents/draft (the `DraftAgentInstructions` operationId).
 func (c *Client) DraftAgentInstructions(ctx context.Context, body DraftAgentInstructionsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDraftAgentInstructionsRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewAgentPromptWithBody Compile the authored agent prompt without saving or calling a model
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/agents/prompt/preview (the `PreviewAgentPrompt` operationId).
+func (c *Client) PreviewAgentPromptWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewAgentPromptRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewAgentPrompt Compile the authored agent prompt without saving or calling a model
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/agents/prompt/preview (the `PreviewAgentPrompt` operationId).
+func (c *Client) PreviewAgentPrompt(ctx context.Context, body PreviewAgentPromptJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewAgentPromptRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -6302,6 +12048,386 @@ func (c *Client) UpdateAgent(ctx context.Context, name AgentName, body UpdateAge
 	return c.Client.Do(req)
 }
 
+// ListArtifacts List published artifacts
+//
+// Corresponds with GET /api/artifacts (the `ListArtifacts` operationId).
+func (c *Client) ListArtifacts(ctx context.Context, params *ListArtifactsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListArtifactsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CloseArtifactInteractive Close isolated preview session
+//
+// Corresponds with DELETE /api/artifacts/interactive/{interactiveId} (the `CloseArtifactInteractive` operationId).
+func (c *Client) CloseArtifactInteractive(ctx context.Context, interactiveId string, params *CloseArtifactInteractiveParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCloseArtifactInteractiveRequest(c.Server, interactiveId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetArtifactInteractiveFrame Return current isolated preview frame
+//
+// Corresponds with GET /api/artifacts/interactive/{interactiveId} (the `GetArtifactInteractiveFrame` operationId).
+func (c *Client) GetArtifactInteractiveFrame(ctx context.Context, interactiveId string, params *GetArtifactInteractiveFrameParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetArtifactInteractiveFrameRequest(c.Server, interactiveId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// InputArtifactInteractiveWithBody Send pointer or keyboard input to the isolated preview
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/artifacts/interactive/{interactiveId}/input (the `InputArtifactInteractive` operationId).
+func (c *Client) InputArtifactInteractiveWithBody(ctx context.Context, interactiveId string, params *InputArtifactInteractiveParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewInputArtifactInteractiveRequestWithBody(c.Server, interactiveId, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// InputArtifactInteractive Send pointer or keyboard input to the isolated preview
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/artifacts/interactive/{interactiveId}/input (the `InputArtifactInteractive` operationId).
+func (c *Client) InputArtifactInteractive(ctx context.Context, interactiveId string, params *InputArtifactInteractiveParams, body InputArtifactInteractiveJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewInputArtifactInteractiveRequest(c.Server, interactiveId, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetArtifactSettings Read artifact feature settings
+//
+// Corresponds with GET /api/artifacts/settings (the `GetArtifactSettings` operationId).
+func (c *Client) GetArtifactSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetArtifactSettingsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutArtifactSettingsWithBody Update artifact feature settings
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/artifacts/settings (the `PutArtifactSettings` operationId).
+func (c *Client) PutArtifactSettingsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutArtifactSettingsRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutArtifactSettings Update artifact feature settings
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/artifacts/settings (the `PutArtifactSettings` operationId).
+func (c *Client) PutArtifactSettings(ctx context.Context, body PutArtifactSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutArtifactSettingsRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteArtifact Delete an artifact
+//
+// Corresponds with DELETE /api/artifacts/{artifactId} (the `DeleteArtifact` operationId).
+func (c *Client) DeleteArtifact(ctx context.Context, artifactId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteArtifactRequest(c.Server, artifactId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetArtifact Read artifact metadata
+//
+// Corresponds with GET /api/artifacts/{artifactId} (the `GetArtifact` operationId).
+func (c *Client) GetArtifact(ctx context.Context, artifactId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetArtifactRequest(c.Server, artifactId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetCurrentArtifactContent Resolve current artifact content
+//
+// Corresponds with GET /api/artifacts/{artifactId}/content (the `GetCurrentArtifactContent` operationId).
+func (c *Client) GetCurrentArtifactContent(ctx context.Context, artifactId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetCurrentArtifactContentRequest(c.Server, artifactId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// HeadCurrentArtifactContent Resolve current artifact headers
+//
+// Corresponds with HEAD /api/artifacts/{artifactId}/content (the `HeadCurrentArtifactContent` operationId).
+func (c *Client) HeadCurrentArtifactContent(ctx context.Context, artifactId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewHeadCurrentArtifactContentRequest(c.Server, artifactId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetArtifactPublicationWithBody Update artifact publication
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/artifacts/{artifactId}/publication (the `SetArtifactPublication` operationId).
+func (c *Client) SetArtifactPublicationWithBody(ctx context.Context, artifactId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetArtifactPublicationRequestWithBody(c.Server, artifactId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetArtifactPublication Update artifact publication
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/artifacts/{artifactId}/publication (the `SetArtifactPublication` operationId).
+func (c *Client) SetArtifactPublication(ctx context.Context, artifactId string, body SetArtifactPublicationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetArtifactPublicationRequest(c.Server, artifactId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetArtifactContent Read immutable artifact content
+//
+// Corresponds with GET /api/artifacts/{artifactId}/revisions/{revisionId}/content (the `GetArtifactContent` operationId).
+func (c *Client) GetArtifactContent(ctx context.Context, artifactId string, revisionId string, params *GetArtifactContentParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetArtifactContentRequest(c.Server, artifactId, revisionId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// HeadArtifactContent Read immutable artifact headers
+//
+// Corresponds with HEAD /api/artifacts/{artifactId}/revisions/{revisionId}/content (the `HeadArtifactContent` operationId).
+func (c *Client) HeadArtifactContent(ctx context.Context, artifactId string, revisionId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewHeadArtifactContentRequest(c.Server, artifactId, revisionId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartArtifactInteractiveWithBody Start a network-isolated interactive HTML preview
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/artifacts/{artifactId}/revisions/{revisionId}/interactive (the `StartArtifactInteractive` operationId).
+func (c *Client) StartArtifactInteractiveWithBody(ctx context.Context, artifactId string, revisionId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartArtifactInteractiveRequestWithBody(c.Server, artifactId, revisionId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartArtifactInteractive Start a network-isolated interactive HTML preview
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/artifacts/{artifactId}/revisions/{revisionId}/interactive (the `StartArtifactInteractive` operationId).
+func (c *Client) StartArtifactInteractive(ctx context.Context, artifactId string, revisionId string, body StartArtifactInteractiveJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartArtifactInteractiveRequest(c.Server, artifactId, revisionId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetArtifactOfficePreview Render a local Office document as PDF
+//
+// Corresponds with GET /api/artifacts/{artifactId}/revisions/{revisionId}/preview (the `GetArtifactOfficePreview` operationId).
+func (c *Client) GetArtifactOfficePreview(ctx context.Context, artifactId string, revisionId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetArtifactOfficePreviewRequest(c.Server, artifactId, revisionId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListArtifactShares List issued guest links
+//
+// Corresponds with GET /api/artifacts/{artifactId}/shares (the `ListArtifactShares` operationId).
+func (c *Client) ListArtifactShares(ctx context.Context, artifactId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListArtifactSharesRequest(c.Server, artifactId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateArtifactShareWithBody Create one explicitly authorized guest link
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/artifacts/{artifactId}/shares (the `CreateArtifactShare` operationId).
+func (c *Client) CreateArtifactShareWithBody(ctx context.Context, artifactId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateArtifactShareRequestWithBody(c.Server, artifactId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateArtifactShare Create one explicitly authorized guest link
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/artifacts/{artifactId}/shares (the `CreateArtifactShare` operationId).
+func (c *Client) CreateArtifactShare(ctx context.Context, artifactId string, body CreateArtifactShareJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateArtifactShareRequest(c.Server, artifactId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RevokeArtifactShare Revoke one guest link
+//
+// Corresponds with DELETE /api/artifacts/{artifactId}/shares/{shareId} (the `RevokeArtifactShare` operationId).
+func (c *Client) RevokeArtifactShare(ctx context.Context, artifactId string, shareId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRevokeArtifactShareRequest(c.Server, artifactId, shareId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetChatAttachmentLimits Read chat attachment limits
+//
+// Corresponds with GET /api/chat/attachment-limits (the `GetChatAttachmentLimits` operationId).
+func (c *Client) GetChatAttachmentLimits(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetChatAttachmentLimitsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ClearChat Clear a session's transcript (user-initiated, destructive)
 //
 // Removes every message and timeline event for the named session
@@ -6433,6 +12559,351 @@ func (c *Client) StreamChatMessageWithBody(ctx context.Context, contentType stri
 // Corresponds with POST /api/chat/send (the `StreamChatMessage` operationId).
 func (c *Client) StreamChatMessage(ctx context.Context, body StreamChatMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewStreamChatMessageRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetSurfaceImage Read the local raster image owned by a saved result card
+//
+// Corresponds with GET /api/chat/surface-images/{messageId}/{blockId} (the `GetSurfaceImage` operationId).
+func (c *Client) GetSurfaceImage(ctx context.Context, messageId string, blockId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetSurfaceImageRequest(c.Server, messageId, blockId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListConnectorSummaries List registered connector names and enabled status
+//
+// Available to ordinary daemon clients under the existing daemon bind policy. Contains only app-level identity and enabled status. A connector is enabled when at least one connection is enabled under current lifecycle policy.
+//
+// Corresponds with GET /api/connectors (the `ListConnectorSummaries` operationId).
+func (c *Client) ListConnectorSummaries(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListConnectorSummariesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetConnectorMobileAccess Read this browser's approval and available activation offers
+//
+// Corresponds with GET /api/connectors/mobile-access (the `GetConnectorMobileAccess` operationId).
+func (c *Client) GetConnectorMobileAccess(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetConnectorMobileAccessRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RequestConnectorMobileAccess Request desktop approval for mobile connector activation
+//
+// Corresponds with POST /api/connectors/mobile-access (the `RequestConnectorMobileAccess` operationId).
+func (c *Client) RequestConnectorMobileAccess(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRequestConnectorMobileAccessRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ActivateConnectorFromMobileWithBody Start an installed managed connector after desktop approval
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/connectors/mobile-access/{connection_id}/activate (the `ActivateConnectorFromMobile` operationId).
+func (c *Client) ActivateConnectorFromMobileWithBody(ctx context.Context, connectionId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewActivateConnectorFromMobileRequestWithBody(c.Server, connectionId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ActivateConnectorFromMobile Start an installed managed connector after desktop approval
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/connectors/mobile-access/{connection_id}/activate (the `ActivateConnectorFromMobile` operationId).
+func (c *Client) ActivateConnectorFromMobile(ctx context.Context, connectionId ConnectorWorkerId, body ActivateConnectorFromMobileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewActivateConnectorFromMobileRequest(c.Server, connectionId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetConnectorEvent Read a connection-scoped event receipt
+//
+// Corresponds with GET /api/connectors/v1/events/{event_id} (the `GetConnectorEvent` operationId).
+func (c *Client) GetConnectorEvent(ctx context.Context, eventId ConnectorWorkerId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetConnectorEventRequest(c.Server, eventId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutConnectorEventWithBody Submit a normalized connector event
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/connectors/v1/events/{event_id} (the `PutConnectorEvent` operationId).
+func (c *Client) PutConnectorEventWithBody(ctx context.Context, eventId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutConnectorEventRequestWithBody(c.Server, eventId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutConnectorEvent Submit a normalized connector event
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/connectors/v1/events/{event_id} (the `PutConnectorEvent` operationId).
+func (c *Client) PutConnectorEvent(ctx context.Context, eventId ConnectorWorkerId, body PutConnectorEventJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutConnectorEventRequest(c.Server, eventId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ClaimConnectorJobWithBody Claim a reply or negotiated read action for execution, or a reply for reconciliation
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/connectors/v1/jobs/claim (the `ClaimConnectorJob` operationId).
+func (c *Client) ClaimConnectorJobWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewClaimConnectorJobRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ClaimConnectorJob Claim a reply or negotiated read action for execution, or a reply for reconciliation
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/connectors/v1/jobs/claim (the `ClaimConnectorJob` operationId).
+func (c *Client) ClaimConnectorJob(ctx context.Context, body ClaimConnectorJobJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewClaimConnectorJobRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetConnectorJob Read the current reply job disposition
+//
+// Corresponds with GET /api/connectors/v1/jobs/{job_id} (the `GetConnectorJob` operationId).
+func (c *Client) GetConnectorJob(ctx context.Context, jobId ConnectorWorkerId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetConnectorJobRequest(c.Server, jobId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// BeginConnectorJobWithBody Acquire one durable authorization to begin a provider call
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/connectors/v1/jobs/{job_id}/begin (the `BeginConnectorJob` operationId).
+func (c *Client) BeginConnectorJobWithBody(ctx context.Context, jobId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewBeginConnectorJobRequestWithBody(c.Server, jobId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// BeginConnectorJob Acquire one durable authorization to begin a provider call
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/connectors/v1/jobs/{job_id}/begin (the `BeginConnectorJob` operationId).
+func (c *Client) BeginConnectorJob(ctx context.Context, jobId ConnectorWorkerId, body BeginConnectorJobJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewBeginConnectorJobRequest(c.Server, jobId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutConnectorJobReconciliationWithBody Commit an outcome lookup under a reconciliation lease
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/connectors/v1/jobs/{job_id}/reconciliation (the `PutConnectorJobReconciliation` operationId).
+func (c *Client) PutConnectorJobReconciliationWithBody(ctx context.Context, jobId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutConnectorJobReconciliationRequestWithBody(c.Server, jobId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutConnectorJobReconciliation Commit an outcome lookup under a reconciliation lease
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/connectors/v1/jobs/{job_id}/reconciliation (the `PutConnectorJobReconciliation` operationId).
+func (c *Client) PutConnectorJobReconciliation(ctx context.Context, jobId ConnectorWorkerId, body PutConnectorJobReconciliationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutConnectorJobReconciliationRequest(c.Server, jobId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutConnectorJobResultWithBody Commit an execution attempt result
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/connectors/v1/jobs/{job_id}/result (the `PutConnectorJobResult` operationId).
+func (c *Client) PutConnectorJobResultWithBody(ctx context.Context, jobId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutConnectorJobResultRequestWithBody(c.Server, jobId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutConnectorJobResult Commit an execution attempt result
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/connectors/v1/jobs/{job_id}/result (the `PutConnectorJobResult` operationId).
+func (c *Client) PutConnectorJobResult(ctx context.Context, jobId ConnectorWorkerId, body PutConnectorJobResultJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutConnectorJobResultRequest(c.Server, jobId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutConnectorManifestWithBody Publish the authenticated worker's capabilities
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/connectors/v1/manifest (the `PutConnectorManifest` operationId).
+func (c *Client) PutConnectorManifestWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutConnectorManifestRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutConnectorManifest Publish the authenticated worker's capabilities
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/connectors/v1/manifest (the `PutConnectorManifest` operationId).
+func (c *Client) PutConnectorManifest(ctx context.Context, body PutConnectorManifestJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutConnectorManifestRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetConnectorSelf Read the effective worker connection profile
+//
+// Corresponds with GET /api/connectors/v1/self (the `GetConnectorSelf` operationId).
+func (c *Client) GetConnectorSelf(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetConnectorSelfRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -7261,6 +13732,40 @@ func (c *Client) CreateSchedule(ctx context.Context, body CreateScheduleJSONRequ
 	return c.Client.Do(req)
 }
 
+// PreviewScheduleWithBody Preview the next fire of a schedule expression without saving it
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/schedules/preview (the `PreviewSchedule` operationId).
+func (c *Client) PreviewScheduleWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewScheduleRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewSchedule Preview the next fire of a schedule expression without saving it
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/schedules/preview (the `PreviewSchedule` operationId).
+func (c *Client) PreviewSchedule(ctx context.Context, body PreviewScheduleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewScheduleRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // DeleteSchedule Delete a schedule
 //
 // Corresponds with DELETE /api/schedules/{name} (the `DeleteSchedule` operationId).
@@ -7418,11 +13923,58 @@ func (c *Client) GetSession(ctx context.Context, sessionId SessionId, reqEditors
 	return c.Client.Do(req)
 }
 
+// GetAttachmentSubmission Reconcile an attachment message or steering submission
+//
+// Corresponds with GET /api/sessions/{sessionId}/attachment-submissions/{submissionId} (the `GetAttachmentSubmission` operationId).
+func (c *Client) GetAttachmentSubmission(ctx context.Context, sessionId SessionId, submissionId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAttachmentSubmissionRequest(c.Server, sessionId, submissionId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StageChatAttachmentWithBody Stage a file for a chat message
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/sessions/{sessionId}/attachments (the `StageChatAttachment` operationId).
+func (c *Client) StageChatAttachmentWithBody(ctx context.Context, sessionId SessionId, params *StageChatAttachmentParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStageChatAttachmentRequestWithBody(c.Server, sessionId, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DownloadChatAttachment Download a saved chat attachment
+//
+// Corresponds with GET /api/sessions/{sessionId}/attachments/{attachmentId} (the `DownloadChatAttachment` operationId).
+func (c *Client) DownloadChatAttachment(ctx context.Context, sessionId SessionId, attachmentId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDownloadChatAttachmentRequest(c.Server, sessionId, attachmentId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // CancelSession Cancel a session's active run
 //
 // Corresponds with POST /api/sessions/{sessionId}/cancel (the `CancelSession` operationId).
-func (c *Client) CancelSession(ctx context.Context, sessionId SessionId, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCancelSessionRequest(c.Server, sessionId)
+func (c *Client) CancelSession(ctx context.Context, sessionId SessionId, params *CancelSessionParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCancelSessionRequest(c.Server, sessionId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -7475,6 +14027,55 @@ func (c *Client) ContinueSession(ctx context.Context, sessionId string, body Con
 	return c.Client.Do(req)
 }
 
+// GetSessionDraft Read the locally saved conversation draft
+//
+// Corresponds with GET /api/sessions/{sessionId}/draft (the `GetSessionDraft` operationId).
+func (c *Client) GetSessionDraft(ctx context.Context, sessionId SessionId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetSessionDraftRequest(c.Server, sessionId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutSessionDraftWithBody Replace a conversation draft if its revision still matches
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/sessions/{sessionId}/draft (the `PutSessionDraft` operationId).
+func (c *Client) PutSessionDraftWithBody(ctx context.Context, sessionId SessionId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutSessionDraftRequestWithBody(c.Server, sessionId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutSessionDraft Replace a conversation draft if its revision still matches
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/sessions/{sessionId}/draft (the `PutSessionDraft` operationId).
+func (c *Client) PutSessionDraft(ctx context.Context, sessionId SessionId, body PutSessionDraftJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutSessionDraftRequest(c.Server, sessionId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // StreamSessionEvents Stream the session's Timeline Tree events over SSE
 //
 // Server-Sent Events stream of timeline events for one session. Each
@@ -7502,6 +14103,67 @@ func (c *Client) StreamSessionEvents(ctx context.Context, sessionId SessionId, r
 	return c.Client.Do(req)
 }
 
+// GetGoalSubmission Read an identified goal admission and its persisted outcome
+//
+// Only peers on the daemon host's loopback interface may call this operation.
+//
+// Corresponds with GET /api/sessions/{sessionId}/goal-submissions/{submissionId} (the `GetGoalSubmission` operationId).
+func (c *Client) GetGoalSubmission(ctx context.Context, sessionId SessionId, submissionId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetGoalSubmissionRequest(c.Server, sessionId, submissionId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SubmitSessionGoalWithBody Submit or recover one identified goal in an existing research session
+//
+// The daemon owns accepted work after the client disconnects. Repeating
+// the same submission returns the original run. A reused identifier with
+// changed input or another active run in the session returns a conflict.
+// Only peers on the daemon host's loopback interface may call this operation.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/sessions/{sessionId}/goal-submissions/{submissionId} (the `SubmitSessionGoal` operationId).
+func (c *Client) SubmitSessionGoalWithBody(ctx context.Context, sessionId SessionId, submissionId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSubmitSessionGoalRequestWithBody(c.Server, sessionId, submissionId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SubmitSessionGoal Submit or recover one identified goal in an existing research session
+//
+// The daemon owns accepted work after the client disconnects. Repeating
+// the same submission returns the original run. A reused identifier with
+// changed input or another active run in the session returns a conflict.
+// Only peers on the daemon host's loopback interface may call this operation.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/sessions/{sessionId}/goal-submissions/{submissionId} (the `SubmitSessionGoal` operationId).
+func (c *Client) SubmitSessionGoal(ctx context.Context, sessionId SessionId, submissionId string, body SubmitSessionGoalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSubmitSessionGoalRequest(c.Server, sessionId, submissionId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // LeaveWard Leave the session's ward (clear the binding)
 //
 // Clears the session's ward binding: the session stays a
@@ -7514,6 +14176,57 @@ func (c *Client) StreamSessionEvents(ctx context.Context, sessionId SessionId, r
 // Corresponds with POST /api/sessions/{sessionId}/leave-ward (the `LeaveWard` operationId).
 func (c *Client) LeaveWard(ctx context.Context, sessionId SessionId, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewLeaveWardRequest(c.Server, sessionId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartMessageSpeechWithBody Read a saved assistant response aloud
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/sessions/{sessionId}/messages/{messageId}/speech (the `StartMessageSpeech` operationId).
+func (c *Client) StartMessageSpeechWithBody(ctx context.Context, sessionId SessionId, messageId Id, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartMessageSpeechRequestWithBody(c.Server, sessionId, messageId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartMessageSpeech Read a saved assistant response aloud
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/sessions/{sessionId}/messages/{messageId}/speech (the `StartMessageSpeech` operationId).
+func (c *Client) StartMessageSpeech(ctx context.Context, sessionId SessionId, messageId Id, body StartMessageSpeechJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartMessageSpeechRequest(c.Server, sessionId, messageId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SaveSessionOutput Save a stored result card to its conversation's ward
+//
+// Explicit user action. Writes a new, immutable JSON file inside the registered ward. A retry of the same result returns its existing path. Existing unrelated files are never overwritten.
+//
+// Corresponds with POST /api/sessions/{sessionId}/outputs/{messageId}/save (the `SaveSessionOutput` operationId).
+func (c *Client) SaveSessionOutput(ctx context.Context, sessionId SessionId, messageId Id, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSaveSessionOutputRequest(c.Server, sessionId, messageId)
 	if err != nil {
 		return nil, err
 	}
@@ -7607,6 +14320,23 @@ func (c *Client) SteerSessionWithBody(ctx context.Context, sessionId SessionId, 
 // Corresponds with POST /api/sessions/{sessionId}/steer (the `SteerSession` operationId).
 func (c *Client) SteerSession(ctx context.Context, sessionId SessionId, body SteerSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSteerSessionRequest(c.Server, sessionId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// WithdrawSteering Withdraw an instruction still queued before its model call
+//
+// Only a text instruction still in the live engine queue can be withdrawn. An instruction already taken for delivery cannot be withdrawn.
+//
+// Corresponds with DELETE /api/sessions/{sessionId}/steer/{submissionId} (the `WithdrawSteering` operationId).
+func (c *Client) WithdrawSteering(ctx context.Context, sessionId SessionId, submissionId Id, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewWithdrawSteeringRequest(c.Server, sessionId, submissionId)
 	if err != nil {
 		return nil, err
 	}
@@ -7992,6 +14722,251 @@ func (c *Client) UpdateSkillWithBody(ctx context.Context, name SkillName, conten
 // Corresponds with PATCH /api/skills/{name} (the `UpdateSkill` operationId).
 func (c *Client) UpdateSkill(ctx context.Context, name SkillName, body UpdateSkillJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateSkillRequest(c.Server, name, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetSpeechDefaultWithBody Select the default local speech profile
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/speech/default (the `SetSpeechDefault` operationId).
+func (c *Client) SetSpeechDefaultWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetSpeechDefaultRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetSpeechDefault Select the default local speech profile
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/speech/default (the `SetSpeechDefault` operationId).
+func (c *Client) SetSpeechDefault(ctx context.Context, body SetSpeechDefaultJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetSpeechDefaultRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CancelSpeechJob Cancel and release a speech job
+//
+// Corresponds with DELETE /api/speech/jobs/{jobId} (the `CancelSpeechJob` operationId).
+func (c *Client) CancelSpeechJob(ctx context.Context, jobId string, params *CancelSpeechJobParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCancelSpeechJobRequest(c.Server, jobId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetSpeechJob Read the current generation state
+//
+// Corresponds with GET /api/speech/jobs/{jobId} (the `GetSpeechJob` operationId).
+func (c *Client) GetSpeechJob(ctx context.Context, jobId string, params *GetSpeechJobParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetSpeechJobRequest(c.Server, jobId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetSpeechSegment Read one completed speech audio segment
+//
+// Corresponds with GET /api/speech/jobs/{jobId}/segments/{segment} (the `GetSpeechSegment` operationId).
+func (c *Client) GetSpeechSegment(ctx context.Context, jobId string, segment int, params *GetSpeechSegmentParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetSpeechSegmentRequest(c.Server, jobId, segment, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewSpeechWithBody Generate a fixed local voice sample
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/speech/preview (the `PreviewSpeech` operationId).
+func (c *Client) PreviewSpeechWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewSpeechRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewSpeech Generate a fixed local voice sample
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/speech/preview (the `PreviewSpeech` operationId).
+func (c *Client) PreviewSpeech(ctx context.Context, body PreviewSpeechJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewSpeechRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RegisterSpeechProfileWithBody Register an operator-provided local model profile
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/speech/profiles (the `RegisterSpeechProfile` operationId).
+func (c *Client) RegisterSpeechProfileWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRegisterSpeechProfileRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RegisterSpeechProfile Register an operator-provided local model profile
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/speech/profiles (the `RegisterSpeechProfile` operationId).
+func (c *Client) RegisterSpeechProfile(ctx context.Context, body RegisterSpeechProfileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRegisterSpeechProfileRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetSpeechStatus List local speech profiles and selected default
+//
+// Corresponds with GET /api/speech/status (the `GetSpeechStatus` operationId).
+func (c *Client) GetSpeechStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetSpeechStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListComponentLayouts List reusable layouts and eligible agents
+//
+// Corresponds with GET /api/ui/components (the `ListComponentLayouts` operationId).
+func (c *Client) ListComponentLayouts(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListComponentLayoutsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MutateComponentLayoutWithBody Save, publish or retire a reusable layout
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/ui/components (the `MutateComponentLayout` operationId).
+func (c *Client) MutateComponentLayoutWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMutateComponentLayoutRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MutateComponentLayout Save, publish or retire a reusable layout
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/ui/components (the `MutateComponentLayout` operationId).
+func (c *Client) MutateComponentLayout(ctx context.Context, body MutateComponentLayoutJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMutateComponentLayoutRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewComponentLayoutWithBody Compile a draft with sample values locally
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/ui/components/preview (the `PreviewComponentLayout` operationId).
+func (c *Client) PreviewComponentLayoutWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewComponentLayoutRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewComponentLayout Compile a draft with sample values locally
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/ui/components/preview (the `PreviewComponentLayout` operationId).
+func (c *Client) PreviewComponentLayout(ctx context.Context, body PreviewComponentLayoutJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewComponentLayoutRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -8392,6 +15367,1267 @@ func (c *Client) ListOpenAiModels(ctx context.Context, reqEditors ...RequestEdit
 	return c.Client.Do(req)
 }
 
+// NewListConnectorInventoryRequest constructs an http.Request for the ListConnectorInventory method
+func NewListConnectorInventoryRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/admin/connectors")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetConnectorAppAssociationRequest constructs an http.Request for the GetConnectorAppAssociation method
+func NewGetConnectorAppAssociationRequest(server string, appId ConnectorWorkerId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "app_id", appId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/admin/connectors/apps/%s/association", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateConnectorConnectionRequest calls the generic CreateConnectorConnection builder with application/json body
+func NewCreateConnectorConnectionRequest(server string, appId ConnectorWorkerId, body CreateConnectorConnectionJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateConnectorConnectionRequestWithBody(server, appId, "application/json", bodyReader)
+}
+
+// NewCreateConnectorConnectionRequestWithBody constructs an http.Request for the CreateConnectorConnection method, with any body, and a specified content type
+func NewCreateConnectorConnectionRequestWithBody(server string, appId ConnectorWorkerId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "app_id", appId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/admin/connectors/apps/%s/association", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListConnectorVersionsRequest constructs an http.Request for the ListConnectorVersions method
+func NewListConnectorVersionsRequest(server string, appId ConnectorWorkerId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "app_id", appId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/admin/connectors/apps/%s/versions", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRemoveInactiveConnectorVersionRequest calls the generic RemoveInactiveConnectorVersion builder with application/json body
+func NewRemoveInactiveConnectorVersionRequest(server string, appId ConnectorWorkerId, packageRevision string, body RemoveInactiveConnectorVersionJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRemoveInactiveConnectorVersionRequestWithBody(server, appId, packageRevision, "application/json", bodyReader)
+}
+
+// NewRemoveInactiveConnectorVersionRequestWithBody constructs an http.Request for the RemoveInactiveConnectorVersion method, with any body, and a specified content type
+func NewRemoveInactiveConnectorVersionRequestWithBody(server string, appId ConnectorWorkerId, packageRevision string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "app_id", appId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "package_revision", packageRevision, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/admin/connectors/apps/%s/versions/%s/remove", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewReviewInstalledConnectorVersionRequest calls the generic ReviewInstalledConnectorVersion builder with application/json body
+func NewReviewInstalledConnectorVersionRequest(server string, appId ConnectorWorkerId, packageRevision string, body ReviewInstalledConnectorVersionJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReviewInstalledConnectorVersionRequestWithBody(server, appId, packageRevision, "application/json", bodyReader)
+}
+
+// NewReviewInstalledConnectorVersionRequestWithBody constructs an http.Request for the ReviewInstalledConnectorVersion method, with any body, and a specified content type
+func NewReviewInstalledConnectorVersionRequestWithBody(server string, appId ConnectorWorkerId, packageRevision string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "app_id", appId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "package_revision", packageRevision, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/admin/connectors/apps/%s/versions/%s/review", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewActivateConnectorRequest calls the generic ActivateConnector builder with application/json body
+func NewActivateConnectorRequest(server string, connectionId ConnectorWorkerId, body ActivateConnectorJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewActivateConnectorRequestWithBody(server, connectionId, "application/json", bodyReader)
+}
+
+// NewActivateConnectorRequestWithBody constructs an http.Request for the ActivateConnector method, with any body, and a specified content type
+func NewActivateConnectorRequestWithBody(server string, connectionId ConnectorWorkerId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "connection_id", connectionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/admin/connectors/connections/%s/activate", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetConnectorAssociationRequest constructs an http.Request for the GetConnectorAssociation method
+func NewGetConnectorAssociationRequest(server string, connectionId ConnectorWorkerId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "connection_id", connectionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/admin/connectors/connections/%s/association", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewApplyConnectorAssociationRequest calls the generic ApplyConnectorAssociation builder with application/json body
+func NewApplyConnectorAssociationRequest(server string, connectionId ConnectorWorkerId, body ApplyConnectorAssociationJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewApplyConnectorAssociationRequestWithBody(server, connectionId, "application/json", bodyReader)
+}
+
+// NewApplyConnectorAssociationRequestWithBody constructs an http.Request for the ApplyConnectorAssociation method, with any body, and a specified content type
+func NewApplyConnectorAssociationRequestWithBody(server string, connectionId ConnectorWorkerId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "connection_id", connectionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/admin/connectors/connections/%s/association", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPreviewConnectorAssociationRequest calls the generic PreviewConnectorAssociation builder with application/json body
+func NewPreviewConnectorAssociationRequest(server string, connectionId ConnectorWorkerId, body PreviewConnectorAssociationJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPreviewConnectorAssociationRequestWithBody(server, connectionId, "application/json", bodyReader)
+}
+
+// NewPreviewConnectorAssociationRequestWithBody constructs an http.Request for the PreviewConnectorAssociation method, with any body, and a specified content type
+func NewPreviewConnectorAssociationRequestWithBody(server string, connectionId ConnectorWorkerId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "connection_id", connectionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/admin/connectors/connections/%s/association/preview", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRetryConnectorStartupRequest calls the generic RetryConnectorStartup builder with application/json body
+func NewRetryConnectorStartupRequest(server string, connectionId ConnectorWorkerId, body RetryConnectorStartupJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRetryConnectorStartupRequestWithBody(server, connectionId, "application/json", bodyReader)
+}
+
+// NewRetryConnectorStartupRequestWithBody constructs an http.Request for the RetryConnectorStartup method, with any body, and a specified content type
+func NewRetryConnectorStartupRequestWithBody(server string, connectionId ConnectorWorkerId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "connection_id", connectionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/admin/connectors/connections/%s/retry", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewSetConnectorStartupPolicyRequest calls the generic SetConnectorStartupPolicy builder with application/json body
+func NewSetConnectorStartupPolicyRequest(server string, connectionId ConnectorWorkerId, body SetConnectorStartupPolicyJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetConnectorStartupPolicyRequestWithBody(server, connectionId, "application/json", bodyReader)
+}
+
+// NewSetConnectorStartupPolicyRequestWithBody constructs an http.Request for the SetConnectorStartupPolicy method, with any body, and a specified content type
+func NewSetConnectorStartupPolicyRequestWithBody(server string, connectionId ConnectorWorkerId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "connection_id", connectionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/admin/connectors/connections/%s/startup-policy", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewOpenConnectorDesktopSessionRequest calls the generic OpenConnectorDesktopSession builder with application/json body
+func NewOpenConnectorDesktopSessionRequest(server string, body OpenConnectorDesktopSessionJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewOpenConnectorDesktopSessionRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewOpenConnectorDesktopSessionRequestWithBody constructs an http.Request for the OpenConnectorDesktopSession method, with any body, and a specified content type
+func NewOpenConnectorDesktopSessionRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/admin/connectors/desktop-session")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetConnectorLifecycleRequest constructs an http.Request for the GetConnectorLifecycle method
+func NewGetConnectorLifecycleRequest(server string, operationId ConnectorWorkerId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "operation_id", operationId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/admin/connectors/lifecycle/operations/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewApplyConnectorLifecycleRequest calls the generic ApplyConnectorLifecycle builder with application/json body
+func NewApplyConnectorLifecycleRequest(server string, operationId ConnectorWorkerId, body ApplyConnectorLifecycleJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewApplyConnectorLifecycleRequestWithBody(server, operationId, "application/json", bodyReader)
+}
+
+// NewApplyConnectorLifecycleRequestWithBody constructs an http.Request for the ApplyConnectorLifecycle method, with any body, and a specified content type
+func NewApplyConnectorLifecycleRequestWithBody(server string, operationId ConnectorWorkerId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "operation_id", operationId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/admin/connectors/lifecycle/operations/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewSettleConnectorLifecycleOutcomeRequest calls the generic SettleConnectorLifecycleOutcome builder with application/json body
+func NewSettleConnectorLifecycleOutcomeRequest(server string, operationId ConnectorWorkerId, jobId ConnectorWorkerId, body SettleConnectorLifecycleOutcomeJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSettleConnectorLifecycleOutcomeRequestWithBody(server, operationId, jobId, "application/json", bodyReader)
+}
+
+// NewSettleConnectorLifecycleOutcomeRequestWithBody constructs an http.Request for the SettleConnectorLifecycleOutcome method, with any body, and a specified content type
+func NewSettleConnectorLifecycleOutcomeRequestWithBody(server string, operationId ConnectorWorkerId, jobId ConnectorWorkerId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "operation_id", operationId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "job_id", jobId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/admin/connectors/lifecycle/operations/%s/outcomes/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPreviewConnectorLifecycleRequest calls the generic PreviewConnectorLifecycle builder with application/json body
+func NewPreviewConnectorLifecycleRequest(server string, body PreviewConnectorLifecycleJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPreviewConnectorLifecycleRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPreviewConnectorLifecycleRequestWithBody constructs an http.Request for the PreviewConnectorLifecycle method, with any body, and a specified content type
+func NewPreviewConnectorLifecycleRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/admin/connectors/lifecycle/preview")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetConnectorMobileApprovalRequest constructs an http.Request for the GetConnectorMobileApproval method
+func NewGetConnectorMobileApprovalRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/admin/connectors/mobile-access")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDecideConnectorMobileApprovalRequest calls the generic DecideConnectorMobileApproval builder with application/json body
+func NewDecideConnectorMobileApprovalRequest(server string, body DecideConnectorMobileApprovalJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewDecideConnectorMobileApprovalRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewDecideConnectorMobileApprovalRequestWithBody constructs an http.Request for the DecideConnectorMobileApproval method, with any body, and a specified content type
+func NewDecideConnectorMobileApprovalRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/admin/connectors/mobile-access")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewReviewConnectorPackageRequest calls the generic ReviewConnectorPackage builder with application/json body
+func NewReviewConnectorPackageRequest(server string, body ReviewConnectorPackageJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReviewConnectorPackageRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewReviewConnectorPackageRequestWithBody constructs an http.Request for the ReviewConnectorPackage method, with any body, and a specified content type
+func NewReviewConnectorPackageRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/admin/connectors/packages/review")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewReviewConnectorArchiveRequestWithBody constructs an http.Request for the ReviewConnectorArchive method, with any body, and a specified content type
+func NewReviewConnectorArchiveRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/admin/connectors/packages/review-zip")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewInstallConnectorPackageRequest calls the generic InstallConnectorPackage builder with application/json body
+func NewInstallConnectorPackageRequest(server string, reviewId ConnectorWorkerId, body InstallConnectorPackageJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewInstallConnectorPackageRequestWithBody(server, reviewId, "application/json", bodyReader)
+}
+
+// NewInstallConnectorPackageRequestWithBody constructs an http.Request for the InstallConnectorPackage method, with any body, and a specified content type
+func NewInstallConnectorPackageRequestWithBody(server string, reviewId ConnectorWorkerId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "review_id", reviewId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/admin/connectors/packages/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewCompleteConnectorOAuthRequest calls the generic CompleteConnectorOAuth builder with application/json body
+func NewCompleteConnectorOAuthRequest(server string, setupId ConnectorWorkerId, body CompleteConnectorOAuthJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCompleteConnectorOAuthRequestWithBody(server, setupId, "application/json", bodyReader)
+}
+
+// NewCompleteConnectorOAuthRequestWithBody constructs an http.Request for the CompleteConnectorOAuth method, with any body, and a specified content type
+func NewCompleteConnectorOAuthRequestWithBody(server string, setupId ConnectorWorkerId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "setup_id", setupId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/admin/connectors/setup/connection/%s/oauth/complete", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRefreshConnectorOAuthRequest calls the generic RefreshConnectorOAuth builder with application/json body
+func NewRefreshConnectorOAuthRequest(server string, setupId ConnectorWorkerId, body RefreshConnectorOAuthJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRefreshConnectorOAuthRequestWithBody(server, setupId, "application/json", bodyReader)
+}
+
+// NewRefreshConnectorOAuthRequestWithBody constructs an http.Request for the RefreshConnectorOAuth method, with any body, and a specified content type
+func NewRefreshConnectorOAuthRequestWithBody(server string, setupId ConnectorWorkerId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "setup_id", setupId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/admin/connectors/setup/connection/%s/oauth/refresh", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRevokeConnectorOAuthRequest calls the generic RevokeConnectorOAuth builder with application/json body
+func NewRevokeConnectorOAuthRequest(server string, setupId ConnectorWorkerId, body RevokeConnectorOAuthJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRevokeConnectorOAuthRequestWithBody(server, setupId, "application/json", bodyReader)
+}
+
+// NewRevokeConnectorOAuthRequestWithBody constructs an http.Request for the RevokeConnectorOAuth method, with any body, and a specified content type
+func NewRevokeConnectorOAuthRequestWithBody(server string, setupId ConnectorWorkerId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "setup_id", setupId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/admin/connectors/setup/connection/%s/oauth/revoke", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewStartConnectorOAuthRequest calls the generic StartConnectorOAuth builder with application/json body
+func NewStartConnectorOAuthRequest(server string, setupId ConnectorWorkerId, body StartConnectorOAuthJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewStartConnectorOAuthRequestWithBody(server, setupId, "application/json", bodyReader)
+}
+
+// NewStartConnectorOAuthRequestWithBody constructs an http.Request for the StartConnectorOAuth method, with any body, and a specified content type
+func NewStartConnectorOAuthRequestWithBody(server string, setupId ConnectorWorkerId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "setup_id", setupId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/admin/connectors/setup/connection/%s/oauth/start", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetConnectorSetupRequest constructs an http.Request for the GetConnectorSetup method
+func NewGetConnectorSetupRequest(server string, scope ConnectorWorkerId, setupId ConnectorWorkerId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "scope", scope, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "setup_id", setupId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/admin/connectors/setup/%s/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutConnectorSetupRequest calls the generic PutConnectorSetup builder with application/json body
+func NewPutConnectorSetupRequest(server string, scope ConnectorWorkerId, setupId ConnectorWorkerId, body PutConnectorSetupJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutConnectorSetupRequestWithBody(server, scope, setupId, "application/json", bodyReader)
+}
+
+// NewPutConnectorSetupRequestWithBody constructs an http.Request for the PutConnectorSetup method, with any body, and a specified content type
+func NewPutConnectorSetupRequestWithBody(server string, scope ConnectorWorkerId, setupId ConnectorWorkerId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "scope", scope, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "setup_id", setupId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/admin/connectors/setup/%s/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPutConnectorSetupSecretRequest calls the generic PutConnectorSetupSecret builder with application/json body
+func NewPutConnectorSetupSecretRequest(server string, scope ConnectorWorkerId, setupId ConnectorWorkerId, field ConnectorWorkerId, body PutConnectorSetupSecretJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutConnectorSetupSecretRequestWithBody(server, scope, setupId, field, "application/json", bodyReader)
+}
+
+// NewPutConnectorSetupSecretRequestWithBody constructs an http.Request for the PutConnectorSetupSecret method, with any body, and a specified content type
+func NewPutConnectorSetupSecretRequestWithBody(server string, scope ConnectorWorkerId, setupId ConnectorWorkerId, field ConnectorWorkerId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "scope", scope, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "setup_id", setupId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "field", field, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/admin/connectors/setup/%s/%s/secrets/%s", pathParam0, pathParam1, pathParam2)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewShutdownDaemonRequest calls the generic ShutdownDaemon builder with application/json body
 func NewShutdownDaemonRequest(server string, body ShutdownDaemonJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -8520,6 +16756,46 @@ func NewDraftAgentInstructionsRequestWithBody(server string, contentType string,
 	}
 
 	operationPath := fmt.Sprintf("/api/agents/draft")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPreviewAgentPromptRequest calls the generic PreviewAgentPrompt builder with application/json body
+func NewPreviewAgentPromptRequest(server string, body PreviewAgentPromptJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPreviewAgentPromptRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPreviewAgentPromptRequestWithBody constructs an http.Request for the PreviewAgentPrompt method, with any body, and a specified content type
+func NewPreviewAgentPromptRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/agents/prompt/preview")
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -8730,6 +17006,817 @@ func NewUpdateAgentRequestWithBody(server string, name AgentName, contentType st
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListArtifactsRequest constructs an http.Request for the ListArtifacts method
+func NewListArtifactsRequest(server string, params *ListArtifactsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/artifacts")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.SessionId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "session_id", *params.SessionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCloseArtifactInteractiveRequest constructs an http.Request for the CloseArtifactInteractive method
+func NewCloseArtifactInteractiveRequest(server string, interactiveId string, params *CloseArtifactInteractiveParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "interactiveId", interactiveId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/artifacts/interactive/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		var headerParam0 string
+
+		headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-Artifact-Token", params.XArtifactToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return nil, err
+		}
+
+		req.Header.Set("X-Artifact-Token", headerParam0)
+
+	}
+
+	return req, nil
+}
+
+// NewGetArtifactInteractiveFrameRequest constructs an http.Request for the GetArtifactInteractiveFrame method
+func NewGetArtifactInteractiveFrameRequest(server string, interactiveId string, params *GetArtifactInteractiveFrameParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "interactiveId", interactiveId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/artifacts/interactive/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		var headerParam0 string
+
+		headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-Artifact-Token", params.XArtifactToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return nil, err
+		}
+
+		req.Header.Set("X-Artifact-Token", headerParam0)
+
+	}
+
+	return req, nil
+}
+
+// NewInputArtifactInteractiveRequest calls the generic InputArtifactInteractive builder with application/json body
+func NewInputArtifactInteractiveRequest(server string, interactiveId string, params *InputArtifactInteractiveParams, body InputArtifactInteractiveJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewInputArtifactInteractiveRequestWithBody(server, interactiveId, params, "application/json", bodyReader)
+}
+
+// NewInputArtifactInteractiveRequestWithBody constructs an http.Request for the InputArtifactInteractive method, with any body, and a specified content type
+func NewInputArtifactInteractiveRequestWithBody(server string, interactiveId string, params *InputArtifactInteractiveParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "interactiveId", interactiveId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/artifacts/interactive/%s/input", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		var headerParam0 string
+
+		headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-Artifact-Token", params.XArtifactToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return nil, err
+		}
+
+		req.Header.Set("X-Artifact-Token", headerParam0)
+
+	}
+
+	return req, nil
+}
+
+// NewGetArtifactSettingsRequest constructs an http.Request for the GetArtifactSettings method
+func NewGetArtifactSettingsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/artifacts/settings")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutArtifactSettingsRequest calls the generic PutArtifactSettings builder with application/json body
+func NewPutArtifactSettingsRequest(server string, body PutArtifactSettingsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutArtifactSettingsRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPutArtifactSettingsRequestWithBody constructs an http.Request for the PutArtifactSettings method, with any body, and a specified content type
+func NewPutArtifactSettingsRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/artifacts/settings")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteArtifactRequest constructs an http.Request for the DeleteArtifact method
+func NewDeleteArtifactRequest(server string, artifactId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "artifactId", artifactId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/artifacts/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetArtifactRequest constructs an http.Request for the GetArtifact method
+func NewGetArtifactRequest(server string, artifactId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "artifactId", artifactId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/artifacts/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetCurrentArtifactContentRequest constructs an http.Request for the GetCurrentArtifactContent method
+func NewGetCurrentArtifactContentRequest(server string, artifactId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "artifactId", artifactId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/artifacts/%s/content", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewHeadCurrentArtifactContentRequest constructs an http.Request for the HeadCurrentArtifactContent method
+func NewHeadCurrentArtifactContentRequest(server string, artifactId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "artifactId", artifactId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/artifacts/%s/content", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodHead, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetArtifactPublicationRequest calls the generic SetArtifactPublication builder with application/json body
+func NewSetArtifactPublicationRequest(server string, artifactId string, body SetArtifactPublicationJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetArtifactPublicationRequestWithBody(server, artifactId, "application/json", bodyReader)
+}
+
+// NewSetArtifactPublicationRequestWithBody constructs an http.Request for the SetArtifactPublication method, with any body, and a specified content type
+func NewSetArtifactPublicationRequestWithBody(server string, artifactId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "artifactId", artifactId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/artifacts/%s/publication", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetArtifactContentRequest constructs an http.Request for the GetArtifactContent method
+func NewGetArtifactContentRequest(server string, artifactId string, revisionId string, params *GetArtifactContentParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "artifactId", artifactId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "revisionId", revisionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/artifacts/%s/revisions/%s/content", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Preview != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "preview", *params.Preview, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewHeadArtifactContentRequest constructs an http.Request for the HeadArtifactContent method
+func NewHeadArtifactContentRequest(server string, artifactId string, revisionId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "artifactId", artifactId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "revisionId", revisionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/artifacts/%s/revisions/%s/content", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodHead, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewStartArtifactInteractiveRequest calls the generic StartArtifactInteractive builder with application/json body
+func NewStartArtifactInteractiveRequest(server string, artifactId string, revisionId string, body StartArtifactInteractiveJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewStartArtifactInteractiveRequestWithBody(server, artifactId, revisionId, "application/json", bodyReader)
+}
+
+// NewStartArtifactInteractiveRequestWithBody constructs an http.Request for the StartArtifactInteractive method, with any body, and a specified content type
+func NewStartArtifactInteractiveRequestWithBody(server string, artifactId string, revisionId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "artifactId", artifactId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "revisionId", revisionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/artifacts/%s/revisions/%s/interactive", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetArtifactOfficePreviewRequest constructs an http.Request for the GetArtifactOfficePreview method
+func NewGetArtifactOfficePreviewRequest(server string, artifactId string, revisionId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "artifactId", artifactId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "revisionId", revisionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/artifacts/%s/revisions/%s/preview", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListArtifactSharesRequest constructs an http.Request for the ListArtifactShares method
+func NewListArtifactSharesRequest(server string, artifactId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "artifactId", artifactId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/artifacts/%s/shares", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateArtifactShareRequest calls the generic CreateArtifactShare builder with application/json body
+func NewCreateArtifactShareRequest(server string, artifactId string, body CreateArtifactShareJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateArtifactShareRequestWithBody(server, artifactId, "application/json", bodyReader)
+}
+
+// NewCreateArtifactShareRequestWithBody constructs an http.Request for the CreateArtifactShare method, with any body, and a specified content type
+func NewCreateArtifactShareRequestWithBody(server string, artifactId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "artifactId", artifactId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/artifacts/%s/shares", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRevokeArtifactShareRequest constructs an http.Request for the RevokeArtifactShare method
+func NewRevokeArtifactShareRequest(server string, artifactId string, shareId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "artifactId", artifactId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "shareId", shareId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/artifacts/%s/shares/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetChatAttachmentLimitsRequest constructs an http.Request for the GetChatAttachmentLimits method
+func NewGetChatAttachmentLimitsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/chat/attachment-limits")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -8954,6 +18041,538 @@ func NewStreamChatMessageRequestWithBody(server string, contentType string, body
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetSurfaceImageRequest constructs an http.Request for the GetSurfaceImage method
+func NewGetSurfaceImageRequest(server string, messageId string, blockId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "messageId", messageId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "blockId", blockId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/chat/surface-images/%s/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListConnectorSummariesRequest constructs an http.Request for the ListConnectorSummaries method
+func NewListConnectorSummariesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/connectors")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetConnectorMobileAccessRequest constructs an http.Request for the GetConnectorMobileAccess method
+func NewGetConnectorMobileAccessRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/connectors/mobile-access")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRequestConnectorMobileAccessRequest constructs an http.Request for the RequestConnectorMobileAccess method
+func NewRequestConnectorMobileAccessRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/connectors/mobile-access")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewActivateConnectorFromMobileRequest calls the generic ActivateConnectorFromMobile builder with application/json body
+func NewActivateConnectorFromMobileRequest(server string, connectionId ConnectorWorkerId, body ActivateConnectorFromMobileJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewActivateConnectorFromMobileRequestWithBody(server, connectionId, "application/json", bodyReader)
+}
+
+// NewActivateConnectorFromMobileRequestWithBody constructs an http.Request for the ActivateConnectorFromMobile method, with any body, and a specified content type
+func NewActivateConnectorFromMobileRequestWithBody(server string, connectionId ConnectorWorkerId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "connection_id", connectionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/connectors/mobile-access/%s/activate", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetConnectorEventRequest constructs an http.Request for the GetConnectorEvent method
+func NewGetConnectorEventRequest(server string, eventId ConnectorWorkerId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "event_id", eventId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/connectors/v1/events/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutConnectorEventRequest calls the generic PutConnectorEvent builder with application/json body
+func NewPutConnectorEventRequest(server string, eventId ConnectorWorkerId, body PutConnectorEventJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutConnectorEventRequestWithBody(server, eventId, "application/json", bodyReader)
+}
+
+// NewPutConnectorEventRequestWithBody constructs an http.Request for the PutConnectorEvent method, with any body, and a specified content type
+func NewPutConnectorEventRequestWithBody(server string, eventId ConnectorWorkerId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "event_id", eventId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/connectors/v1/events/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewClaimConnectorJobRequest calls the generic ClaimConnectorJob builder with application/json body
+func NewClaimConnectorJobRequest(server string, body ClaimConnectorJobJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewClaimConnectorJobRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewClaimConnectorJobRequestWithBody constructs an http.Request for the ClaimConnectorJob method, with any body, and a specified content type
+func NewClaimConnectorJobRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/connectors/v1/jobs/claim")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetConnectorJobRequest constructs an http.Request for the GetConnectorJob method
+func NewGetConnectorJobRequest(server string, jobId ConnectorWorkerId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "job_id", jobId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/connectors/v1/jobs/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewBeginConnectorJobRequest calls the generic BeginConnectorJob builder with application/json body
+func NewBeginConnectorJobRequest(server string, jobId ConnectorWorkerId, body BeginConnectorJobJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewBeginConnectorJobRequestWithBody(server, jobId, "application/json", bodyReader)
+}
+
+// NewBeginConnectorJobRequestWithBody constructs an http.Request for the BeginConnectorJob method, with any body, and a specified content type
+func NewBeginConnectorJobRequestWithBody(server string, jobId ConnectorWorkerId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "job_id", jobId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/connectors/v1/jobs/%s/begin", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPutConnectorJobReconciliationRequest calls the generic PutConnectorJobReconciliation builder with application/json body
+func NewPutConnectorJobReconciliationRequest(server string, jobId ConnectorWorkerId, body PutConnectorJobReconciliationJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutConnectorJobReconciliationRequestWithBody(server, jobId, "application/json", bodyReader)
+}
+
+// NewPutConnectorJobReconciliationRequestWithBody constructs an http.Request for the PutConnectorJobReconciliation method, with any body, and a specified content type
+func NewPutConnectorJobReconciliationRequestWithBody(server string, jobId ConnectorWorkerId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "job_id", jobId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/connectors/v1/jobs/%s/reconciliation", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPutConnectorJobResultRequest calls the generic PutConnectorJobResult builder with application/json body
+func NewPutConnectorJobResultRequest(server string, jobId ConnectorWorkerId, body PutConnectorJobResultJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutConnectorJobResultRequestWithBody(server, jobId, "application/json", bodyReader)
+}
+
+// NewPutConnectorJobResultRequestWithBody constructs an http.Request for the PutConnectorJobResult method, with any body, and a specified content type
+func NewPutConnectorJobResultRequestWithBody(server string, jobId ConnectorWorkerId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "job_id", jobId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/connectors/v1/jobs/%s/result", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPutConnectorManifestRequest calls the generic PutConnectorManifest builder with application/json body
+func NewPutConnectorManifestRequest(server string, body PutConnectorManifestJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutConnectorManifestRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPutConnectorManifestRequestWithBody constructs an http.Request for the PutConnectorManifest method, with any body, and a specified content type
+func NewPutConnectorManifestRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/connectors/v1/manifest")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetConnectorSelfRequest constructs an http.Request for the GetConnectorSelf method
+func NewGetConnectorSelfRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/connectors/v1/self")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -10187,6 +19806,46 @@ func NewCreateScheduleRequestWithBody(server string, contentType string, body io
 	return req, nil
 }
 
+// NewPreviewScheduleRequest calls the generic PreviewSchedule builder with application/json body
+func NewPreviewScheduleRequest(server string, body PreviewScheduleJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPreviewScheduleRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPreviewScheduleRequestWithBody constructs an http.Request for the PreviewSchedule method, with any body, and a specified content type
+func NewPreviewScheduleRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/schedules/preview")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewDeleteScheduleRequest constructs an http.Request for the DeleteSchedule method
 func NewDeleteScheduleRequest(server string, name string) (*http.Request, error) {
 	var err error
@@ -10476,8 +20135,149 @@ func NewGetSessionRequest(server string, sessionId SessionId) (*http.Request, er
 	return req, nil
 }
 
+// NewGetAttachmentSubmissionRequest constructs an http.Request for the GetAttachmentSubmission method
+func NewGetAttachmentSubmissionRequest(server string, sessionId SessionId, submissionId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "sessionId", sessionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "submissionId", submissionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/sessions/%s/attachment-submissions/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewStageChatAttachmentRequestWithBody constructs an http.Request for the StageChatAttachment method, with any body, and a specified content type
+func NewStageChatAttachmentRequestWithBody(server string, sessionId SessionId, params *StageChatAttachmentParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "sessionId", sessionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/sessions/%s/attachments", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "name", params.Name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDownloadChatAttachmentRequest constructs an http.Request for the DownloadChatAttachment method
+func NewDownloadChatAttachmentRequest(server string, sessionId SessionId, attachmentId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "sessionId", sessionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "attachmentId", attachmentId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/sessions/%s/attachments/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewCancelSessionRequest constructs an http.Request for the CancelSession method
-func NewCancelSessionRequest(server string, sessionId SessionId) (*http.Request, error) {
+func NewCancelSessionRequest(server string, sessionId SessionId, params *CancelSessionParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -10500,6 +20300,33 @@ func NewCancelSessionRequest(server string, sessionId SessionId) (*http.Request,
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.RunId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "run_id", *params.RunId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
@@ -10557,6 +20384,87 @@ func NewContinueSessionRequestWithBody(server string, sessionId string, contentT
 	return req, nil
 }
 
+// NewGetSessionDraftRequest constructs an http.Request for the GetSessionDraft method
+func NewGetSessionDraftRequest(server string, sessionId SessionId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "sessionId", sessionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/sessions/%s/draft", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutSessionDraftRequest calls the generic PutSessionDraft builder with application/json body
+func NewPutSessionDraftRequest(server string, sessionId SessionId, body PutSessionDraftJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutSessionDraftRequestWithBody(server, sessionId, "application/json", bodyReader)
+}
+
+// NewPutSessionDraftRequestWithBody constructs an http.Request for the PutSessionDraft method, with any body, and a specified content type
+func NewPutSessionDraftRequestWithBody(server string, sessionId SessionId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "sessionId", sessionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/sessions/%s/draft", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewStreamSessionEventsRequest constructs an http.Request for the StreamSessionEvents method
 func NewStreamSessionEventsRequest(server string, sessionId SessionId) (*http.Request, error) {
 	var err error
@@ -10591,6 +20499,101 @@ func NewStreamSessionEventsRequest(server string, sessionId SessionId) (*http.Re
 	return req, nil
 }
 
+// NewGetGoalSubmissionRequest constructs an http.Request for the GetGoalSubmission method
+func NewGetGoalSubmissionRequest(server string, sessionId SessionId, submissionId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "sessionId", sessionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "submissionId", submissionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/sessions/%s/goal-submissions/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSubmitSessionGoalRequest calls the generic SubmitSessionGoal builder with application/json body
+func NewSubmitSessionGoalRequest(server string, sessionId SessionId, submissionId string, body SubmitSessionGoalJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSubmitSessionGoalRequestWithBody(server, sessionId, submissionId, "application/json", bodyReader)
+}
+
+// NewSubmitSessionGoalRequestWithBody constructs an http.Request for the SubmitSessionGoal method, with any body, and a specified content type
+func NewSubmitSessionGoalRequestWithBody(server string, sessionId SessionId, submissionId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "sessionId", sessionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "submissionId", submissionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/sessions/%s/goal-submissions/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewLeaveWardRequest constructs an http.Request for the LeaveWard method
 func NewLeaveWardRequest(server string, sessionId SessionId) (*http.Request, error) {
 	var err error
@@ -10608,6 +20611,101 @@ func NewLeaveWardRequest(server string, sessionId SessionId) (*http.Request, err
 	}
 
 	operationPath := fmt.Sprintf("/api/sessions/%s/leave-ward", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewStartMessageSpeechRequest calls the generic StartMessageSpeech builder with application/json body
+func NewStartMessageSpeechRequest(server string, sessionId SessionId, messageId Id, body StartMessageSpeechJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewStartMessageSpeechRequestWithBody(server, sessionId, messageId, "application/json", bodyReader)
+}
+
+// NewStartMessageSpeechRequestWithBody constructs an http.Request for the StartMessageSpeech method, with any body, and a specified content type
+func NewStartMessageSpeechRequestWithBody(server string, sessionId SessionId, messageId Id, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "sessionId", sessionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "messageId", messageId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/sessions/%s/messages/%s/speech", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewSaveSessionOutputRequest constructs an http.Request for the SaveSessionOutput method
+func NewSaveSessionOutputRequest(server string, sessionId SessionId, messageId Id) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "sessionId", sessionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "messageId", messageId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/sessions/%s/outputs/%s/save", pathParam0, pathParam1)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -10749,6 +20847,47 @@ func NewSteerSessionRequestWithBody(server string, sessionId SessionId, contentT
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewWithdrawSteeringRequest constructs an http.Request for the WithdrawSteering method
+func NewWithdrawSteeringRequest(server string, sessionId SessionId, submissionId Id) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "sessionId", sessionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "submissionId", submissionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/sessions/%s/steer/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -11172,6 +21311,408 @@ func NewUpdateSkillRequestWithBody(server string, name SkillName, contentType st
 	}
 
 	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewSetSpeechDefaultRequest calls the generic SetSpeechDefault builder with application/json body
+func NewSetSpeechDefaultRequest(server string, body SetSpeechDefaultJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetSpeechDefaultRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewSetSpeechDefaultRequestWithBody constructs an http.Request for the SetSpeechDefault method, with any body, and a specified content type
+func NewSetSpeechDefaultRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/speech/default")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewCancelSpeechJobRequest constructs an http.Request for the CancelSpeechJob method
+func NewCancelSpeechJobRequest(server string, jobId string, params *CancelSpeechJobParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "jobId", jobId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/speech/jobs/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		var headerParam0 string
+
+		headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-Speech-Token", params.XSpeechToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return nil, err
+		}
+
+		req.Header.Set("X-Speech-Token", headerParam0)
+
+	}
+
+	return req, nil
+}
+
+// NewGetSpeechJobRequest constructs an http.Request for the GetSpeechJob method
+func NewGetSpeechJobRequest(server string, jobId string, params *GetSpeechJobParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "jobId", jobId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/speech/jobs/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		var headerParam0 string
+
+		headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-Speech-Token", params.XSpeechToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return nil, err
+		}
+
+		req.Header.Set("X-Speech-Token", headerParam0)
+
+	}
+
+	return req, nil
+}
+
+// NewGetSpeechSegmentRequest constructs an http.Request for the GetSpeechSegment method
+func NewGetSpeechSegmentRequest(server string, jobId string, segment int, params *GetSpeechSegmentParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "jobId", jobId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "segment", segment, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/speech/jobs/%s/segments/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		var headerParam0 string
+
+		headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-Speech-Token", params.XSpeechToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return nil, err
+		}
+
+		req.Header.Set("X-Speech-Token", headerParam0)
+
+	}
+
+	return req, nil
+}
+
+// NewPreviewSpeechRequest calls the generic PreviewSpeech builder with application/json body
+func NewPreviewSpeechRequest(server string, body PreviewSpeechJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPreviewSpeechRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPreviewSpeechRequestWithBody constructs an http.Request for the PreviewSpeech method, with any body, and a specified content type
+func NewPreviewSpeechRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/speech/preview")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRegisterSpeechProfileRequest calls the generic RegisterSpeechProfile builder with application/json body
+func NewRegisterSpeechProfileRequest(server string, body RegisterSpeechProfileJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRegisterSpeechProfileRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewRegisterSpeechProfileRequestWithBody constructs an http.Request for the RegisterSpeechProfile method, with any body, and a specified content type
+func NewRegisterSpeechProfileRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/speech/profiles")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetSpeechStatusRequest constructs an http.Request for the GetSpeechStatus method
+func NewGetSpeechStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/speech/status")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListComponentLayoutsRequest constructs an http.Request for the ListComponentLayouts method
+func NewListComponentLayoutsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/ui/components")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewMutateComponentLayoutRequest calls the generic MutateComponentLayout builder with application/json body
+func NewMutateComponentLayoutRequest(server string, body MutateComponentLayoutJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewMutateComponentLayoutRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewMutateComponentLayoutRequestWithBody constructs an http.Request for the MutateComponentLayout method, with any body, and a specified content type
+func NewMutateComponentLayoutRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/ui/components")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPreviewComponentLayoutRequest calls the generic PreviewComponentLayout builder with application/json body
+func NewPreviewComponentLayoutRequest(server string, body PreviewComponentLayoutJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPreviewComponentLayoutRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPreviewComponentLayoutRequestWithBody constructs an http.Request for the PreviewComponentLayout method, with any body, and a specified content type
+func NewPreviewComponentLayoutRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/ui/components/preview")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -11736,6 +22277,356 @@ func WithBaseURL(baseURL string) ClientOption {
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
 
+	// ListConnectorInventoryWithResponse List redacted registered connector apps and connections
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/admin/connectors (the `ListConnectorInventory` operationId).
+	ListConnectorInventoryWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListConnectorInventoryResponse, error)
+
+	// GetConnectorAppAssociationWithResponse Read the app's account registration revision and available launches
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/admin/connectors/apps/{app_id}/association (the `GetConnectorAppAssociation` operationId).
+	GetConnectorAppAssociationWithResponse(ctx context.Context, appId ConnectorWorkerId, reqEditors ...RequestEditorFn) (*GetConnectorAppAssociationResponse, error)
+
+	// CreateConnectorConnectionWithBodyWithResponse Register a disabled account for an existing app and launch
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/admin/connectors/apps/{app_id}/association (the `CreateConnectorConnection` operationId).
+	CreateConnectorConnectionWithBodyWithResponse(ctx context.Context, appId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateConnectorConnectionResponse, error)
+
+	// CreateConnectorConnectionWithResponse Register a disabled account for an existing app and launch
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/admin/connectors/apps/{app_id}/association (the `CreateConnectorConnection` operationId).
+	CreateConnectorConnectionWithResponse(ctx context.Context, appId ConnectorWorkerId, body CreateConnectorConnectionJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateConnectorConnectionResponse, error)
+
+	// ListConnectorVersionsWithResponse Read current and retained approved package versions
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/admin/connectors/apps/{app_id}/versions (the `ListConnectorVersions` operationId).
+	ListConnectorVersionsWithResponse(ctx context.Context, appId ConnectorWorkerId, reqEditors ...RequestEditorFn) (*ListConnectorVersionsResponse, error)
+
+	// RemoveInactiveConnectorVersionWithBodyWithResponse Remove an explicitly confirmed inactive managed package copy
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/admin/connectors/apps/{app_id}/versions/{package_revision}/remove (the `RemoveInactiveConnectorVersion` operationId).
+	RemoveInactiveConnectorVersionWithBodyWithResponse(ctx context.Context, appId ConnectorWorkerId, packageRevision string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RemoveInactiveConnectorVersionResponse, error)
+
+	// RemoveInactiveConnectorVersionWithResponse Remove an explicitly confirmed inactive managed package copy
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/admin/connectors/apps/{app_id}/versions/{package_revision}/remove (the `RemoveInactiveConnectorVersion` operationId).
+	RemoveInactiveConnectorVersionWithResponse(ctx context.Context, appId ConnectorWorkerId, packageRevision string, body RemoveInactiveConnectorVersionJSONRequestBody, reqEditors ...RequestEditorFn) (*RemoveInactiveConnectorVersionResponse, error)
+
+	// ReviewInstalledConnectorVersionWithBodyWithResponse Stage a retained integrity-checked package for rollback approval
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/admin/connectors/apps/{app_id}/versions/{package_revision}/review (the `ReviewInstalledConnectorVersion` operationId).
+	ReviewInstalledConnectorVersionWithBodyWithResponse(ctx context.Context, appId ConnectorWorkerId, packageRevision string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReviewInstalledConnectorVersionResponse, error)
+
+	// ReviewInstalledConnectorVersionWithResponse Stage a retained integrity-checked package for rollback approval
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/admin/connectors/apps/{app_id}/versions/{package_revision}/review (the `ReviewInstalledConnectorVersion` operationId).
+	ReviewInstalledConnectorVersionWithResponse(ctx context.Context, appId ConnectorWorkerId, packageRevision string, body ReviewInstalledConnectorVersionJSONRequestBody, reqEditors ...RequestEditorFn) (*ReviewInstalledConnectorVersionResponse, error)
+
+	// ActivateConnectorWithBodyWithResponse Approve and start a managed local read-action connector
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/admin/connectors/connections/{connection_id}/activate (the `ActivateConnector` operationId).
+	ActivateConnectorWithBodyWithResponse(ctx context.Context, connectionId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ActivateConnectorResponse, error)
+
+	// ActivateConnectorWithResponse Approve and start a managed local read-action connector
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/admin/connectors/connections/{connection_id}/activate (the `ActivateConnector` operationId).
+	ActivateConnectorWithResponse(ctx context.Context, connectionId ConnectorWorkerId, body ActivateConnectorJSONRequestBody, reqEditors ...RequestEditorFn) (*ActivateConnectorResponse, error)
+
+	// GetConnectorAssociationWithResponse Read current routes and action grants with revision and edit blockers
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/admin/connectors/connections/{connection_id}/association (the `GetConnectorAssociation` operationId).
+	GetConnectorAssociationWithResponse(ctx context.Context, connectionId ConnectorWorkerId, reqEditors ...RequestEditorFn) (*GetConnectorAssociationResponse, error)
+
+	// ApplyConnectorAssociationWithBodyWithResponse Apply a reviewed assignment to a stopped drained connection
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/admin/connectors/connections/{connection_id}/association (the `ApplyConnectorAssociation` operationId).
+	ApplyConnectorAssociationWithBodyWithResponse(ctx context.Context, connectionId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApplyConnectorAssociationResponse, error)
+
+	// ApplyConnectorAssociationWithResponse Apply a reviewed assignment to a stopped drained connection
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/admin/connectors/connections/{connection_id}/association (the `ApplyConnectorAssociation` operationId).
+	ApplyConnectorAssociationWithResponse(ctx context.Context, connectionId ConnectorWorkerId, body ApplyConnectorAssociationJSONRequestBody, reqEditors ...RequestEditorFn) (*ApplyConnectorAssociationResponse, error)
+
+	// PreviewConnectorAssociationWithBodyWithResponse Validate and bind a proposed assignment to current lifecycle state
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/admin/connectors/connections/{connection_id}/association/preview (the `PreviewConnectorAssociation` operationId).
+	PreviewConnectorAssociationWithBodyWithResponse(ctx context.Context, connectionId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewConnectorAssociationResponse, error)
+
+	// PreviewConnectorAssociationWithResponse Validate and bind a proposed assignment to current lifecycle state
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/admin/connectors/connections/{connection_id}/association/preview (the `PreviewConnectorAssociation` operationId).
+	PreviewConnectorAssociationWithResponse(ctx context.Context, connectionId ConnectorWorkerId, body PreviewConnectorAssociationJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewConnectorAssociationResponse, error)
+
+	// RetryConnectorStartupWithBodyWithResponse Retry startup of the exact previously approved managed connection
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/admin/connectors/connections/{connection_id}/retry (the `RetryConnectorStartup` operationId).
+	RetryConnectorStartupWithBodyWithResponse(ctx context.Context, connectionId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RetryConnectorStartupResponse, error)
+
+	// RetryConnectorStartupWithResponse Retry startup of the exact previously approved managed connection
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/admin/connectors/connections/{connection_id}/retry (the `RetryConnectorStartup` operationId).
+	RetryConnectorStartupWithResponse(ctx context.Context, connectionId ConnectorWorkerId, body RetryConnectorStartupJSONRequestBody, reqEditors ...RequestEditorFn) (*RetryConnectorStartupResponse, error)
+
+	// SetConnectorStartupPolicyWithBodyWithResponse Change the startup policy of an approved managed connection
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/admin/connectors/connections/{connection_id}/startup-policy (the `SetConnectorStartupPolicy` operationId).
+	SetConnectorStartupPolicyWithBodyWithResponse(ctx context.Context, connectionId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetConnectorStartupPolicyResponse, error)
+
+	// SetConnectorStartupPolicyWithResponse Change the startup policy of an approved managed connection
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/admin/connectors/connections/{connection_id}/startup-policy (the `SetConnectorStartupPolicy` operationId).
+	SetConnectorStartupPolicyWithResponse(ctx context.Context, connectionId ConnectorWorkerId, body SetConnectorStartupPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*SetConnectorStartupPolicyResponse, error)
+
+	// OpenConnectorDesktopSessionWithBodyWithResponse Exchange a one-time desktop bootstrap credential
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/admin/connectors/desktop-session (the `OpenConnectorDesktopSession` operationId).
+	OpenConnectorDesktopSessionWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*OpenConnectorDesktopSessionResponse, error)
+
+	// OpenConnectorDesktopSessionWithResponse Exchange a one-time desktop bootstrap credential
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/admin/connectors/desktop-session (the `OpenConnectorDesktopSession` operationId).
+	OpenConnectorDesktopSessionWithResponse(ctx context.Context, body OpenConnectorDesktopSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*OpenConnectorDesktopSessionResponse, error)
+
+	// GetConnectorLifecycleWithResponse Read a recorded operator action and unsettled job IDs
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/admin/connectors/lifecycle/operations/{operation_id} (the `GetConnectorLifecycle` operationId).
+	GetConnectorLifecycleWithResponse(ctx context.Context, operationId ConnectorWorkerId, reqEditors ...RequestEditorFn) (*GetConnectorLifecycleResponse, error)
+
+	// ApplyConnectorLifecycleWithBodyWithResponse Apply a connector lifecycle preview or resume an existing operation
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/admin/connectors/lifecycle/operations/{operation_id} (the `ApplyConnectorLifecycle` operationId).
+	ApplyConnectorLifecycleWithBodyWithResponse(ctx context.Context, operationId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApplyConnectorLifecycleResponse, error)
+
+	// ApplyConnectorLifecycleWithResponse Apply a connector lifecycle preview or resume an existing operation
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/admin/connectors/lifecycle/operations/{operation_id} (the `ApplyConnectorLifecycle` operationId).
+	ApplyConnectorLifecycleWithResponse(ctx context.Context, operationId ConnectorWorkerId, body ApplyConnectorLifecycleJSONRequestBody, reqEditors ...RequestEditorFn) (*ApplyConnectorLifecycleResponse, error)
+
+	// SettleConnectorLifecycleOutcomeWithBodyWithResponse Settle a fenced unknown reply from authoritative evidence
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/admin/connectors/lifecycle/operations/{operation_id}/outcomes/{job_id} (the `SettleConnectorLifecycleOutcome` operationId).
+	SettleConnectorLifecycleOutcomeWithBodyWithResponse(ctx context.Context, operationId ConnectorWorkerId, jobId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SettleConnectorLifecycleOutcomeResponse, error)
+
+	// SettleConnectorLifecycleOutcomeWithResponse Settle a fenced unknown reply from authoritative evidence
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/admin/connectors/lifecycle/operations/{operation_id}/outcomes/{job_id} (the `SettleConnectorLifecycleOutcome` operationId).
+	SettleConnectorLifecycleOutcomeWithResponse(ctx context.Context, operationId ConnectorWorkerId, jobId ConnectorWorkerId, body SettleConnectorLifecycleOutcomeJSONRequestBody, reqEditors ...RequestEditorFn) (*SettleConnectorLifecycleOutcomeResponse, error)
+
+	// PreviewConnectorLifecycleWithBodyWithResponse Preview a scoped connector lifecycle operation
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/admin/connectors/lifecycle/preview (the `PreviewConnectorLifecycle` operationId).
+	PreviewConnectorLifecycleWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewConnectorLifecycleResponse, error)
+
+	// PreviewConnectorLifecycleWithResponse Preview a scoped connector lifecycle operation
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/admin/connectors/lifecycle/preview (the `PreviewConnectorLifecycle` operationId).
+	PreviewConnectorLifecycleWithResponse(ctx context.Context, body PreviewConnectorLifecycleJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewConnectorLifecycleResponse, error)
+
+	// GetConnectorMobileApprovalWithResponse Read pending or approved mobile access on the host device
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/admin/connectors/mobile-access (the `GetConnectorMobileApproval` operationId).
+	GetConnectorMobileApprovalWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetConnectorMobileApprovalResponse, error)
+
+	// DecideConnectorMobileApprovalWithBodyWithResponse Approve or revoke the matching mobile browser's activation access
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/admin/connectors/mobile-access (the `DecideConnectorMobileApproval` operationId).
+	DecideConnectorMobileApprovalWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DecideConnectorMobileApprovalResponse, error)
+
+	// DecideConnectorMobileApprovalWithResponse Approve or revoke the matching mobile browser's activation access
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/admin/connectors/mobile-access (the `DecideConnectorMobileApproval` operationId).
+	DecideConnectorMobileApprovalWithResponse(ctx context.Context, body DecideConnectorMobileApprovalJSONRequestBody, reqEditors ...RequestEditorFn) (*DecideConnectorMobileApprovalResponse, error)
+
+	// ReviewConnectorPackageWithBodyWithResponse Read and stage a connector manifest from an HTTPS Git URL
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/admin/connectors/packages/review (the `ReviewConnectorPackage` operationId).
+	ReviewConnectorPackageWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReviewConnectorPackageResponse, error)
+
+	// ReviewConnectorPackageWithResponse Read and stage a connector manifest from an HTTPS Git URL
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/admin/connectors/packages/review (the `ReviewConnectorPackage` operationId).
+	ReviewConnectorPackageWithResponse(ctx context.Context, body ReviewConnectorPackageJSONRequestBody, reqEditors ...RequestEditorFn) (*ReviewConnectorPackageResponse, error)
+
+	// ReviewConnectorArchiveWithBodyWithResponse Stage a connector manifest from a locally selected ZIP file
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/admin/connectors/packages/review-zip (the `ReviewConnectorArchive` operationId).
+	ReviewConnectorArchiveWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReviewConnectorArchiveResponse, error)
+
+	// InstallConnectorPackageWithBodyWithResponse Add the reviewed connector package to the local workspace
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/admin/connectors/packages/{review_id} (the `InstallConnectorPackage` operationId).
+	InstallConnectorPackageWithBodyWithResponse(ctx context.Context, reviewId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*InstallConnectorPackageResponse, error)
+
+	// InstallConnectorPackageWithResponse Add the reviewed connector package to the local workspace
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/admin/connectors/packages/{review_id} (the `InstallConnectorPackage` operationId).
+	InstallConnectorPackageWithResponse(ctx context.Context, reviewId ConnectorWorkerId, body InstallConnectorPackageJSONRequestBody, reqEditors ...RequestEditorFn) (*InstallConnectorPackageResponse, error)
+
+	// CompleteConnectorOAuthWithBodyWithResponse Complete a bound synthetic OAuth callback
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/admin/connectors/setup/connection/{setup_id}/oauth/complete (the `CompleteConnectorOAuth` operationId).
+	CompleteConnectorOAuthWithBodyWithResponse(ctx context.Context, setupId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CompleteConnectorOAuthResponse, error)
+
+	// CompleteConnectorOAuthWithResponse Complete a bound synthetic OAuth callback
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/admin/connectors/setup/connection/{setup_id}/oauth/complete (the `CompleteConnectorOAuth` operationId).
+	CompleteConnectorOAuthWithResponse(ctx context.Context, setupId ConnectorWorkerId, body CompleteConnectorOAuthJSONRequestBody, reqEditors ...RequestEditorFn) (*CompleteConnectorOAuthResponse, error)
+
+	// RefreshConnectorOAuthWithBodyWithResponse Refresh a verified synthetic account
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/admin/connectors/setup/connection/{setup_id}/oauth/refresh (the `RefreshConnectorOAuth` operationId).
+	RefreshConnectorOAuthWithBodyWithResponse(ctx context.Context, setupId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RefreshConnectorOAuthResponse, error)
+
+	// RefreshConnectorOAuthWithResponse Refresh a verified synthetic account
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/admin/connectors/setup/connection/{setup_id}/oauth/refresh (the `RefreshConnectorOAuth` operationId).
+	RefreshConnectorOAuthWithResponse(ctx context.Context, setupId ConnectorWorkerId, body RefreshConnectorOAuthJSONRequestBody, reqEditors ...RequestEditorFn) (*RefreshConnectorOAuthResponse, error)
+
+	// RevokeConnectorOAuthWithBodyWithResponse Revoke the local connector account link
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/admin/connectors/setup/connection/{setup_id}/oauth/revoke (the `RevokeConnectorOAuth` operationId).
+	RevokeConnectorOAuthWithBodyWithResponse(ctx context.Context, setupId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RevokeConnectorOAuthResponse, error)
+
+	// RevokeConnectorOAuthWithResponse Revoke the local connector account link
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/admin/connectors/setup/connection/{setup_id}/oauth/revoke (the `RevokeConnectorOAuth` operationId).
+	RevokeConnectorOAuthWithResponse(ctx context.Context, setupId ConnectorWorkerId, body RevokeConnectorOAuthJSONRequestBody, reqEditors ...RequestEditorFn) (*RevokeConnectorOAuthResponse, error)
+
+	// StartConnectorOAuthWithBodyWithResponse Start a synthetic authorization-code flow
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/admin/connectors/setup/connection/{setup_id}/oauth/start (the `StartConnectorOAuth` operationId).
+	StartConnectorOAuthWithBodyWithResponse(ctx context.Context, setupId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartConnectorOAuthResponse, error)
+
+	// StartConnectorOAuthWithResponse Start a synthetic authorization-code flow
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/admin/connectors/setup/connection/{setup_id}/oauth/start (the `StartConnectorOAuth` operationId).
+	StartConnectorOAuthWithResponse(ctx context.Context, setupId ConnectorWorkerId, body StartConnectorOAuthJSONRequestBody, reqEditors ...RequestEditorFn) (*StartConnectorOAuthResponse, error)
+
+	// GetConnectorSetupWithResponse Read connector setup descriptor and redacted status
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/admin/connectors/setup/{scope}/{setup_id} (the `GetConnectorSetup` operationId).
+	GetConnectorSetupWithResponse(ctx context.Context, scope ConnectorWorkerId, setupId ConnectorWorkerId, reqEditors ...RequestEditorFn) (*GetConnectorSetupResponse, error)
+
+	// PutConnectorSetupWithBodyWithResponse Save declared ordinary connector settings
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/admin/connectors/setup/{scope}/{setup_id} (the `PutConnectorSetup` operationId).
+	PutConnectorSetupWithBodyWithResponse(ctx context.Context, scope ConnectorWorkerId, setupId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutConnectorSetupResponse, error)
+
+	// PutConnectorSetupWithResponse Save declared ordinary connector settings
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/admin/connectors/setup/{scope}/{setup_id} (the `PutConnectorSetup` operationId).
+	PutConnectorSetupWithResponse(ctx context.Context, scope ConnectorWorkerId, setupId ConnectorWorkerId, body PutConnectorSetupJSONRequestBody, reqEditors ...RequestEditorFn) (*PutConnectorSetupResponse, error)
+
+	// PutConnectorSetupSecretWithBodyWithResponse Set or clear a declared write-only secret
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/admin/connectors/setup/{scope}/{setup_id}/secrets/{field} (the `PutConnectorSetupSecret` operationId).
+	PutConnectorSetupSecretWithBodyWithResponse(ctx context.Context, scope ConnectorWorkerId, setupId ConnectorWorkerId, field ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutConnectorSetupSecretResponse, error)
+
+	// PutConnectorSetupSecretWithResponse Set or clear a declared write-only secret
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/admin/connectors/setup/{scope}/{setup_id}/secrets/{field} (the `PutConnectorSetupSecret` operationId).
+	PutConnectorSetupSecretWithResponse(ctx context.Context, scope ConnectorWorkerId, setupId ConnectorWorkerId, field ConnectorWorkerId, body PutConnectorSetupSecretJSONRequestBody, reqEditors ...RequestEditorFn) (*PutConnectorSetupSecretResponse, error)
+
 	// ShutdownDaemonWithBodyWithResponse Stop the daemon gracefully (the SIGTERM path)
 	//
 	// Acknowledges with 202 `stopping`, then stops the way SIGTERM does
@@ -11818,6 +22709,20 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /api/agents/draft (the `DraftAgentInstructions` operationId).
 	DraftAgentInstructionsWithResponse(ctx context.Context, body DraftAgentInstructionsJSONRequestBody, reqEditors ...RequestEditorFn) (*DraftAgentInstructionsResponse, error)
 
+	// PreviewAgentPromptWithBodyWithResponse Compile the authored agent prompt without saving or calling a model
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/agents/prompt/preview (the `PreviewAgentPrompt` operationId).
+	PreviewAgentPromptWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewAgentPromptResponse, error)
+
+	// PreviewAgentPromptWithResponse Compile the authored agent prompt without saving or calling a model
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/agents/prompt/preview (the `PreviewAgentPrompt` operationId).
+	PreviewAgentPromptWithResponse(ctx context.Context, body PreviewAgentPromptJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewAgentPromptResponse, error)
+
 	// CommitAgentSetupWithBodyWithResponse Create an agent with the selected ward recovery action
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -11890,6 +22795,174 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PATCH /api/agents/{name} (the `UpdateAgent` operationId).
 	UpdateAgentWithResponse(ctx context.Context, name AgentName, body UpdateAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateAgentResponse, error)
+
+	// ListArtifactsWithResponse List published artifacts
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/artifacts (the `ListArtifacts` operationId).
+	ListArtifactsWithResponse(ctx context.Context, params *ListArtifactsParams, reqEditors ...RequestEditorFn) (*ListArtifactsResponse, error)
+
+	// CloseArtifactInteractiveWithResponse Close isolated preview session
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/artifacts/interactive/{interactiveId} (the `CloseArtifactInteractive` operationId).
+	CloseArtifactInteractiveWithResponse(ctx context.Context, interactiveId string, params *CloseArtifactInteractiveParams, reqEditors ...RequestEditorFn) (*CloseArtifactInteractiveResponse, error)
+
+	// GetArtifactInteractiveFrameWithResponse Return current isolated preview frame
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/artifacts/interactive/{interactiveId} (the `GetArtifactInteractiveFrame` operationId).
+	GetArtifactInteractiveFrameWithResponse(ctx context.Context, interactiveId string, params *GetArtifactInteractiveFrameParams, reqEditors ...RequestEditorFn) (*GetArtifactInteractiveFrameResponse, error)
+
+	// InputArtifactInteractiveWithBodyWithResponse Send pointer or keyboard input to the isolated preview
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/artifacts/interactive/{interactiveId}/input (the `InputArtifactInteractive` operationId).
+	InputArtifactInteractiveWithBodyWithResponse(ctx context.Context, interactiveId string, params *InputArtifactInteractiveParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*InputArtifactInteractiveResponse, error)
+
+	// InputArtifactInteractiveWithResponse Send pointer or keyboard input to the isolated preview
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/artifacts/interactive/{interactiveId}/input (the `InputArtifactInteractive` operationId).
+	InputArtifactInteractiveWithResponse(ctx context.Context, interactiveId string, params *InputArtifactInteractiveParams, body InputArtifactInteractiveJSONRequestBody, reqEditors ...RequestEditorFn) (*InputArtifactInteractiveResponse, error)
+
+	// GetArtifactSettingsWithResponse Read artifact feature settings
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/artifacts/settings (the `GetArtifactSettings` operationId).
+	GetArtifactSettingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetArtifactSettingsResponse, error)
+
+	// PutArtifactSettingsWithBodyWithResponse Update artifact feature settings
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/artifacts/settings (the `PutArtifactSettings` operationId).
+	PutArtifactSettingsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutArtifactSettingsResponse, error)
+
+	// PutArtifactSettingsWithResponse Update artifact feature settings
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/artifacts/settings (the `PutArtifactSettings` operationId).
+	PutArtifactSettingsWithResponse(ctx context.Context, body PutArtifactSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*PutArtifactSettingsResponse, error)
+
+	// DeleteArtifactWithResponse Delete an artifact
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/artifacts/{artifactId} (the `DeleteArtifact` operationId).
+	DeleteArtifactWithResponse(ctx context.Context, artifactId string, reqEditors ...RequestEditorFn) (*DeleteArtifactResponse, error)
+
+	// GetArtifactWithResponse Read artifact metadata
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/artifacts/{artifactId} (the `GetArtifact` operationId).
+	GetArtifactWithResponse(ctx context.Context, artifactId string, reqEditors ...RequestEditorFn) (*GetArtifactResponse, error)
+
+	// GetCurrentArtifactContentWithResponse Resolve current artifact content
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/artifacts/{artifactId}/content (the `GetCurrentArtifactContent` operationId).
+	GetCurrentArtifactContentWithResponse(ctx context.Context, artifactId string, reqEditors ...RequestEditorFn) (*GetCurrentArtifactContentResponse, error)
+
+	// HeadCurrentArtifactContentWithResponse Resolve current artifact headers
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with HEAD /api/artifacts/{artifactId}/content (the `HeadCurrentArtifactContent` operationId).
+	HeadCurrentArtifactContentWithResponse(ctx context.Context, artifactId string, reqEditors ...RequestEditorFn) (*HeadCurrentArtifactContentResponse, error)
+
+	// SetArtifactPublicationWithBodyWithResponse Update artifact publication
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/artifacts/{artifactId}/publication (the `SetArtifactPublication` operationId).
+	SetArtifactPublicationWithBodyWithResponse(ctx context.Context, artifactId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetArtifactPublicationResponse, error)
+
+	// SetArtifactPublicationWithResponse Update artifact publication
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/artifacts/{artifactId}/publication (the `SetArtifactPublication` operationId).
+	SetArtifactPublicationWithResponse(ctx context.Context, artifactId string, body SetArtifactPublicationJSONRequestBody, reqEditors ...RequestEditorFn) (*SetArtifactPublicationResponse, error)
+
+	// GetArtifactContentWithResponse Read immutable artifact content
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/artifacts/{artifactId}/revisions/{revisionId}/content (the `GetArtifactContent` operationId).
+	GetArtifactContentWithResponse(ctx context.Context, artifactId string, revisionId string, params *GetArtifactContentParams, reqEditors ...RequestEditorFn) (*GetArtifactContentResponse, error)
+
+	// HeadArtifactContentWithResponse Read immutable artifact headers
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with HEAD /api/artifacts/{artifactId}/revisions/{revisionId}/content (the `HeadArtifactContent` operationId).
+	HeadArtifactContentWithResponse(ctx context.Context, artifactId string, revisionId string, reqEditors ...RequestEditorFn) (*HeadArtifactContentResponse, error)
+
+	// StartArtifactInteractiveWithBodyWithResponse Start a network-isolated interactive HTML preview
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/artifacts/{artifactId}/revisions/{revisionId}/interactive (the `StartArtifactInteractive` operationId).
+	StartArtifactInteractiveWithBodyWithResponse(ctx context.Context, artifactId string, revisionId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartArtifactInteractiveResponse, error)
+
+	// StartArtifactInteractiveWithResponse Start a network-isolated interactive HTML preview
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/artifacts/{artifactId}/revisions/{revisionId}/interactive (the `StartArtifactInteractive` operationId).
+	StartArtifactInteractiveWithResponse(ctx context.Context, artifactId string, revisionId string, body StartArtifactInteractiveJSONRequestBody, reqEditors ...RequestEditorFn) (*StartArtifactInteractiveResponse, error)
+
+	// GetArtifactOfficePreviewWithResponse Render a local Office document as PDF
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/artifacts/{artifactId}/revisions/{revisionId}/preview (the `GetArtifactOfficePreview` operationId).
+	GetArtifactOfficePreviewWithResponse(ctx context.Context, artifactId string, revisionId string, reqEditors ...RequestEditorFn) (*GetArtifactOfficePreviewResponse, error)
+
+	// ListArtifactSharesWithResponse List issued guest links
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/artifacts/{artifactId}/shares (the `ListArtifactShares` operationId).
+	ListArtifactSharesWithResponse(ctx context.Context, artifactId string, reqEditors ...RequestEditorFn) (*ListArtifactSharesResponse, error)
+
+	// CreateArtifactShareWithBodyWithResponse Create one explicitly authorized guest link
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/artifacts/{artifactId}/shares (the `CreateArtifactShare` operationId).
+	CreateArtifactShareWithBodyWithResponse(ctx context.Context, artifactId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateArtifactShareResponse, error)
+
+	// CreateArtifactShareWithResponse Create one explicitly authorized guest link
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/artifacts/{artifactId}/shares (the `CreateArtifactShare` operationId).
+	CreateArtifactShareWithResponse(ctx context.Context, artifactId string, body CreateArtifactShareJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateArtifactShareResponse, error)
+
+	// RevokeArtifactShareWithResponse Revoke one guest link
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/artifacts/{artifactId}/shares/{shareId} (the `RevokeArtifactShare` operationId).
+	RevokeArtifactShareWithResponse(ctx context.Context, artifactId string, shareId string, reqEditors ...RequestEditorFn) (*RevokeArtifactShareResponse, error)
+
+	// GetChatAttachmentLimitsWithResponse Read chat attachment limits
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/chat/attachment-limits (the `GetChatAttachmentLimits` operationId).
+	GetChatAttachmentLimitsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetChatAttachmentLimitsResponse, error)
 
 	// ClearChatWithResponse Clear a session's transcript (user-initiated, destructive)
 	//
@@ -11975,6 +23048,155 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /api/chat/send (the `StreamChatMessage` operationId).
 	StreamChatMessageWithResponse(ctx context.Context, body StreamChatMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*StreamChatMessageResponse, error)
+
+	// GetSurfaceImageWithResponse Read the local raster image owned by a saved result card
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/chat/surface-images/{messageId}/{blockId} (the `GetSurfaceImage` operationId).
+	GetSurfaceImageWithResponse(ctx context.Context, messageId string, blockId string, reqEditors ...RequestEditorFn) (*GetSurfaceImageResponse, error)
+
+	// ListConnectorSummariesWithResponse List registered connector names and enabled status
+	//
+	// Available to ordinary daemon clients under the existing daemon bind policy. Contains only app-level identity and enabled status. A connector is enabled when at least one connection is enabled under current lifecycle policy.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/connectors (the `ListConnectorSummaries` operationId).
+	ListConnectorSummariesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListConnectorSummariesResponse, error)
+
+	// GetConnectorMobileAccessWithResponse Read this browser's approval and available activation offers
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/connectors/mobile-access (the `GetConnectorMobileAccess` operationId).
+	GetConnectorMobileAccessWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetConnectorMobileAccessResponse, error)
+
+	// RequestConnectorMobileAccessWithResponse Request desktop approval for mobile connector activation
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/connectors/mobile-access (the `RequestConnectorMobileAccess` operationId).
+	RequestConnectorMobileAccessWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*RequestConnectorMobileAccessResponse, error)
+
+	// ActivateConnectorFromMobileWithBodyWithResponse Start an installed managed connector after desktop approval
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/connectors/mobile-access/{connection_id}/activate (the `ActivateConnectorFromMobile` operationId).
+	ActivateConnectorFromMobileWithBodyWithResponse(ctx context.Context, connectionId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ActivateConnectorFromMobileResponse, error)
+
+	// ActivateConnectorFromMobileWithResponse Start an installed managed connector after desktop approval
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/connectors/mobile-access/{connection_id}/activate (the `ActivateConnectorFromMobile` operationId).
+	ActivateConnectorFromMobileWithResponse(ctx context.Context, connectionId ConnectorWorkerId, body ActivateConnectorFromMobileJSONRequestBody, reqEditors ...RequestEditorFn) (*ActivateConnectorFromMobileResponse, error)
+
+	// GetConnectorEventWithResponse Read a connection-scoped event receipt
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/connectors/v1/events/{event_id} (the `GetConnectorEvent` operationId).
+	GetConnectorEventWithResponse(ctx context.Context, eventId ConnectorWorkerId, reqEditors ...RequestEditorFn) (*GetConnectorEventResponse, error)
+
+	// PutConnectorEventWithBodyWithResponse Submit a normalized connector event
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/connectors/v1/events/{event_id} (the `PutConnectorEvent` operationId).
+	PutConnectorEventWithBodyWithResponse(ctx context.Context, eventId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutConnectorEventResponse, error)
+
+	// PutConnectorEventWithResponse Submit a normalized connector event
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/connectors/v1/events/{event_id} (the `PutConnectorEvent` operationId).
+	PutConnectorEventWithResponse(ctx context.Context, eventId ConnectorWorkerId, body PutConnectorEventJSONRequestBody, reqEditors ...RequestEditorFn) (*PutConnectorEventResponse, error)
+
+	// ClaimConnectorJobWithBodyWithResponse Claim a reply or negotiated read action for execution, or a reply for reconciliation
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/connectors/v1/jobs/claim (the `ClaimConnectorJob` operationId).
+	ClaimConnectorJobWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ClaimConnectorJobResponse, error)
+
+	// ClaimConnectorJobWithResponse Claim a reply or negotiated read action for execution, or a reply for reconciliation
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/connectors/v1/jobs/claim (the `ClaimConnectorJob` operationId).
+	ClaimConnectorJobWithResponse(ctx context.Context, body ClaimConnectorJobJSONRequestBody, reqEditors ...RequestEditorFn) (*ClaimConnectorJobResponse, error)
+
+	// GetConnectorJobWithResponse Read the current reply job disposition
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/connectors/v1/jobs/{job_id} (the `GetConnectorJob` operationId).
+	GetConnectorJobWithResponse(ctx context.Context, jobId ConnectorWorkerId, reqEditors ...RequestEditorFn) (*GetConnectorJobResponse, error)
+
+	// BeginConnectorJobWithBodyWithResponse Acquire one durable authorization to begin a provider call
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/connectors/v1/jobs/{job_id}/begin (the `BeginConnectorJob` operationId).
+	BeginConnectorJobWithBodyWithResponse(ctx context.Context, jobId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*BeginConnectorJobResponse, error)
+
+	// BeginConnectorJobWithResponse Acquire one durable authorization to begin a provider call
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/connectors/v1/jobs/{job_id}/begin (the `BeginConnectorJob` operationId).
+	BeginConnectorJobWithResponse(ctx context.Context, jobId ConnectorWorkerId, body BeginConnectorJobJSONRequestBody, reqEditors ...RequestEditorFn) (*BeginConnectorJobResponse, error)
+
+	// PutConnectorJobReconciliationWithBodyWithResponse Commit an outcome lookup under a reconciliation lease
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/connectors/v1/jobs/{job_id}/reconciliation (the `PutConnectorJobReconciliation` operationId).
+	PutConnectorJobReconciliationWithBodyWithResponse(ctx context.Context, jobId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutConnectorJobReconciliationResponse, error)
+
+	// PutConnectorJobReconciliationWithResponse Commit an outcome lookup under a reconciliation lease
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/connectors/v1/jobs/{job_id}/reconciliation (the `PutConnectorJobReconciliation` operationId).
+	PutConnectorJobReconciliationWithResponse(ctx context.Context, jobId ConnectorWorkerId, body PutConnectorJobReconciliationJSONRequestBody, reqEditors ...RequestEditorFn) (*PutConnectorJobReconciliationResponse, error)
+
+	// PutConnectorJobResultWithBodyWithResponse Commit an execution attempt result
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/connectors/v1/jobs/{job_id}/result (the `PutConnectorJobResult` operationId).
+	PutConnectorJobResultWithBodyWithResponse(ctx context.Context, jobId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutConnectorJobResultResponse, error)
+
+	// PutConnectorJobResultWithResponse Commit an execution attempt result
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/connectors/v1/jobs/{job_id}/result (the `PutConnectorJobResult` operationId).
+	PutConnectorJobResultWithResponse(ctx context.Context, jobId ConnectorWorkerId, body PutConnectorJobResultJSONRequestBody, reqEditors ...RequestEditorFn) (*PutConnectorJobResultResponse, error)
+
+	// PutConnectorManifestWithBodyWithResponse Publish the authenticated worker's capabilities
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/connectors/v1/manifest (the `PutConnectorManifest` operationId).
+	PutConnectorManifestWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutConnectorManifestResponse, error)
+
+	// PutConnectorManifestWithResponse Publish the authenticated worker's capabilities
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/connectors/v1/manifest (the `PutConnectorManifest` operationId).
+	PutConnectorManifestWithResponse(ctx context.Context, body PutConnectorManifestJSONRequestBody, reqEditors ...RequestEditorFn) (*PutConnectorManifestResponse, error)
+
+	// GetConnectorSelfWithResponse Read the effective worker connection profile
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/connectors/v1/self (the `GetConnectorSelf` operationId).
+	GetConnectorSelfWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetConnectorSelfResponse, error)
 
 	// GetDistillationWithResponse Current distillation settings (provider, model, prompt)
 	//
@@ -12470,6 +23692,20 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /api/schedules (the `CreateSchedule` operationId).
 	CreateScheduleWithResponse(ctx context.Context, body CreateScheduleJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateScheduleResponse, error)
 
+	// PreviewScheduleWithBodyWithResponse Preview the next fire of a schedule expression without saving it
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/schedules/preview (the `PreviewSchedule` operationId).
+	PreviewScheduleWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewScheduleResponse, error)
+
+	// PreviewScheduleWithResponse Preview the next fire of a schedule expression without saving it
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/schedules/preview (the `PreviewSchedule` operationId).
+	PreviewScheduleWithResponse(ctx context.Context, body PreviewScheduleJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewScheduleResponse, error)
+
 	// DeleteScheduleWithResponse Delete a schedule
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -12547,12 +23783,33 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /api/sessions/{sessionId} (the `GetSession` operationId).
 	GetSessionWithResponse(ctx context.Context, sessionId SessionId, reqEditors ...RequestEditorFn) (*GetSessionResponse, error)
 
+	// GetAttachmentSubmissionWithResponse Reconcile an attachment message or steering submission
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/sessions/{sessionId}/attachment-submissions/{submissionId} (the `GetAttachmentSubmission` operationId).
+	GetAttachmentSubmissionWithResponse(ctx context.Context, sessionId SessionId, submissionId string, reqEditors ...RequestEditorFn) (*GetAttachmentSubmissionResponse, error)
+
+	// StageChatAttachmentWithBodyWithResponse Stage a file for a chat message
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/sessions/{sessionId}/attachments (the `StageChatAttachment` operationId).
+	StageChatAttachmentWithBodyWithResponse(ctx context.Context, sessionId SessionId, params *StageChatAttachmentParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StageChatAttachmentResponse, error)
+
+	// DownloadChatAttachmentWithResponse Download a saved chat attachment
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/sessions/{sessionId}/attachments/{attachmentId} (the `DownloadChatAttachment` operationId).
+	DownloadChatAttachmentWithResponse(ctx context.Context, sessionId SessionId, attachmentId string, reqEditors ...RequestEditorFn) (*DownloadChatAttachmentResponse, error)
+
 	// CancelSessionWithResponse Cancel a session's active run
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /api/sessions/{sessionId}/cancel (the `CancelSession` operationId).
-	CancelSessionWithResponse(ctx context.Context, sessionId SessionId, reqEditors ...RequestEditorFn) (*CancelSessionResponse, error)
+	CancelSessionWithResponse(ctx context.Context, sessionId SessionId, params *CancelSessionParams, reqEditors ...RequestEditorFn) (*CancelSessionResponse, error)
 
 	// ContinueSessionWithBodyWithResponse Grant additional iterations to a live run
 	//
@@ -12576,6 +23833,27 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /api/sessions/{sessionId}/continue (the `ContinueSession` operationId).
 	ContinueSessionWithResponse(ctx context.Context, sessionId string, body ContinueSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*ContinueSessionResponse, error)
 
+	// GetSessionDraftWithResponse Read the locally saved conversation draft
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/sessions/{sessionId}/draft (the `GetSessionDraft` operationId).
+	GetSessionDraftWithResponse(ctx context.Context, sessionId SessionId, reqEditors ...RequestEditorFn) (*GetSessionDraftResponse, error)
+
+	// PutSessionDraftWithBodyWithResponse Replace a conversation draft if its revision still matches
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/sessions/{sessionId}/draft (the `PutSessionDraft` operationId).
+	PutSessionDraftWithBodyWithResponse(ctx context.Context, sessionId SessionId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutSessionDraftResponse, error)
+
+	// PutSessionDraftWithResponse Replace a conversation draft if its revision still matches
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/sessions/{sessionId}/draft (the `PutSessionDraft` operationId).
+	PutSessionDraftWithResponse(ctx context.Context, sessionId SessionId, body PutSessionDraftJSONRequestBody, reqEditors ...RequestEditorFn) (*PutSessionDraftResponse, error)
+
 	// StreamSessionEventsWithResponse Stream the session's Timeline Tree events over SSE
 	//
 	// Server-Sent Events stream of timeline events for one session. Each
@@ -12595,6 +23873,39 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /api/sessions/{sessionId}/events (the `StreamSessionEvents` operationId).
 	StreamSessionEventsWithResponse(ctx context.Context, sessionId SessionId, reqEditors ...RequestEditorFn) (*StreamSessionEventsResponse, error)
 
+	// GetGoalSubmissionWithResponse Read an identified goal admission and its persisted outcome
+	//
+	// Only peers on the daemon host's loopback interface may call this operation.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/sessions/{sessionId}/goal-submissions/{submissionId} (the `GetGoalSubmission` operationId).
+	GetGoalSubmissionWithResponse(ctx context.Context, sessionId SessionId, submissionId string, reqEditors ...RequestEditorFn) (*GetGoalSubmissionResponse, error)
+
+	// SubmitSessionGoalWithBodyWithResponse Submit or recover one identified goal in an existing research session
+	//
+	// The daemon owns accepted work after the client disconnects. Repeating
+	// the same submission returns the original run. A reused identifier with
+	// changed input or another active run in the session returns a conflict.
+	// Only peers on the daemon host's loopback interface may call this operation.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/sessions/{sessionId}/goal-submissions/{submissionId} (the `SubmitSessionGoal` operationId).
+	SubmitSessionGoalWithBodyWithResponse(ctx context.Context, sessionId SessionId, submissionId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SubmitSessionGoalResponse, error)
+
+	// SubmitSessionGoalWithResponse Submit or recover one identified goal in an existing research session
+	//
+	// The daemon owns accepted work after the client disconnects. Repeating
+	// the same submission returns the original run. A reused identifier with
+	// changed input or another active run in the session returns a conflict.
+	// Only peers on the daemon host's loopback interface may call this operation.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/sessions/{sessionId}/goal-submissions/{submissionId} (the `SubmitSessionGoal` operationId).
+	SubmitSessionGoalWithResponse(ctx context.Context, sessionId SessionId, submissionId string, body SubmitSessionGoalJSONRequestBody, reqEditors ...RequestEditorFn) (*SubmitSessionGoalResponse, error)
+
 	// LeaveWardWithResponse Leave the session's ward (clear the binding)
 	//
 	// Clears the session's ward binding: the session stays a
@@ -12608,6 +23919,29 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /api/sessions/{sessionId}/leave-ward (the `LeaveWard` operationId).
 	LeaveWardWithResponse(ctx context.Context, sessionId SessionId, reqEditors ...RequestEditorFn) (*LeaveWardResponse, error)
+
+	// StartMessageSpeechWithBodyWithResponse Read a saved assistant response aloud
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/sessions/{sessionId}/messages/{messageId}/speech (the `StartMessageSpeech` operationId).
+	StartMessageSpeechWithBodyWithResponse(ctx context.Context, sessionId SessionId, messageId Id, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartMessageSpeechResponse, error)
+
+	// StartMessageSpeechWithResponse Read a saved assistant response aloud
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/sessions/{sessionId}/messages/{messageId}/speech (the `StartMessageSpeech` operationId).
+	StartMessageSpeechWithResponse(ctx context.Context, sessionId SessionId, messageId Id, body StartMessageSpeechJSONRequestBody, reqEditors ...RequestEditorFn) (*StartMessageSpeechResponse, error)
+
+	// SaveSessionOutputWithResponse Save a stored result card to its conversation's ward
+	//
+	// Explicit user action. Writes a new, immutable JSON file inside the registered ward. A retry of the same result returns its existing path. Existing unrelated files are never overwritten.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/sessions/{sessionId}/outputs/{messageId}/save (the `SaveSessionOutput` operationId).
+	SaveSessionOutputWithResponse(ctx context.Context, sessionId SessionId, messageId Id, reqEditors ...RequestEditorFn) (*SaveSessionOutputResponse, error)
 
 	// ResumeSessionWithBodyWithResponse Resume a waiting session with user input
 	//
@@ -12653,6 +23987,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /api/sessions/{sessionId}/steer (the `SteerSession` operationId).
 	SteerSessionWithResponse(ctx context.Context, sessionId SessionId, body SteerSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*SteerSessionResponse, error)
+
+	// WithdrawSteeringWithResponse Withdraw an instruction still queued before its model call
+	//
+	// Only a text instruction still in the live engine queue can be withdrawn. An instruction already taken for delivery cannot be withdrawn.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/sessions/{sessionId}/steer/{submissionId} (the `WithdrawSteering` operationId).
+	WithdrawSteeringWithResponse(ctx context.Context, sessionId SessionId, submissionId Id, reqEditors ...RequestEditorFn) (*WithdrawSteeringResponse, error)
 
 	// RetrySynthesisWithBodyWithResponse Start a tool-free synthesis attempt from approved saved evidence
 	//
@@ -12877,6 +24220,111 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PATCH /api/skills/{name} (the `UpdateSkill` operationId).
 	UpdateSkillWithResponse(ctx context.Context, name SkillName, body UpdateSkillJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateSkillResponse, error)
 
+	// SetSpeechDefaultWithBodyWithResponse Select the default local speech profile
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/speech/default (the `SetSpeechDefault` operationId).
+	SetSpeechDefaultWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetSpeechDefaultResponse, error)
+
+	// SetSpeechDefaultWithResponse Select the default local speech profile
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/speech/default (the `SetSpeechDefault` operationId).
+	SetSpeechDefaultWithResponse(ctx context.Context, body SetSpeechDefaultJSONRequestBody, reqEditors ...RequestEditorFn) (*SetSpeechDefaultResponse, error)
+
+	// CancelSpeechJobWithResponse Cancel and release a speech job
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/speech/jobs/{jobId} (the `CancelSpeechJob` operationId).
+	CancelSpeechJobWithResponse(ctx context.Context, jobId string, params *CancelSpeechJobParams, reqEditors ...RequestEditorFn) (*CancelSpeechJobResponse, error)
+
+	// GetSpeechJobWithResponse Read the current generation state
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/speech/jobs/{jobId} (the `GetSpeechJob` operationId).
+	GetSpeechJobWithResponse(ctx context.Context, jobId string, params *GetSpeechJobParams, reqEditors ...RequestEditorFn) (*GetSpeechJobResponse, error)
+
+	// GetSpeechSegmentWithResponse Read one completed speech audio segment
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/speech/jobs/{jobId}/segments/{segment} (the `GetSpeechSegment` operationId).
+	GetSpeechSegmentWithResponse(ctx context.Context, jobId string, segment int, params *GetSpeechSegmentParams, reqEditors ...RequestEditorFn) (*GetSpeechSegmentResponse, error)
+
+	// PreviewSpeechWithBodyWithResponse Generate a fixed local voice sample
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/speech/preview (the `PreviewSpeech` operationId).
+	PreviewSpeechWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewSpeechResponse, error)
+
+	// PreviewSpeechWithResponse Generate a fixed local voice sample
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/speech/preview (the `PreviewSpeech` operationId).
+	PreviewSpeechWithResponse(ctx context.Context, body PreviewSpeechJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewSpeechResponse, error)
+
+	// RegisterSpeechProfileWithBodyWithResponse Register an operator-provided local model profile
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/speech/profiles (the `RegisterSpeechProfile` operationId).
+	RegisterSpeechProfileWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RegisterSpeechProfileResponse, error)
+
+	// RegisterSpeechProfileWithResponse Register an operator-provided local model profile
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/speech/profiles (the `RegisterSpeechProfile` operationId).
+	RegisterSpeechProfileWithResponse(ctx context.Context, body RegisterSpeechProfileJSONRequestBody, reqEditors ...RequestEditorFn) (*RegisterSpeechProfileResponse, error)
+
+	// GetSpeechStatusWithResponse List local speech profiles and selected default
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/speech/status (the `GetSpeechStatus` operationId).
+	GetSpeechStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSpeechStatusResponse, error)
+
+	// ListComponentLayoutsWithResponse List reusable layouts and eligible agents
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/ui/components (the `ListComponentLayouts` operationId).
+	ListComponentLayoutsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListComponentLayoutsResponse, error)
+
+	// MutateComponentLayoutWithBodyWithResponse Save, publish or retire a reusable layout
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/ui/components (the `MutateComponentLayout` operationId).
+	MutateComponentLayoutWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MutateComponentLayoutResponse, error)
+
+	// MutateComponentLayoutWithResponse Save, publish or retire a reusable layout
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/ui/components (the `MutateComponentLayout` operationId).
+	MutateComponentLayoutWithResponse(ctx context.Context, body MutateComponentLayoutJSONRequestBody, reqEditors ...RequestEditorFn) (*MutateComponentLayoutResponse, error)
+
+	// PreviewComponentLayoutWithBodyWithResponse Compile a draft with sample values locally
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/ui/components/preview (the `PreviewComponentLayout` operationId).
+	PreviewComponentLayoutWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewComponentLayoutResponse, error)
+
+	// PreviewComponentLayoutWithResponse Compile a draft with sample values locally
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/ui/components/preview (the `PreviewComponentLayout` operationId).
+	PreviewComponentLayoutWithResponse(ctx context.Context, body PreviewComponentLayoutJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewComponentLayoutResponse, error)
+
 	// GetUiPreferencesWithResponse The shell's stored layout and appearance preferences, with the write epoch reserved for this page (absent file = no preferences)
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -13074,6 +24522,2343 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /v1/models (the `ListOpenAiModels` operationId).
 	ListOpenAiModelsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListOpenAiModelsResponse, error)
+}
+
+type ListConnectorInventoryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectorInventory
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListConnectorInventoryResponse) GetJSON200() *ConnectorInventory {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListConnectorInventoryResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListConnectorInventoryResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListConnectorInventoryResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListConnectorInventoryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListConnectorInventoryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListConnectorInventoryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListConnectorInventoryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetConnectorAppAssociationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectorAppAssociation
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetConnectorAppAssociationResponse) GetJSON200() *ConnectorAppAssociation {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetConnectorAppAssociationResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetConnectorAppAssociationResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetConnectorAppAssociationResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetConnectorAppAssociationResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetConnectorAppAssociationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetConnectorAppAssociationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetConnectorAppAssociationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetConnectorAppAssociationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateConnectorConnectionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectorAppAssociation
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CreateConnectorConnectionResponse) GetJSON200() *ConnectorAppAssociation {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CreateConnectorConnectionResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CreateConnectorConnectionResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CreateConnectorConnectionResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CreateConnectorConnectionResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r CreateConnectorConnectionResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CreateConnectorConnectionResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateConnectorConnectionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateConnectorConnectionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateConnectorConnectionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateConnectorConnectionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListConnectorVersionsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectorVersions
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListConnectorVersionsResponse) GetJSON200() *ConnectorVersions {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListConnectorVersionsResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListConnectorVersionsResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListConnectorVersionsResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListConnectorVersionsResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListConnectorVersionsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListConnectorVersionsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListConnectorVersionsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListConnectorVersionsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RemoveInactiveConnectorVersionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectorVersions
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RemoveInactiveConnectorVersionResponse) GetJSON200() *ConnectorVersions {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r RemoveInactiveConnectorVersionResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r RemoveInactiveConnectorVersionResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r RemoveInactiveConnectorVersionResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RemoveInactiveConnectorVersionResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r RemoveInactiveConnectorVersionResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r RemoveInactiveConnectorVersionResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r RemoveInactiveConnectorVersionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RemoveInactiveConnectorVersionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RemoveInactiveConnectorVersionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RemoveInactiveConnectorVersionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReviewInstalledConnectorVersionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectorPackageReview
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ReviewInstalledConnectorVersionResponse) GetJSON200() *ConnectorPackageReview {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ReviewInstalledConnectorVersionResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ReviewInstalledConnectorVersionResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ReviewInstalledConnectorVersionResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ReviewInstalledConnectorVersionResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r ReviewInstalledConnectorVersionResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ReviewInstalledConnectorVersionResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ReviewInstalledConnectorVersionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReviewInstalledConnectorVersionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReviewInstalledConnectorVersionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReviewInstalledConnectorVersionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ActivateConnectorResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ActivateConnectorResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ActivateConnectorResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ActivateConnectorResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r ActivateConnectorResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ActivateConnectorResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ActivateConnectorResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ActivateConnectorResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ActivateConnectorResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ActivateConnectorResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetConnectorAssociationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectorAssociationView
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetConnectorAssociationResponse) GetJSON200() *ConnectorAssociationView {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetConnectorAssociationResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetConnectorAssociationResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetConnectorAssociationResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetConnectorAssociationResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetConnectorAssociationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetConnectorAssociationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetConnectorAssociationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetConnectorAssociationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ApplyConnectorAssociationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectorAssociationView
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ApplyConnectorAssociationResponse) GetJSON200() *ConnectorAssociationView {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ApplyConnectorAssociationResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ApplyConnectorAssociationResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ApplyConnectorAssociationResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ApplyConnectorAssociationResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r ApplyConnectorAssociationResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ApplyConnectorAssociationResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ApplyConnectorAssociationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ApplyConnectorAssociationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ApplyConnectorAssociationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ApplyConnectorAssociationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PreviewConnectorAssociationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectorAssociationEdit
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PreviewConnectorAssociationResponse) GetJSON200() *ConnectorAssociationEdit {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PreviewConnectorAssociationResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PreviewConnectorAssociationResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PreviewConnectorAssociationResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PreviewConnectorAssociationResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r PreviewConnectorAssociationResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r PreviewConnectorAssociationResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PreviewConnectorAssociationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PreviewConnectorAssociationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PreviewConnectorAssociationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PreviewConnectorAssociationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RetryConnectorStartupResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r RetryConnectorStartupResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r RetryConnectorStartupResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r RetryConnectorStartupResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r RetryConnectorStartupResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r RetryConnectorStartupResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r RetryConnectorStartupResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RetryConnectorStartupResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RetryConnectorStartupResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RetryConnectorStartupResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetConnectorStartupPolicyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SetConnectorStartupPolicyResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r SetConnectorStartupPolicyResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r SetConnectorStartupPolicyResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r SetConnectorStartupPolicyResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r SetConnectorStartupPolicyResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SetConnectorStartupPolicyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetConnectorStartupPolicyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetConnectorStartupPolicyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetConnectorStartupPolicyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type OpenConnectorDesktopSessionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectorDesktopSession
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r OpenConnectorDesktopSessionResponse) GetJSON200() *ConnectorDesktopSession {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r OpenConnectorDesktopSessionResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r OpenConnectorDesktopSessionResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r OpenConnectorDesktopSessionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r OpenConnectorDesktopSessionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r OpenConnectorDesktopSessionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r OpenConnectorDesktopSessionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetConnectorLifecycleResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectorLifecycleOperation
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetConnectorLifecycleResponse) GetJSON200() *ConnectorLifecycleOperation {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetConnectorLifecycleResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetConnectorLifecycleResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetConnectorLifecycleResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetConnectorLifecycleResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetConnectorLifecycleResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetConnectorLifecycleResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetConnectorLifecycleResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetConnectorLifecycleResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetConnectorLifecycleResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ApplyConnectorLifecycleResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectorLifecycleOperation
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON415 the response for an HTTP 415 `application/json` response
+	JSON415 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ApplyConnectorLifecycleResponse) GetJSON200() *ConnectorLifecycleOperation {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ApplyConnectorLifecycleResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ApplyConnectorLifecycleResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ApplyConnectorLifecycleResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ApplyConnectorLifecycleResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r ApplyConnectorLifecycleResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON415 returns the response for an HTTP 415 `application/json` response
+func (r ApplyConnectorLifecycleResponse) GetJSON415() *Error {
+	return r.JSON415
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ApplyConnectorLifecycleResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ApplyConnectorLifecycleResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ApplyConnectorLifecycleResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ApplyConnectorLifecycleResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ApplyConnectorLifecycleResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SettleConnectorLifecycleOutcomeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectorLifecycleOperation
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON415 the response for an HTTP 415 `application/json` response
+	JSON415 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SettleConnectorLifecycleOutcomeResponse) GetJSON200() *ConnectorLifecycleOperation {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SettleConnectorLifecycleOutcomeResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r SettleConnectorLifecycleOutcomeResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r SettleConnectorLifecycleOutcomeResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r SettleConnectorLifecycleOutcomeResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r SettleConnectorLifecycleOutcomeResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON415 returns the response for an HTTP 415 `application/json` response
+func (r SettleConnectorLifecycleOutcomeResponse) GetJSON415() *Error {
+	return r.JSON415
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r SettleConnectorLifecycleOutcomeResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SettleConnectorLifecycleOutcomeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SettleConnectorLifecycleOutcomeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SettleConnectorLifecycleOutcomeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SettleConnectorLifecycleOutcomeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PreviewConnectorLifecycleResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectorLifecyclePreview
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON415 the response for an HTTP 415 `application/json` response
+	JSON415 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PreviewConnectorLifecycleResponse) GetJSON200() *ConnectorLifecyclePreview {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PreviewConnectorLifecycleResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PreviewConnectorLifecycleResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PreviewConnectorLifecycleResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PreviewConnectorLifecycleResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON415 returns the response for an HTTP 415 `application/json` response
+func (r PreviewConnectorLifecycleResponse) GetJSON415() *Error {
+	return r.JSON415
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r PreviewConnectorLifecycleResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PreviewConnectorLifecycleResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PreviewConnectorLifecycleResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PreviewConnectorLifecycleResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PreviewConnectorLifecycleResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetConnectorMobileApprovalResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectorMobileApproval
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetConnectorMobileApprovalResponse) GetJSON200() *ConnectorMobileApproval {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetConnectorMobileApprovalResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetConnectorMobileApprovalResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetConnectorMobileApprovalResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetConnectorMobileApprovalResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetConnectorMobileApprovalResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetConnectorMobileApprovalResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetConnectorMobileApprovalResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DecideConnectorMobileApprovalResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectorMobileApproval
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DecideConnectorMobileApprovalResponse) GetJSON200() *ConnectorMobileApproval {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r DecideConnectorMobileApprovalResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DecideConnectorMobileApprovalResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DecideConnectorMobileApprovalResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r DecideConnectorMobileApprovalResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r DecideConnectorMobileApprovalResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DecideConnectorMobileApprovalResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DecideConnectorMobileApprovalResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DecideConnectorMobileApprovalResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DecideConnectorMobileApprovalResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReviewConnectorPackageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectorPackageReview
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ReviewConnectorPackageResponse) GetJSON200() *ConnectorPackageReview {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ReviewConnectorPackageResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ReviewConnectorPackageResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ReviewConnectorPackageResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r ReviewConnectorPackageResponse) GetJSON502() *Error {
+	return r.JSON502
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ReviewConnectorPackageResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ReviewConnectorPackageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReviewConnectorPackageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReviewConnectorPackageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReviewConnectorPackageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReviewConnectorArchiveResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectorPackageReview
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON413 the response for an HTTP 413 `application/json` response
+	JSON413 *Error
+	// JSON415 the response for an HTTP 415 `application/json` response
+	JSON415 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ReviewConnectorArchiveResponse) GetJSON200() *ConnectorPackageReview {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ReviewConnectorArchiveResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ReviewConnectorArchiveResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ReviewConnectorArchiveResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON413 returns the response for an HTTP 413 `application/json` response
+func (r ReviewConnectorArchiveResponse) GetJSON413() *Error {
+	return r.JSON413
+}
+
+// GetJSON415 returns the response for an HTTP 415 `application/json` response
+func (r ReviewConnectorArchiveResponse) GetJSON415() *Error {
+	return r.JSON415
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ReviewConnectorArchiveResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ReviewConnectorArchiveResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReviewConnectorArchiveResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReviewConnectorArchiveResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReviewConnectorArchiveResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type InstallConnectorPackageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectorPackageReview
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r InstallConnectorPackageResponse) GetJSON200() *ConnectorPackageReview {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r InstallConnectorPackageResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r InstallConnectorPackageResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r InstallConnectorPackageResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r InstallConnectorPackageResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r InstallConnectorPackageResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r InstallConnectorPackageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r InstallConnectorPackageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r InstallConnectorPackageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r InstallConnectorPackageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CompleteConnectorOAuthResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectorSetupView
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON415 the response for an HTTP 415 `application/json` response
+	JSON415 *Error
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CompleteConnectorOAuthResponse) GetJSON200() *ConnectorSetupView {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CompleteConnectorOAuthResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CompleteConnectorOAuthResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CompleteConnectorOAuthResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CompleteConnectorOAuthResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r CompleteConnectorOAuthResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON415 returns the response for an HTTP 415 `application/json` response
+func (r CompleteConnectorOAuthResponse) GetJSON415() *Error {
+	return r.JSON415
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r CompleteConnectorOAuthResponse) GetJSON502() *Error {
+	return r.JSON502
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CompleteConnectorOAuthResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r CompleteConnectorOAuthResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CompleteConnectorOAuthResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CompleteConnectorOAuthResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CompleteConnectorOAuthResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RefreshConnectorOAuthResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectorSetupView
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON415 the response for an HTTP 415 `application/json` response
+	JSON415 *Error
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RefreshConnectorOAuthResponse) GetJSON200() *ConnectorSetupView {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r RefreshConnectorOAuthResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r RefreshConnectorOAuthResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r RefreshConnectorOAuthResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RefreshConnectorOAuthResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r RefreshConnectorOAuthResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON415 returns the response for an HTTP 415 `application/json` response
+func (r RefreshConnectorOAuthResponse) GetJSON415() *Error {
+	return r.JSON415
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r RefreshConnectorOAuthResponse) GetJSON502() *Error {
+	return r.JSON502
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r RefreshConnectorOAuthResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r RefreshConnectorOAuthResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RefreshConnectorOAuthResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RefreshConnectorOAuthResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RefreshConnectorOAuthResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RevokeConnectorOAuthResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectorSetupView
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON415 the response for an HTTP 415 `application/json` response
+	JSON415 *Error
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RevokeConnectorOAuthResponse) GetJSON200() *ConnectorSetupView {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r RevokeConnectorOAuthResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r RevokeConnectorOAuthResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r RevokeConnectorOAuthResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RevokeConnectorOAuthResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r RevokeConnectorOAuthResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON415 returns the response for an HTTP 415 `application/json` response
+func (r RevokeConnectorOAuthResponse) GetJSON415() *Error {
+	return r.JSON415
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r RevokeConnectorOAuthResponse) GetJSON502() *Error {
+	return r.JSON502
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r RevokeConnectorOAuthResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r RevokeConnectorOAuthResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RevokeConnectorOAuthResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RevokeConnectorOAuthResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RevokeConnectorOAuthResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type StartConnectorOAuthResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectorOAuthStart
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON415 the response for an HTTP 415 `application/json` response
+	JSON415 *Error
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r StartConnectorOAuthResponse) GetJSON200() *ConnectorOAuthStart {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r StartConnectorOAuthResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r StartConnectorOAuthResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r StartConnectorOAuthResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r StartConnectorOAuthResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r StartConnectorOAuthResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON415 returns the response for an HTTP 415 `application/json` response
+func (r StartConnectorOAuthResponse) GetJSON415() *Error {
+	return r.JSON415
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r StartConnectorOAuthResponse) GetJSON502() *Error {
+	return r.JSON502
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r StartConnectorOAuthResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r StartConnectorOAuthResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StartConnectorOAuthResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartConnectorOAuthResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartConnectorOAuthResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetConnectorSetupResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectorSetupView
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON415 the response for an HTTP 415 `application/json` response
+	JSON415 *Error
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetConnectorSetupResponse) GetJSON200() *ConnectorSetupView {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetConnectorSetupResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetConnectorSetupResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetConnectorSetupResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetConnectorSetupResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r GetConnectorSetupResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON415 returns the response for an HTTP 415 `application/json` response
+func (r GetConnectorSetupResponse) GetJSON415() *Error {
+	return r.JSON415
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r GetConnectorSetupResponse) GetJSON502() *Error {
+	return r.JSON502
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetConnectorSetupResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetConnectorSetupResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetConnectorSetupResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetConnectorSetupResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetConnectorSetupResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PutConnectorSetupResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectorSetupView
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON415 the response for an HTTP 415 `application/json` response
+	JSON415 *Error
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutConnectorSetupResponse) GetJSON200() *ConnectorSetupView {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PutConnectorSetupResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PutConnectorSetupResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PutConnectorSetupResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PutConnectorSetupResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r PutConnectorSetupResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON415 returns the response for an HTTP 415 `application/json` response
+func (r PutConnectorSetupResponse) GetJSON415() *Error {
+	return r.JSON415
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r PutConnectorSetupResponse) GetJSON502() *Error {
+	return r.JSON502
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r PutConnectorSetupResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PutConnectorSetupResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutConnectorSetupResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutConnectorSetupResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutConnectorSetupResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PutConnectorSetupSecretResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectorSetupView
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON415 the response for an HTTP 415 `application/json` response
+	JSON415 *Error
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutConnectorSetupSecretResponse) GetJSON200() *ConnectorSetupView {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PutConnectorSetupSecretResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PutConnectorSetupSecretResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PutConnectorSetupSecretResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PutConnectorSetupSecretResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r PutConnectorSetupSecretResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON415 returns the response for an HTTP 415 `application/json` response
+func (r PutConnectorSetupSecretResponse) GetJSON415() *Error {
+	return r.JSON415
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r PutConnectorSetupSecretResponse) GetJSON502() *Error {
+	return r.JSON502
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r PutConnectorSetupSecretResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PutConnectorSetupSecretResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutConnectorSetupSecretResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutConnectorSetupSecretResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutConnectorSetupSecretResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
 }
 
 type ShutdownDaemonResponse struct {
@@ -13297,6 +27082,68 @@ func (r DraftAgentInstructionsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r DraftAgentInstructionsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PreviewAgentPromptResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AgentPromptPreview
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PreviewAgentPromptResponse) GetJSON200() *AgentPromptPreview {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PreviewAgentPromptResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PreviewAgentPromptResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r PreviewAgentPromptResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r PreviewAgentPromptResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PreviewAgentPromptResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PreviewAgentPromptResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PreviewAgentPromptResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -13599,6 +27446,925 @@ func (r UpdateAgentResponse) ContentType() string {
 	return ""
 }
 
+type ListArtifactsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]Artifact
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListArtifactsResponse) GetJSON200() *[]Artifact {
+	return r.JSON200
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListArtifactsResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r ListArtifactsResponse) GetJSON500() *InternalError {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListArtifactsResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListArtifactsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListArtifactsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListArtifactsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListArtifactsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CloseArtifactInteractiveResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r CloseArtifactInteractiveResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CloseArtifactInteractiveResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CloseArtifactInteractiveResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CloseArtifactInteractiveResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetArtifactInteractiveFrameResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r GetArtifactInteractiveFrameResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetArtifactInteractiveFrameResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetArtifactInteractiveFrameResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetArtifactInteractiveFrameResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type InputArtifactInteractiveResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r InputArtifactInteractiveResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r InputArtifactInteractiveResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r InputArtifactInteractiveResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r InputArtifactInteractiveResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetArtifactSettingsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ArtifactSettings
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetArtifactSettingsResponse) GetJSON200() *ArtifactSettings {
+	return r.JSON200
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetArtifactSettingsResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetArtifactSettingsResponse) GetJSON500() *InternalError {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetArtifactSettingsResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetArtifactSettingsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetArtifactSettingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetArtifactSettingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetArtifactSettingsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PutArtifactSettingsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ArtifactSettings
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutArtifactSettingsResponse) GetJSON200() *ArtifactSettings {
+	return r.JSON200
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PutArtifactSettingsResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r PutArtifactSettingsResponse) GetJSON500() *InternalError {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r PutArtifactSettingsResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PutArtifactSettingsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutArtifactSettingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutArtifactSettingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutArtifactSettingsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteArtifactResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeleteArtifactResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r DeleteArtifactResponse) GetJSON500() *InternalError {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r DeleteArtifactResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteArtifactResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteArtifactResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteArtifactResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteArtifactResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetArtifactResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Artifact
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetArtifactResponse) GetJSON200() *Artifact {
+	return r.JSON200
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetArtifactResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetArtifactResponse) GetJSON500() *InternalError {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetArtifactResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetArtifactResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetArtifactResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetArtifactResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetArtifactResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetCurrentArtifactContentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetCurrentArtifactContentResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetCurrentArtifactContentResponse) GetJSON500() *InternalError {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetCurrentArtifactContentResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetCurrentArtifactContentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetCurrentArtifactContentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetCurrentArtifactContentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetCurrentArtifactContentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type HeadCurrentArtifactContentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r HeadCurrentArtifactContentResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r HeadCurrentArtifactContentResponse) GetJSON500() *InternalError {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r HeadCurrentArtifactContentResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r HeadCurrentArtifactContentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r HeadCurrentArtifactContentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r HeadCurrentArtifactContentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r HeadCurrentArtifactContentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetArtifactPublicationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Artifact
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetArtifactPublicationResponse) GetJSON200() *Artifact {
+	return r.JSON200
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r SetArtifactPublicationResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r SetArtifactPublicationResponse) GetJSON500() *InternalError {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r SetArtifactPublicationResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SetArtifactPublicationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetArtifactPublicationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetArtifactPublicationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetArtifactPublicationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetArtifactContentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetArtifactContentResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetArtifactContentResponse) GetJSON500() *InternalError {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetArtifactContentResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetArtifactContentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetArtifactContentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetArtifactContentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetArtifactContentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type HeadArtifactContentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *InternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r HeadArtifactContentResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r HeadArtifactContentResponse) GetJSON500() *InternalError {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r HeadArtifactContentResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r HeadArtifactContentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r HeadArtifactContentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r HeadArtifactContentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r HeadArtifactContentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type StartArtifactInteractiveResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *ArtifactInteractiveSession
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r StartArtifactInteractiveResponse) GetJSON201() *ArtifactInteractiveSession {
+	return r.JSON201
+}
+
+// GetBody returns the raw response body bytes
+func (r StartArtifactInteractiveResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StartArtifactInteractiveResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartArtifactInteractiveResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartArtifactInteractiveResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetArtifactOfficePreviewResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r GetArtifactOfficePreviewResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetArtifactOfficePreviewResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetArtifactOfficePreviewResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetArtifactOfficePreviewResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListArtifactSharesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]ArtifactShare
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListArtifactSharesResponse) GetJSON200() *[]ArtifactShare {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r ListArtifactSharesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListArtifactSharesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListArtifactSharesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListArtifactSharesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateArtifactShareResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *ArtifactShareReceipt
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateArtifactShareResponse) GetJSON201() *ArtifactShareReceipt {
+	return r.JSON201
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateArtifactShareResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateArtifactShareResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateArtifactShareResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateArtifactShareResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RevokeArtifactShareResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r RevokeArtifactShareResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RevokeArtifactShareResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RevokeArtifactShareResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RevokeArtifactShareResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetChatAttachmentLimitsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ChatAttachmentLimits
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetChatAttachmentLimitsResponse) GetJSON200() *ChatAttachmentLimits {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r GetChatAttachmentLimitsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetChatAttachmentLimitsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetChatAttachmentLimitsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetChatAttachmentLimitsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ClearChatResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -13720,6 +28486,8 @@ type SendChatMessageResponse struct {
 	JSON404 *NotFound
 	// JSON409 the response for an HTTP 409 `application/json` response
 	JSON409 *Error
+	// JSON413 the response for an HTTP 413 `application/json` response
+	JSON413 *Error
 	// JSON502 the response for an HTTP 502 `application/json` response
 	JSON502 *ChatExchangeFailure
 }
@@ -13742,6 +28510,11 @@ func (r SendChatMessageResponse) GetJSON404() *NotFound {
 // GetJSON409 returns the response for an HTTP 409 `application/json` response
 func (r SendChatMessageResponse) GetJSON409() *Error {
 	return r.JSON409
+}
+
+// GetJSON413 returns the response for an HTTP 413 `application/json` response
+func (r SendChatMessageResponse) GetJSON413() *Error {
+	return r.JSON413
 }
 
 // GetJSON502 returns the response for an HTTP 502 `application/json` response
@@ -13834,6 +28607,1140 @@ func (r StreamChatMessageResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r StreamChatMessageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetSurfaceImageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetSurfaceImageResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetSurfaceImageResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetSurfaceImageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetSurfaceImageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetSurfaceImageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetSurfaceImageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListConnectorSummariesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectorSummaryList
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListConnectorSummariesResponse) GetJSON200() *ConnectorSummaryList {
+	return r.JSON200
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListConnectorSummariesResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListConnectorSummariesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListConnectorSummariesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListConnectorSummariesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListConnectorSummariesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetConnectorMobileAccessResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectorMobileView
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetConnectorMobileAccessResponse) GetJSON200() *ConnectorMobileView {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetConnectorMobileAccessResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetConnectorMobileAccessResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetConnectorMobileAccessResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetConnectorMobileAccessResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetConnectorMobileAccessResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetConnectorMobileAccessResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetConnectorMobileAccessResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RequestConnectorMobileAccessResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectorMobileRequest
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RequestConnectorMobileAccessResponse) GetJSON200() *ConnectorMobileRequest {
+	return r.JSON200
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r RequestConnectorMobileAccessResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r RequestConnectorMobileAccessResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r RequestConnectorMobileAccessResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r RequestConnectorMobileAccessResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RequestConnectorMobileAccessResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RequestConnectorMobileAccessResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RequestConnectorMobileAccessResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ActivateConnectorFromMobileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON415 the response for an HTTP 415 `application/json` response
+	JSON415 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ActivateConnectorFromMobileResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ActivateConnectorFromMobileResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ActivateConnectorFromMobileResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ActivateConnectorFromMobileResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r ActivateConnectorFromMobileResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON415 returns the response for an HTTP 415 `application/json` response
+func (r ActivateConnectorFromMobileResponse) GetJSON415() *Error {
+	return r.JSON415
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ActivateConnectorFromMobileResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ActivateConnectorFromMobileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ActivateConnectorFromMobileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ActivateConnectorFromMobileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ActivateConnectorFromMobileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetConnectorEventResponse401Headers the declared response headers of an HTTP 401 response for GetConnectorEvent
+type GetConnectorEventResponse401Headers struct {
+	WWWAuthenticate string
+}
+
+type GetConnectorEventResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectorWorkerReceipt
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *ConnectorWorkerProblem
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *ConnectorWorkerUnauthenticated
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *ConnectorWorkerProblem
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *ConnectorWorkerProblem
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *GetConnectorEventResponse401Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetConnectorEventResponse) GetJSON200() *ConnectorWorkerReceipt {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r GetConnectorEventResponse) GetApplicationproblemJSON400() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetConnectorEventResponse) GetApplicationproblemJSON401() *ConnectorWorkerUnauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetConnectorEventResponse) GetApplicationproblemJSON404() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r GetConnectorEventResponse) GetApplicationproblemJSON503() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetConnectorEventResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetConnectorEventResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetConnectorEventResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetConnectorEventResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// PutConnectorEventResponse401Headers the declared response headers of an HTTP 401 response for PutConnectorEvent
+type PutConnectorEventResponse401Headers struct {
+	WWWAuthenticate string
+}
+
+type PutConnectorEventResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectorWorkerReceipt
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *ConnectorWorkerReceipt
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *ConnectorWorkerProblem
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *ConnectorWorkerUnauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *ConnectorWorkerProblem
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *ConnectorWorkerProblem
+	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationproblemJSON413 *ConnectorWorkerProblem
+	// ApplicationproblemJSON415 the response for an HTTP 415 `application/problem+json` response
+	ApplicationproblemJSON415 *ConnectorWorkerProblem
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *ConnectorWorkerProblem
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *ConnectorWorkerProblem
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *PutConnectorEventResponse401Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutConnectorEventResponse) GetJSON200() *ConnectorWorkerReceipt {
+	return r.JSON200
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r PutConnectorEventResponse) GetJSON202() *ConnectorWorkerReceipt {
+	return r.JSON202
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r PutConnectorEventResponse) GetApplicationproblemJSON400() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r PutConnectorEventResponse) GetApplicationproblemJSON401() *ConnectorWorkerUnauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r PutConnectorEventResponse) GetApplicationproblemJSON403() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r PutConnectorEventResponse) GetApplicationproblemJSON409() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r PutConnectorEventResponse) GetApplicationproblemJSON413() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON413
+}
+
+// GetApplicationproblemJSON415 returns the response for an HTTP 415 `application/problem+json` response
+func (r PutConnectorEventResponse) GetApplicationproblemJSON415() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON415
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r PutConnectorEventResponse) GetApplicationproblemJSON429() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r PutConnectorEventResponse) GetApplicationproblemJSON503() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PutConnectorEventResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutConnectorEventResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutConnectorEventResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutConnectorEventResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// ClaimConnectorJobResponse401Headers the declared response headers of an HTTP 401 response for ClaimConnectorJob
+type ClaimConnectorJobResponse401Headers struct {
+	WWWAuthenticate string
+}
+
+type ClaimConnectorJobResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectorWorkerClaimedJob
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *ConnectorWorkerProblem
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *ConnectorWorkerUnauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *ConnectorWorkerProblem
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *ConnectorWorkerProblem
+	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationproblemJSON413 *ConnectorWorkerProblem
+	// ApplicationproblemJSON415 the response for an HTTP 415 `application/problem+json` response
+	ApplicationproblemJSON415 *ConnectorWorkerProblem
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *ConnectorWorkerProblem
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *ConnectorWorkerProblem
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *ClaimConnectorJobResponse401Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ClaimConnectorJobResponse) GetJSON200() *ConnectorWorkerClaimedJob {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ClaimConnectorJobResponse) GetApplicationproblemJSON400() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ClaimConnectorJobResponse) GetApplicationproblemJSON401() *ConnectorWorkerUnauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ClaimConnectorJobResponse) GetApplicationproblemJSON403() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r ClaimConnectorJobResponse) GetApplicationproblemJSON409() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r ClaimConnectorJobResponse) GetApplicationproblemJSON413() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON413
+}
+
+// GetApplicationproblemJSON415 returns the response for an HTTP 415 `application/problem+json` response
+func (r ClaimConnectorJobResponse) GetApplicationproblemJSON415() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON415
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r ClaimConnectorJobResponse) GetApplicationproblemJSON429() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ClaimConnectorJobResponse) GetApplicationproblemJSON503() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ClaimConnectorJobResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ClaimConnectorJobResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ClaimConnectorJobResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ClaimConnectorJobResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetConnectorJobResponse401Headers the declared response headers of an HTTP 401 response for GetConnectorJob
+type GetConnectorJobResponse401Headers struct {
+	WWWAuthenticate string
+}
+
+type GetConnectorJobResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectorWorkerJobStatus
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *ConnectorWorkerProblem
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *ConnectorWorkerUnauthenticated
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *ConnectorWorkerProblem
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *ConnectorWorkerProblem
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *GetConnectorJobResponse401Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetConnectorJobResponse) GetJSON200() *ConnectorWorkerJobStatus {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r GetConnectorJobResponse) GetApplicationproblemJSON400() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetConnectorJobResponse) GetApplicationproblemJSON401() *ConnectorWorkerUnauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetConnectorJobResponse) GetApplicationproblemJSON404() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r GetConnectorJobResponse) GetApplicationproblemJSON503() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetConnectorJobResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetConnectorJobResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetConnectorJobResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetConnectorJobResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// BeginConnectorJobResponse401Headers the declared response headers of an HTTP 401 response for BeginConnectorJob
+type BeginConnectorJobResponse401Headers struct {
+	WWWAuthenticate string
+}
+
+type BeginConnectorJobResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectorWorkerBeginAck
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *ConnectorWorkerProblem
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *ConnectorWorkerUnauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *ConnectorWorkerProblem
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *ConnectorWorkerProblem
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *ConnectorWorkerProblem
+	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationproblemJSON413 *ConnectorWorkerProblem
+	// ApplicationproblemJSON415 the response for an HTTP 415 `application/problem+json` response
+	ApplicationproblemJSON415 *ConnectorWorkerProblem
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *ConnectorWorkerProblem
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *BeginConnectorJobResponse401Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r BeginConnectorJobResponse) GetJSON200() *ConnectorWorkerBeginAck {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r BeginConnectorJobResponse) GetApplicationproblemJSON400() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r BeginConnectorJobResponse) GetApplicationproblemJSON401() *ConnectorWorkerUnauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r BeginConnectorJobResponse) GetApplicationproblemJSON403() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r BeginConnectorJobResponse) GetApplicationproblemJSON404() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r BeginConnectorJobResponse) GetApplicationproblemJSON409() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r BeginConnectorJobResponse) GetApplicationproblemJSON413() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON413
+}
+
+// GetApplicationproblemJSON415 returns the response for an HTTP 415 `application/problem+json` response
+func (r BeginConnectorJobResponse) GetApplicationproblemJSON415() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON415
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r BeginConnectorJobResponse) GetApplicationproblemJSON503() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r BeginConnectorJobResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r BeginConnectorJobResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r BeginConnectorJobResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r BeginConnectorJobResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// PutConnectorJobReconciliationResponse401Headers the declared response headers of an HTTP 401 response for PutConnectorJobReconciliation
+type PutConnectorJobReconciliationResponse401Headers struct {
+	WWWAuthenticate string
+}
+
+type PutConnectorJobReconciliationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectorWorkerJobStatus
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *ConnectorWorkerProblem
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *ConnectorWorkerUnauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *ConnectorWorkerProblem
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *ConnectorWorkerProblem
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *ConnectorWorkerProblem
+	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationproblemJSON413 *ConnectorWorkerProblem
+	// ApplicationproblemJSON415 the response for an HTTP 415 `application/problem+json` response
+	ApplicationproblemJSON415 *ConnectorWorkerProblem
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *ConnectorWorkerProblem
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *PutConnectorJobReconciliationResponse401Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutConnectorJobReconciliationResponse) GetJSON200() *ConnectorWorkerJobStatus {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r PutConnectorJobReconciliationResponse) GetApplicationproblemJSON400() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r PutConnectorJobReconciliationResponse) GetApplicationproblemJSON401() *ConnectorWorkerUnauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r PutConnectorJobReconciliationResponse) GetApplicationproblemJSON403() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r PutConnectorJobReconciliationResponse) GetApplicationproblemJSON404() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r PutConnectorJobReconciliationResponse) GetApplicationproblemJSON409() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r PutConnectorJobReconciliationResponse) GetApplicationproblemJSON413() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON413
+}
+
+// GetApplicationproblemJSON415 returns the response for an HTTP 415 `application/problem+json` response
+func (r PutConnectorJobReconciliationResponse) GetApplicationproblemJSON415() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON415
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r PutConnectorJobReconciliationResponse) GetApplicationproblemJSON503() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PutConnectorJobReconciliationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutConnectorJobReconciliationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutConnectorJobReconciliationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutConnectorJobReconciliationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// PutConnectorJobResultResponse401Headers the declared response headers of an HTTP 401 response for PutConnectorJobResult
+type PutConnectorJobResultResponse401Headers struct {
+	WWWAuthenticate string
+}
+
+type PutConnectorJobResultResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectorWorkerJobStatus
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *ConnectorWorkerProblem
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *ConnectorWorkerUnauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *ConnectorWorkerProblem
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *ConnectorWorkerProblem
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *ConnectorWorkerProblem
+	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationproblemJSON413 *ConnectorWorkerProblem
+	// ApplicationproblemJSON415 the response for an HTTP 415 `application/problem+json` response
+	ApplicationproblemJSON415 *ConnectorWorkerProblem
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *ConnectorWorkerProblem
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *PutConnectorJobResultResponse401Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutConnectorJobResultResponse) GetJSON200() *ConnectorWorkerJobStatus {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r PutConnectorJobResultResponse) GetApplicationproblemJSON400() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r PutConnectorJobResultResponse) GetApplicationproblemJSON401() *ConnectorWorkerUnauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r PutConnectorJobResultResponse) GetApplicationproblemJSON403() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r PutConnectorJobResultResponse) GetApplicationproblemJSON404() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r PutConnectorJobResultResponse) GetApplicationproblemJSON409() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r PutConnectorJobResultResponse) GetApplicationproblemJSON413() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON413
+}
+
+// GetApplicationproblemJSON415 returns the response for an HTTP 415 `application/problem+json` response
+func (r PutConnectorJobResultResponse) GetApplicationproblemJSON415() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON415
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r PutConnectorJobResultResponse) GetApplicationproblemJSON503() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PutConnectorJobResultResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutConnectorJobResultResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutConnectorJobResultResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutConnectorJobResultResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// PutConnectorManifestResponse401Headers the declared response headers of an HTTP 401 response for PutConnectorManifest
+type PutConnectorManifestResponse401Headers struct {
+	WWWAuthenticate string
+}
+
+type PutConnectorManifestResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectorWorkerCapabilities
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *ConnectorWorkerProblem
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *ConnectorWorkerUnauthenticated
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *ConnectorWorkerProblem
+	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationproblemJSON413 *ConnectorWorkerProblem
+	// ApplicationproblemJSON415 the response for an HTTP 415 `application/problem+json` response
+	ApplicationproblemJSON415 *ConnectorWorkerProblem
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *ConnectorWorkerProblem
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *PutConnectorManifestResponse401Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutConnectorManifestResponse) GetJSON200() *ConnectorWorkerCapabilities {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r PutConnectorManifestResponse) GetApplicationproblemJSON400() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r PutConnectorManifestResponse) GetApplicationproblemJSON401() *ConnectorWorkerUnauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r PutConnectorManifestResponse) GetApplicationproblemJSON409() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r PutConnectorManifestResponse) GetApplicationproblemJSON413() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON413
+}
+
+// GetApplicationproblemJSON415 returns the response for an HTTP 415 `application/problem+json` response
+func (r PutConnectorManifestResponse) GetApplicationproblemJSON415() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON415
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r PutConnectorManifestResponse) GetApplicationproblemJSON503() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PutConnectorManifestResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutConnectorManifestResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutConnectorManifestResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutConnectorManifestResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetConnectorSelfResponse401Headers the declared response headers of an HTTP 401 response for GetConnectorSelf
+type GetConnectorSelfResponse401Headers struct {
+	WWWAuthenticate string
+}
+
+type GetConnectorSelfResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectorWorkerSelf
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *ConnectorWorkerUnauthenticated
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *ConnectorWorkerProblem
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *GetConnectorSelfResponse401Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetConnectorSelfResponse) GetJSON200() *ConnectorWorkerSelf {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetConnectorSelfResponse) GetApplicationproblemJSON401() *ConnectorWorkerUnauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r GetConnectorSelfResponse) GetApplicationproblemJSON503() *ConnectorWorkerProblem {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetConnectorSelfResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetConnectorSelfResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetConnectorSelfResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetConnectorSelfResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -15591,6 +31498,54 @@ func (r CreateScheduleResponse) ContentType() string {
 	return ""
 }
 
+type PreviewScheduleResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SchedulePreview
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PreviewScheduleResponse) GetJSON200() *SchedulePreview {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PreviewScheduleResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetBody returns the raw response body bytes
+func (r PreviewScheduleResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PreviewScheduleResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PreviewScheduleResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PreviewScheduleResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type DeleteScheduleResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -15976,6 +31931,157 @@ func (r GetSessionResponse) ContentType() string {
 	return ""
 }
 
+type GetAttachmentSubmissionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AttachmentSubmission
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAttachmentSubmissionResponse) GetJSON200() *AttachmentSubmission {
+	return r.JSON200
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetAttachmentSubmissionResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAttachmentSubmissionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAttachmentSubmissionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAttachmentSubmissionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAttachmentSubmissionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type StageChatAttachmentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *ChatAttachment
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON413 the response for an HTTP 413 `application/json` response
+	JSON413 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r StageChatAttachmentResponse) GetJSON201() *ChatAttachment {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r StageChatAttachmentResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r StageChatAttachmentResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON413 returns the response for an HTTP 413 `application/json` response
+func (r StageChatAttachmentResponse) GetJSON413() *Error {
+	return r.JSON413
+}
+
+// GetBody returns the raw response body bytes
+func (r StageChatAttachmentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StageChatAttachmentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StageChatAttachmentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StageChatAttachmentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DownloadChatAttachmentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DownloadChatAttachmentResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r DownloadChatAttachmentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DownloadChatAttachmentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DownloadChatAttachmentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DownloadChatAttachmentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type CancelSessionResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -15985,6 +32091,8 @@ type CancelSessionResponse struct {
 	JSON400 *BadRequest
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -16000,6 +32108,11 @@ func (r CancelSessionResponse) GetJSON400() *BadRequest {
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r CancelSessionResponse) GetJSON404() *NotFound {
 	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r CancelSessionResponse) GetJSON409() *Error {
+	return r.JSON409
 }
 
 // GetBody returns the raw response body bytes
@@ -16092,6 +32205,116 @@ func (r ContinueSessionResponse) ContentType() string {
 	return ""
 }
 
+type GetSessionDraftResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SessionDraft
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetSessionDraftResponse) GetJSON200() *SessionDraft {
+	return r.JSON200
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetSessionDraftResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetSessionDraftResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetSessionDraftResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetSessionDraftResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetSessionDraftResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PutSessionDraftResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SessionDraft
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutSessionDraftResponse) GetJSON200() *SessionDraft {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PutSessionDraftResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PutSessionDraftResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r PutSessionDraftResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r PutSessionDraftResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutSessionDraftResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutSessionDraftResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutSessionDraftResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type StreamSessionEventsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -16134,6 +32357,158 @@ func (r StreamSessionEventsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r StreamSessionEventsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetGoalSubmissionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *GoalSubmission
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetGoalSubmissionResponse) GetJSON200() *GoalSubmission {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetGoalSubmissionResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetGoalSubmissionResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetGoalSubmissionResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetGoalSubmissionResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetGoalSubmissionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetGoalSubmissionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetGoalSubmissionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetGoalSubmissionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SubmitSessionGoalResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *GoalSubmission
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SubmitSessionGoalResponse) GetJSON200() *GoalSubmission {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SubmitSessionGoalResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r SubmitSessionGoalResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r SubmitSessionGoalResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r SubmitSessionGoalResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r SubmitSessionGoalResponse) GetJSON502() *Error {
+	return r.JSON502
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r SubmitSessionGoalResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SubmitSessionGoalResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SubmitSessionGoalResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SubmitSessionGoalResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SubmitSessionGoalResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -16189,6 +32564,120 @@ func (r LeaveWardResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r LeaveWardResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type StartMessageSpeechResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *SpeechJob
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r StartMessageSpeechResponse) GetJSON202() *SpeechJob {
+	return r.JSON202
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r StartMessageSpeechResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r StartMessageSpeechResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r StartMessageSpeechResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StartMessageSpeechResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartMessageSpeechResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartMessageSpeechResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SaveSessionOutputResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *struct {
+		Path string `json:"path"`
+	}
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SaveSessionOutputResponse) GetJSON200() *struct {
+	Path string `json:"path"`
+} {
+	return r.JSON200
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r SaveSessionOutputResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r SaveSessionOutputResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r SaveSessionOutputResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SaveSessionOutputResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SaveSessionOutputResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SaveSessionOutputResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -16323,6 +32812,8 @@ type SteerSessionResponse struct {
 	JSON404 *NotFound
 	// JSON409 the response for an HTTP 409 `application/json` response
 	JSON409 *Conflict
+	// JSON413 the response for an HTTP 413 `application/json` response
+	JSON413 *Error
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -16343,6 +32834,11 @@ func (r SteerSessionResponse) GetJSON404() *NotFound {
 // GetJSON409 returns the response for an HTTP 409 `application/json` response
 func (r SteerSessionResponse) GetJSON409() *Conflict {
 	return r.JSON409
+}
+
+// GetJSON413 returns the response for an HTTP 413 `application/json` response
+func (r SteerSessionResponse) GetJSON413() *Error {
+	return r.JSON413
 }
 
 // GetBody returns the raw response body bytes
@@ -16368,6 +32864,47 @@ func (r SteerSessionResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r SteerSessionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type WithdrawSteeringResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r WithdrawSteeringResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r WithdrawSteeringResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r WithdrawSteeringResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r WithdrawSteeringResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r WithdrawSteeringResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -16987,6 +33524,493 @@ func (r UpdateSkillResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UpdateSkillResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetSpeechDefaultResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SpeechStatus
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetSpeechDefaultResponse) GetJSON200() *SpeechStatus {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SetSpeechDefaultResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetBody returns the raw response body bytes
+func (r SetSpeechDefaultResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetSpeechDefaultResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetSpeechDefaultResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetSpeechDefaultResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CancelSpeechJobResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CancelSpeechJobResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r CancelSpeechJobResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CancelSpeechJobResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CancelSpeechJobResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CancelSpeechJobResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetSpeechJobResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SpeechJob
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetSpeechJobResponse) GetJSON200() *SpeechJob {
+	return r.JSON200
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetSpeechJobResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetSpeechJobResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetSpeechJobResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetSpeechJobResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetSpeechJobResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetSpeechSegmentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetSpeechSegmentResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r GetSpeechSegmentResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r GetSpeechSegmentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetSpeechSegmentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetSpeechSegmentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetSpeechSegmentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PreviewSpeechResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *SpeechJob
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r PreviewSpeechResponse) GetJSON202() *SpeechJob {
+	return r.JSON202
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PreviewSpeechResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetBody returns the raw response body bytes
+func (r PreviewSpeechResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PreviewSpeechResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PreviewSpeechResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PreviewSpeechResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RegisterSpeechProfileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SpeechStatus
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RegisterSpeechProfileResponse) GetJSON200() *SpeechStatus {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r RegisterSpeechProfileResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r RegisterSpeechProfileResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r RegisterSpeechProfileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RegisterSpeechProfileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RegisterSpeechProfileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RegisterSpeechProfileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetSpeechStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SpeechStatus
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetSpeechStatusResponse) GetJSON200() *SpeechStatus {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r GetSpeechStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetSpeechStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetSpeechStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetSpeechStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListComponentLayoutsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ComponentCatalog
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListComponentLayoutsResponse) GetJSON200() *ComponentCatalog {
+	return r.JSON200
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListComponentLayoutsResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListComponentLayoutsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListComponentLayoutsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListComponentLayoutsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListComponentLayoutsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type MutateComponentLayoutResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ComponentLayoutEntry
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r MutateComponentLayoutResponse) GetJSON200() *ComponentLayoutEntry {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r MutateComponentLayoutResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r MutateComponentLayoutResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r MutateComponentLayoutResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r MutateComponentLayoutResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r MutateComponentLayoutResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r MutateComponentLayoutResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r MutateComponentLayoutResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PreviewComponentLayoutResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AgentSurface
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PreviewComponentLayoutResponse) GetJSON200() *AgentSurface {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PreviewComponentLayoutResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetBody returns the raw response body bytes
+func (r PreviewComponentLayoutResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PreviewComponentLayoutResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PreviewComponentLayoutResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PreviewComponentLayoutResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -17702,11 +34726,18 @@ func (r EnsureWardenResponse) ContentType() string {
 	return ""
 }
 
+// GetHealthResponse200Headers the declared response headers of an HTTP 200 response for GetHealth
+type GetHealthResponse200Headers struct {
+	XKartaDesktopProof *string
+}
+
 type GetHealthResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *Health
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetHealthResponse200Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -17874,6 +34905,656 @@ func (r ListOpenAiModelsResponse) ContentType() string {
 	return ""
 }
 
+// ListConnectorInventoryWithResponse List redacted registered connector apps and connections
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/admin/connectors (the `ListConnectorInventory` operationId).
+func (c *ClientWithResponses) ListConnectorInventoryWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListConnectorInventoryResponse, error) {
+	rsp, err := c.ListConnectorInventory(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListConnectorInventoryResponse(rsp)
+}
+
+// GetConnectorAppAssociationWithResponse Read the app's account registration revision and available launches
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/admin/connectors/apps/{app_id}/association (the `GetConnectorAppAssociation` operationId).
+func (c *ClientWithResponses) GetConnectorAppAssociationWithResponse(ctx context.Context, appId ConnectorWorkerId, reqEditors ...RequestEditorFn) (*GetConnectorAppAssociationResponse, error) {
+	rsp, err := c.GetConnectorAppAssociation(ctx, appId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetConnectorAppAssociationResponse(rsp)
+}
+
+// CreateConnectorConnectionWithBodyWithResponse Register a disabled account for an existing app and launch
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/admin/connectors/apps/{app_id}/association (the `CreateConnectorConnection` operationId).
+func (c *ClientWithResponses) CreateConnectorConnectionWithBodyWithResponse(ctx context.Context, appId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateConnectorConnectionResponse, error) {
+	rsp, err := c.CreateConnectorConnectionWithBody(ctx, appId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateConnectorConnectionResponse(rsp)
+}
+
+// CreateConnectorConnectionWithResponse Register a disabled account for an existing app and launch
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/admin/connectors/apps/{app_id}/association (the `CreateConnectorConnection` operationId).
+func (c *ClientWithResponses) CreateConnectorConnectionWithResponse(ctx context.Context, appId ConnectorWorkerId, body CreateConnectorConnectionJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateConnectorConnectionResponse, error) {
+	rsp, err := c.CreateConnectorConnection(ctx, appId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateConnectorConnectionResponse(rsp)
+}
+
+// ListConnectorVersionsWithResponse Read current and retained approved package versions
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/admin/connectors/apps/{app_id}/versions (the `ListConnectorVersions` operationId).
+func (c *ClientWithResponses) ListConnectorVersionsWithResponse(ctx context.Context, appId ConnectorWorkerId, reqEditors ...RequestEditorFn) (*ListConnectorVersionsResponse, error) {
+	rsp, err := c.ListConnectorVersions(ctx, appId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListConnectorVersionsResponse(rsp)
+}
+
+// RemoveInactiveConnectorVersionWithBodyWithResponse Remove an explicitly confirmed inactive managed package copy
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/admin/connectors/apps/{app_id}/versions/{package_revision}/remove (the `RemoveInactiveConnectorVersion` operationId).
+func (c *ClientWithResponses) RemoveInactiveConnectorVersionWithBodyWithResponse(ctx context.Context, appId ConnectorWorkerId, packageRevision string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RemoveInactiveConnectorVersionResponse, error) {
+	rsp, err := c.RemoveInactiveConnectorVersionWithBody(ctx, appId, packageRevision, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRemoveInactiveConnectorVersionResponse(rsp)
+}
+
+// RemoveInactiveConnectorVersionWithResponse Remove an explicitly confirmed inactive managed package copy
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/admin/connectors/apps/{app_id}/versions/{package_revision}/remove (the `RemoveInactiveConnectorVersion` operationId).
+func (c *ClientWithResponses) RemoveInactiveConnectorVersionWithResponse(ctx context.Context, appId ConnectorWorkerId, packageRevision string, body RemoveInactiveConnectorVersionJSONRequestBody, reqEditors ...RequestEditorFn) (*RemoveInactiveConnectorVersionResponse, error) {
+	rsp, err := c.RemoveInactiveConnectorVersion(ctx, appId, packageRevision, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRemoveInactiveConnectorVersionResponse(rsp)
+}
+
+// ReviewInstalledConnectorVersionWithBodyWithResponse Stage a retained integrity-checked package for rollback approval
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/admin/connectors/apps/{app_id}/versions/{package_revision}/review (the `ReviewInstalledConnectorVersion` operationId).
+func (c *ClientWithResponses) ReviewInstalledConnectorVersionWithBodyWithResponse(ctx context.Context, appId ConnectorWorkerId, packageRevision string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReviewInstalledConnectorVersionResponse, error) {
+	rsp, err := c.ReviewInstalledConnectorVersionWithBody(ctx, appId, packageRevision, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReviewInstalledConnectorVersionResponse(rsp)
+}
+
+// ReviewInstalledConnectorVersionWithResponse Stage a retained integrity-checked package for rollback approval
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/admin/connectors/apps/{app_id}/versions/{package_revision}/review (the `ReviewInstalledConnectorVersion` operationId).
+func (c *ClientWithResponses) ReviewInstalledConnectorVersionWithResponse(ctx context.Context, appId ConnectorWorkerId, packageRevision string, body ReviewInstalledConnectorVersionJSONRequestBody, reqEditors ...RequestEditorFn) (*ReviewInstalledConnectorVersionResponse, error) {
+	rsp, err := c.ReviewInstalledConnectorVersion(ctx, appId, packageRevision, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReviewInstalledConnectorVersionResponse(rsp)
+}
+
+// ActivateConnectorWithBodyWithResponse Approve and start a managed local read-action connector
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/admin/connectors/connections/{connection_id}/activate (the `ActivateConnector` operationId).
+func (c *ClientWithResponses) ActivateConnectorWithBodyWithResponse(ctx context.Context, connectionId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ActivateConnectorResponse, error) {
+	rsp, err := c.ActivateConnectorWithBody(ctx, connectionId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseActivateConnectorResponse(rsp)
+}
+
+// ActivateConnectorWithResponse Approve and start a managed local read-action connector
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/admin/connectors/connections/{connection_id}/activate (the `ActivateConnector` operationId).
+func (c *ClientWithResponses) ActivateConnectorWithResponse(ctx context.Context, connectionId ConnectorWorkerId, body ActivateConnectorJSONRequestBody, reqEditors ...RequestEditorFn) (*ActivateConnectorResponse, error) {
+	rsp, err := c.ActivateConnector(ctx, connectionId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseActivateConnectorResponse(rsp)
+}
+
+// GetConnectorAssociationWithResponse Read current routes and action grants with revision and edit blockers
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/admin/connectors/connections/{connection_id}/association (the `GetConnectorAssociation` operationId).
+func (c *ClientWithResponses) GetConnectorAssociationWithResponse(ctx context.Context, connectionId ConnectorWorkerId, reqEditors ...RequestEditorFn) (*GetConnectorAssociationResponse, error) {
+	rsp, err := c.GetConnectorAssociation(ctx, connectionId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetConnectorAssociationResponse(rsp)
+}
+
+// ApplyConnectorAssociationWithBodyWithResponse Apply a reviewed assignment to a stopped drained connection
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/admin/connectors/connections/{connection_id}/association (the `ApplyConnectorAssociation` operationId).
+func (c *ClientWithResponses) ApplyConnectorAssociationWithBodyWithResponse(ctx context.Context, connectionId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApplyConnectorAssociationResponse, error) {
+	rsp, err := c.ApplyConnectorAssociationWithBody(ctx, connectionId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseApplyConnectorAssociationResponse(rsp)
+}
+
+// ApplyConnectorAssociationWithResponse Apply a reviewed assignment to a stopped drained connection
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/admin/connectors/connections/{connection_id}/association (the `ApplyConnectorAssociation` operationId).
+func (c *ClientWithResponses) ApplyConnectorAssociationWithResponse(ctx context.Context, connectionId ConnectorWorkerId, body ApplyConnectorAssociationJSONRequestBody, reqEditors ...RequestEditorFn) (*ApplyConnectorAssociationResponse, error) {
+	rsp, err := c.ApplyConnectorAssociation(ctx, connectionId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseApplyConnectorAssociationResponse(rsp)
+}
+
+// PreviewConnectorAssociationWithBodyWithResponse Validate and bind a proposed assignment to current lifecycle state
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/admin/connectors/connections/{connection_id}/association/preview (the `PreviewConnectorAssociation` operationId).
+func (c *ClientWithResponses) PreviewConnectorAssociationWithBodyWithResponse(ctx context.Context, connectionId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewConnectorAssociationResponse, error) {
+	rsp, err := c.PreviewConnectorAssociationWithBody(ctx, connectionId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewConnectorAssociationResponse(rsp)
+}
+
+// PreviewConnectorAssociationWithResponse Validate and bind a proposed assignment to current lifecycle state
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/admin/connectors/connections/{connection_id}/association/preview (the `PreviewConnectorAssociation` operationId).
+func (c *ClientWithResponses) PreviewConnectorAssociationWithResponse(ctx context.Context, connectionId ConnectorWorkerId, body PreviewConnectorAssociationJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewConnectorAssociationResponse, error) {
+	rsp, err := c.PreviewConnectorAssociation(ctx, connectionId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewConnectorAssociationResponse(rsp)
+}
+
+// RetryConnectorStartupWithBodyWithResponse Retry startup of the exact previously approved managed connection
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/admin/connectors/connections/{connection_id}/retry (the `RetryConnectorStartup` operationId).
+func (c *ClientWithResponses) RetryConnectorStartupWithBodyWithResponse(ctx context.Context, connectionId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RetryConnectorStartupResponse, error) {
+	rsp, err := c.RetryConnectorStartupWithBody(ctx, connectionId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRetryConnectorStartupResponse(rsp)
+}
+
+// RetryConnectorStartupWithResponse Retry startup of the exact previously approved managed connection
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/admin/connectors/connections/{connection_id}/retry (the `RetryConnectorStartup` operationId).
+func (c *ClientWithResponses) RetryConnectorStartupWithResponse(ctx context.Context, connectionId ConnectorWorkerId, body RetryConnectorStartupJSONRequestBody, reqEditors ...RequestEditorFn) (*RetryConnectorStartupResponse, error) {
+	rsp, err := c.RetryConnectorStartup(ctx, connectionId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRetryConnectorStartupResponse(rsp)
+}
+
+// SetConnectorStartupPolicyWithBodyWithResponse Change the startup policy of an approved managed connection
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/admin/connectors/connections/{connection_id}/startup-policy (the `SetConnectorStartupPolicy` operationId).
+func (c *ClientWithResponses) SetConnectorStartupPolicyWithBodyWithResponse(ctx context.Context, connectionId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetConnectorStartupPolicyResponse, error) {
+	rsp, err := c.SetConnectorStartupPolicyWithBody(ctx, connectionId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetConnectorStartupPolicyResponse(rsp)
+}
+
+// SetConnectorStartupPolicyWithResponse Change the startup policy of an approved managed connection
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/admin/connectors/connections/{connection_id}/startup-policy (the `SetConnectorStartupPolicy` operationId).
+func (c *ClientWithResponses) SetConnectorStartupPolicyWithResponse(ctx context.Context, connectionId ConnectorWorkerId, body SetConnectorStartupPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*SetConnectorStartupPolicyResponse, error) {
+	rsp, err := c.SetConnectorStartupPolicy(ctx, connectionId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetConnectorStartupPolicyResponse(rsp)
+}
+
+// OpenConnectorDesktopSessionWithBodyWithResponse Exchange a one-time desktop bootstrap credential
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/admin/connectors/desktop-session (the `OpenConnectorDesktopSession` operationId).
+func (c *ClientWithResponses) OpenConnectorDesktopSessionWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*OpenConnectorDesktopSessionResponse, error) {
+	rsp, err := c.OpenConnectorDesktopSessionWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseOpenConnectorDesktopSessionResponse(rsp)
+}
+
+// OpenConnectorDesktopSessionWithResponse Exchange a one-time desktop bootstrap credential
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/admin/connectors/desktop-session (the `OpenConnectorDesktopSession` operationId).
+func (c *ClientWithResponses) OpenConnectorDesktopSessionWithResponse(ctx context.Context, body OpenConnectorDesktopSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*OpenConnectorDesktopSessionResponse, error) {
+	rsp, err := c.OpenConnectorDesktopSession(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseOpenConnectorDesktopSessionResponse(rsp)
+}
+
+// GetConnectorLifecycleWithResponse Read a recorded operator action and unsettled job IDs
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/admin/connectors/lifecycle/operations/{operation_id} (the `GetConnectorLifecycle` operationId).
+func (c *ClientWithResponses) GetConnectorLifecycleWithResponse(ctx context.Context, operationId ConnectorWorkerId, reqEditors ...RequestEditorFn) (*GetConnectorLifecycleResponse, error) {
+	rsp, err := c.GetConnectorLifecycle(ctx, operationId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetConnectorLifecycleResponse(rsp)
+}
+
+// ApplyConnectorLifecycleWithBodyWithResponse Apply a connector lifecycle preview or resume an existing operation
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/admin/connectors/lifecycle/operations/{operation_id} (the `ApplyConnectorLifecycle` operationId).
+func (c *ClientWithResponses) ApplyConnectorLifecycleWithBodyWithResponse(ctx context.Context, operationId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApplyConnectorLifecycleResponse, error) {
+	rsp, err := c.ApplyConnectorLifecycleWithBody(ctx, operationId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseApplyConnectorLifecycleResponse(rsp)
+}
+
+// ApplyConnectorLifecycleWithResponse Apply a connector lifecycle preview or resume an existing operation
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/admin/connectors/lifecycle/operations/{operation_id} (the `ApplyConnectorLifecycle` operationId).
+func (c *ClientWithResponses) ApplyConnectorLifecycleWithResponse(ctx context.Context, operationId ConnectorWorkerId, body ApplyConnectorLifecycleJSONRequestBody, reqEditors ...RequestEditorFn) (*ApplyConnectorLifecycleResponse, error) {
+	rsp, err := c.ApplyConnectorLifecycle(ctx, operationId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseApplyConnectorLifecycleResponse(rsp)
+}
+
+// SettleConnectorLifecycleOutcomeWithBodyWithResponse Settle a fenced unknown reply from authoritative evidence
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/admin/connectors/lifecycle/operations/{operation_id}/outcomes/{job_id} (the `SettleConnectorLifecycleOutcome` operationId).
+func (c *ClientWithResponses) SettleConnectorLifecycleOutcomeWithBodyWithResponse(ctx context.Context, operationId ConnectorWorkerId, jobId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SettleConnectorLifecycleOutcomeResponse, error) {
+	rsp, err := c.SettleConnectorLifecycleOutcomeWithBody(ctx, operationId, jobId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSettleConnectorLifecycleOutcomeResponse(rsp)
+}
+
+// SettleConnectorLifecycleOutcomeWithResponse Settle a fenced unknown reply from authoritative evidence
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/admin/connectors/lifecycle/operations/{operation_id}/outcomes/{job_id} (the `SettleConnectorLifecycleOutcome` operationId).
+func (c *ClientWithResponses) SettleConnectorLifecycleOutcomeWithResponse(ctx context.Context, operationId ConnectorWorkerId, jobId ConnectorWorkerId, body SettleConnectorLifecycleOutcomeJSONRequestBody, reqEditors ...RequestEditorFn) (*SettleConnectorLifecycleOutcomeResponse, error) {
+	rsp, err := c.SettleConnectorLifecycleOutcome(ctx, operationId, jobId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSettleConnectorLifecycleOutcomeResponse(rsp)
+}
+
+// PreviewConnectorLifecycleWithBodyWithResponse Preview a scoped connector lifecycle operation
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/admin/connectors/lifecycle/preview (the `PreviewConnectorLifecycle` operationId).
+func (c *ClientWithResponses) PreviewConnectorLifecycleWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewConnectorLifecycleResponse, error) {
+	rsp, err := c.PreviewConnectorLifecycleWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewConnectorLifecycleResponse(rsp)
+}
+
+// PreviewConnectorLifecycleWithResponse Preview a scoped connector lifecycle operation
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/admin/connectors/lifecycle/preview (the `PreviewConnectorLifecycle` operationId).
+func (c *ClientWithResponses) PreviewConnectorLifecycleWithResponse(ctx context.Context, body PreviewConnectorLifecycleJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewConnectorLifecycleResponse, error) {
+	rsp, err := c.PreviewConnectorLifecycle(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewConnectorLifecycleResponse(rsp)
+}
+
+// GetConnectorMobileApprovalWithResponse Read pending or approved mobile access on the host device
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/admin/connectors/mobile-access (the `GetConnectorMobileApproval` operationId).
+func (c *ClientWithResponses) GetConnectorMobileApprovalWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetConnectorMobileApprovalResponse, error) {
+	rsp, err := c.GetConnectorMobileApproval(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetConnectorMobileApprovalResponse(rsp)
+}
+
+// DecideConnectorMobileApprovalWithBodyWithResponse Approve or revoke the matching mobile browser's activation access
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/admin/connectors/mobile-access (the `DecideConnectorMobileApproval` operationId).
+func (c *ClientWithResponses) DecideConnectorMobileApprovalWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DecideConnectorMobileApprovalResponse, error) {
+	rsp, err := c.DecideConnectorMobileApprovalWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDecideConnectorMobileApprovalResponse(rsp)
+}
+
+// DecideConnectorMobileApprovalWithResponse Approve or revoke the matching mobile browser's activation access
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/admin/connectors/mobile-access (the `DecideConnectorMobileApproval` operationId).
+func (c *ClientWithResponses) DecideConnectorMobileApprovalWithResponse(ctx context.Context, body DecideConnectorMobileApprovalJSONRequestBody, reqEditors ...RequestEditorFn) (*DecideConnectorMobileApprovalResponse, error) {
+	rsp, err := c.DecideConnectorMobileApproval(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDecideConnectorMobileApprovalResponse(rsp)
+}
+
+// ReviewConnectorPackageWithBodyWithResponse Read and stage a connector manifest from an HTTPS Git URL
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/admin/connectors/packages/review (the `ReviewConnectorPackage` operationId).
+func (c *ClientWithResponses) ReviewConnectorPackageWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReviewConnectorPackageResponse, error) {
+	rsp, err := c.ReviewConnectorPackageWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReviewConnectorPackageResponse(rsp)
+}
+
+// ReviewConnectorPackageWithResponse Read and stage a connector manifest from an HTTPS Git URL
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/admin/connectors/packages/review (the `ReviewConnectorPackage` operationId).
+func (c *ClientWithResponses) ReviewConnectorPackageWithResponse(ctx context.Context, body ReviewConnectorPackageJSONRequestBody, reqEditors ...RequestEditorFn) (*ReviewConnectorPackageResponse, error) {
+	rsp, err := c.ReviewConnectorPackage(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReviewConnectorPackageResponse(rsp)
+}
+
+// ReviewConnectorArchiveWithBodyWithResponse Stage a connector manifest from a locally selected ZIP file
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/admin/connectors/packages/review-zip (the `ReviewConnectorArchive` operationId).
+func (c *ClientWithResponses) ReviewConnectorArchiveWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReviewConnectorArchiveResponse, error) {
+	rsp, err := c.ReviewConnectorArchiveWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReviewConnectorArchiveResponse(rsp)
+}
+
+// InstallConnectorPackageWithBodyWithResponse Add the reviewed connector package to the local workspace
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/admin/connectors/packages/{review_id} (the `InstallConnectorPackage` operationId).
+func (c *ClientWithResponses) InstallConnectorPackageWithBodyWithResponse(ctx context.Context, reviewId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*InstallConnectorPackageResponse, error) {
+	rsp, err := c.InstallConnectorPackageWithBody(ctx, reviewId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseInstallConnectorPackageResponse(rsp)
+}
+
+// InstallConnectorPackageWithResponse Add the reviewed connector package to the local workspace
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/admin/connectors/packages/{review_id} (the `InstallConnectorPackage` operationId).
+func (c *ClientWithResponses) InstallConnectorPackageWithResponse(ctx context.Context, reviewId ConnectorWorkerId, body InstallConnectorPackageJSONRequestBody, reqEditors ...RequestEditorFn) (*InstallConnectorPackageResponse, error) {
+	rsp, err := c.InstallConnectorPackage(ctx, reviewId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseInstallConnectorPackageResponse(rsp)
+}
+
+// CompleteConnectorOAuthWithBodyWithResponse Complete a bound synthetic OAuth callback
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/admin/connectors/setup/connection/{setup_id}/oauth/complete (the `CompleteConnectorOAuth` operationId).
+func (c *ClientWithResponses) CompleteConnectorOAuthWithBodyWithResponse(ctx context.Context, setupId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CompleteConnectorOAuthResponse, error) {
+	rsp, err := c.CompleteConnectorOAuthWithBody(ctx, setupId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCompleteConnectorOAuthResponse(rsp)
+}
+
+// CompleteConnectorOAuthWithResponse Complete a bound synthetic OAuth callback
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/admin/connectors/setup/connection/{setup_id}/oauth/complete (the `CompleteConnectorOAuth` operationId).
+func (c *ClientWithResponses) CompleteConnectorOAuthWithResponse(ctx context.Context, setupId ConnectorWorkerId, body CompleteConnectorOAuthJSONRequestBody, reqEditors ...RequestEditorFn) (*CompleteConnectorOAuthResponse, error) {
+	rsp, err := c.CompleteConnectorOAuth(ctx, setupId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCompleteConnectorOAuthResponse(rsp)
+}
+
+// RefreshConnectorOAuthWithBodyWithResponse Refresh a verified synthetic account
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/admin/connectors/setup/connection/{setup_id}/oauth/refresh (the `RefreshConnectorOAuth` operationId).
+func (c *ClientWithResponses) RefreshConnectorOAuthWithBodyWithResponse(ctx context.Context, setupId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RefreshConnectorOAuthResponse, error) {
+	rsp, err := c.RefreshConnectorOAuthWithBody(ctx, setupId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRefreshConnectorOAuthResponse(rsp)
+}
+
+// RefreshConnectorOAuthWithResponse Refresh a verified synthetic account
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/admin/connectors/setup/connection/{setup_id}/oauth/refresh (the `RefreshConnectorOAuth` operationId).
+func (c *ClientWithResponses) RefreshConnectorOAuthWithResponse(ctx context.Context, setupId ConnectorWorkerId, body RefreshConnectorOAuthJSONRequestBody, reqEditors ...RequestEditorFn) (*RefreshConnectorOAuthResponse, error) {
+	rsp, err := c.RefreshConnectorOAuth(ctx, setupId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRefreshConnectorOAuthResponse(rsp)
+}
+
+// RevokeConnectorOAuthWithBodyWithResponse Revoke the local connector account link
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/admin/connectors/setup/connection/{setup_id}/oauth/revoke (the `RevokeConnectorOAuth` operationId).
+func (c *ClientWithResponses) RevokeConnectorOAuthWithBodyWithResponse(ctx context.Context, setupId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RevokeConnectorOAuthResponse, error) {
+	rsp, err := c.RevokeConnectorOAuthWithBody(ctx, setupId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRevokeConnectorOAuthResponse(rsp)
+}
+
+// RevokeConnectorOAuthWithResponse Revoke the local connector account link
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/admin/connectors/setup/connection/{setup_id}/oauth/revoke (the `RevokeConnectorOAuth` operationId).
+func (c *ClientWithResponses) RevokeConnectorOAuthWithResponse(ctx context.Context, setupId ConnectorWorkerId, body RevokeConnectorOAuthJSONRequestBody, reqEditors ...RequestEditorFn) (*RevokeConnectorOAuthResponse, error) {
+	rsp, err := c.RevokeConnectorOAuth(ctx, setupId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRevokeConnectorOAuthResponse(rsp)
+}
+
+// StartConnectorOAuthWithBodyWithResponse Start a synthetic authorization-code flow
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/admin/connectors/setup/connection/{setup_id}/oauth/start (the `StartConnectorOAuth` operationId).
+func (c *ClientWithResponses) StartConnectorOAuthWithBodyWithResponse(ctx context.Context, setupId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartConnectorOAuthResponse, error) {
+	rsp, err := c.StartConnectorOAuthWithBody(ctx, setupId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartConnectorOAuthResponse(rsp)
+}
+
+// StartConnectorOAuthWithResponse Start a synthetic authorization-code flow
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/admin/connectors/setup/connection/{setup_id}/oauth/start (the `StartConnectorOAuth` operationId).
+func (c *ClientWithResponses) StartConnectorOAuthWithResponse(ctx context.Context, setupId ConnectorWorkerId, body StartConnectorOAuthJSONRequestBody, reqEditors ...RequestEditorFn) (*StartConnectorOAuthResponse, error) {
+	rsp, err := c.StartConnectorOAuth(ctx, setupId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartConnectorOAuthResponse(rsp)
+}
+
+// GetConnectorSetupWithResponse Read connector setup descriptor and redacted status
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/admin/connectors/setup/{scope}/{setup_id} (the `GetConnectorSetup` operationId).
+func (c *ClientWithResponses) GetConnectorSetupWithResponse(ctx context.Context, scope ConnectorWorkerId, setupId ConnectorWorkerId, reqEditors ...RequestEditorFn) (*GetConnectorSetupResponse, error) {
+	rsp, err := c.GetConnectorSetup(ctx, scope, setupId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetConnectorSetupResponse(rsp)
+}
+
+// PutConnectorSetupWithBodyWithResponse Save declared ordinary connector settings
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/admin/connectors/setup/{scope}/{setup_id} (the `PutConnectorSetup` operationId).
+func (c *ClientWithResponses) PutConnectorSetupWithBodyWithResponse(ctx context.Context, scope ConnectorWorkerId, setupId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutConnectorSetupResponse, error) {
+	rsp, err := c.PutConnectorSetupWithBody(ctx, scope, setupId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutConnectorSetupResponse(rsp)
+}
+
+// PutConnectorSetupWithResponse Save declared ordinary connector settings
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/admin/connectors/setup/{scope}/{setup_id} (the `PutConnectorSetup` operationId).
+func (c *ClientWithResponses) PutConnectorSetupWithResponse(ctx context.Context, scope ConnectorWorkerId, setupId ConnectorWorkerId, body PutConnectorSetupJSONRequestBody, reqEditors ...RequestEditorFn) (*PutConnectorSetupResponse, error) {
+	rsp, err := c.PutConnectorSetup(ctx, scope, setupId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutConnectorSetupResponse(rsp)
+}
+
+// PutConnectorSetupSecretWithBodyWithResponse Set or clear a declared write-only secret
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/admin/connectors/setup/{scope}/{setup_id}/secrets/{field} (the `PutConnectorSetupSecret` operationId).
+func (c *ClientWithResponses) PutConnectorSetupSecretWithBodyWithResponse(ctx context.Context, scope ConnectorWorkerId, setupId ConnectorWorkerId, field ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutConnectorSetupSecretResponse, error) {
+	rsp, err := c.PutConnectorSetupSecretWithBody(ctx, scope, setupId, field, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutConnectorSetupSecretResponse(rsp)
+}
+
+// PutConnectorSetupSecretWithResponse Set or clear a declared write-only secret
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/admin/connectors/setup/{scope}/{setup_id}/secrets/{field} (the `PutConnectorSetupSecret` operationId).
+func (c *ClientWithResponses) PutConnectorSetupSecretWithResponse(ctx context.Context, scope ConnectorWorkerId, setupId ConnectorWorkerId, field ConnectorWorkerId, body PutConnectorSetupSecretJSONRequestBody, reqEditors ...RequestEditorFn) (*PutConnectorSetupSecretResponse, error) {
+	rsp, err := c.PutConnectorSetupSecret(ctx, scope, setupId, field, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutConnectorSetupSecretResponse(rsp)
+}
+
 // ShutdownDaemonWithBodyWithResponse Stop the daemon gracefully (the SIGTERM path)
 //
 // Acknowledges with 202 `stopping`, then stops the way SIGTERM does
@@ -17998,6 +35679,32 @@ func (c *ClientWithResponses) DraftAgentInstructionsWithResponse(ctx context.Con
 	return ParseDraftAgentInstructionsResponse(rsp)
 }
 
+// PreviewAgentPromptWithBodyWithResponse Compile the authored agent prompt without saving or calling a model
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/agents/prompt/preview (the `PreviewAgentPrompt` operationId).
+func (c *ClientWithResponses) PreviewAgentPromptWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewAgentPromptResponse, error) {
+	rsp, err := c.PreviewAgentPromptWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewAgentPromptResponse(rsp)
+}
+
+// PreviewAgentPromptWithResponse Compile the authored agent prompt without saving or calling a model
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/agents/prompt/preview (the `PreviewAgentPrompt` operationId).
+func (c *ClientWithResponses) PreviewAgentPromptWithResponse(ctx context.Context, body PreviewAgentPromptJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewAgentPromptResponse, error) {
+	rsp, err := c.PreviewAgentPrompt(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewAgentPromptResponse(rsp)
+}
+
 // CommitAgentSetupWithBodyWithResponse Create an agent with the selected ward recovery action
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -18119,6 +35826,318 @@ func (c *ClientWithResponses) UpdateAgentWithResponse(ctx context.Context, name 
 	return ParseUpdateAgentResponse(rsp)
 }
 
+// ListArtifactsWithResponse List published artifacts
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/artifacts (the `ListArtifacts` operationId).
+func (c *ClientWithResponses) ListArtifactsWithResponse(ctx context.Context, params *ListArtifactsParams, reqEditors ...RequestEditorFn) (*ListArtifactsResponse, error) {
+	rsp, err := c.ListArtifacts(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListArtifactsResponse(rsp)
+}
+
+// CloseArtifactInteractiveWithResponse Close isolated preview session
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/artifacts/interactive/{interactiveId} (the `CloseArtifactInteractive` operationId).
+func (c *ClientWithResponses) CloseArtifactInteractiveWithResponse(ctx context.Context, interactiveId string, params *CloseArtifactInteractiveParams, reqEditors ...RequestEditorFn) (*CloseArtifactInteractiveResponse, error) {
+	rsp, err := c.CloseArtifactInteractive(ctx, interactiveId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCloseArtifactInteractiveResponse(rsp)
+}
+
+// GetArtifactInteractiveFrameWithResponse Return current isolated preview frame
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/artifacts/interactive/{interactiveId} (the `GetArtifactInteractiveFrame` operationId).
+func (c *ClientWithResponses) GetArtifactInteractiveFrameWithResponse(ctx context.Context, interactiveId string, params *GetArtifactInteractiveFrameParams, reqEditors ...RequestEditorFn) (*GetArtifactInteractiveFrameResponse, error) {
+	rsp, err := c.GetArtifactInteractiveFrame(ctx, interactiveId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetArtifactInteractiveFrameResponse(rsp)
+}
+
+// InputArtifactInteractiveWithBodyWithResponse Send pointer or keyboard input to the isolated preview
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/artifacts/interactive/{interactiveId}/input (the `InputArtifactInteractive` operationId).
+func (c *ClientWithResponses) InputArtifactInteractiveWithBodyWithResponse(ctx context.Context, interactiveId string, params *InputArtifactInteractiveParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*InputArtifactInteractiveResponse, error) {
+	rsp, err := c.InputArtifactInteractiveWithBody(ctx, interactiveId, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseInputArtifactInteractiveResponse(rsp)
+}
+
+// InputArtifactInteractiveWithResponse Send pointer or keyboard input to the isolated preview
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/artifacts/interactive/{interactiveId}/input (the `InputArtifactInteractive` operationId).
+func (c *ClientWithResponses) InputArtifactInteractiveWithResponse(ctx context.Context, interactiveId string, params *InputArtifactInteractiveParams, body InputArtifactInteractiveJSONRequestBody, reqEditors ...RequestEditorFn) (*InputArtifactInteractiveResponse, error) {
+	rsp, err := c.InputArtifactInteractive(ctx, interactiveId, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseInputArtifactInteractiveResponse(rsp)
+}
+
+// GetArtifactSettingsWithResponse Read artifact feature settings
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/artifacts/settings (the `GetArtifactSettings` operationId).
+func (c *ClientWithResponses) GetArtifactSettingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetArtifactSettingsResponse, error) {
+	rsp, err := c.GetArtifactSettings(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetArtifactSettingsResponse(rsp)
+}
+
+// PutArtifactSettingsWithBodyWithResponse Update artifact feature settings
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/artifacts/settings (the `PutArtifactSettings` operationId).
+func (c *ClientWithResponses) PutArtifactSettingsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutArtifactSettingsResponse, error) {
+	rsp, err := c.PutArtifactSettingsWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutArtifactSettingsResponse(rsp)
+}
+
+// PutArtifactSettingsWithResponse Update artifact feature settings
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/artifacts/settings (the `PutArtifactSettings` operationId).
+func (c *ClientWithResponses) PutArtifactSettingsWithResponse(ctx context.Context, body PutArtifactSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*PutArtifactSettingsResponse, error) {
+	rsp, err := c.PutArtifactSettings(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutArtifactSettingsResponse(rsp)
+}
+
+// DeleteArtifactWithResponse Delete an artifact
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/artifacts/{artifactId} (the `DeleteArtifact` operationId).
+func (c *ClientWithResponses) DeleteArtifactWithResponse(ctx context.Context, artifactId string, reqEditors ...RequestEditorFn) (*DeleteArtifactResponse, error) {
+	rsp, err := c.DeleteArtifact(ctx, artifactId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteArtifactResponse(rsp)
+}
+
+// GetArtifactWithResponse Read artifact metadata
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/artifacts/{artifactId} (the `GetArtifact` operationId).
+func (c *ClientWithResponses) GetArtifactWithResponse(ctx context.Context, artifactId string, reqEditors ...RequestEditorFn) (*GetArtifactResponse, error) {
+	rsp, err := c.GetArtifact(ctx, artifactId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetArtifactResponse(rsp)
+}
+
+// GetCurrentArtifactContentWithResponse Resolve current artifact content
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/artifacts/{artifactId}/content (the `GetCurrentArtifactContent` operationId).
+func (c *ClientWithResponses) GetCurrentArtifactContentWithResponse(ctx context.Context, artifactId string, reqEditors ...RequestEditorFn) (*GetCurrentArtifactContentResponse, error) {
+	rsp, err := c.GetCurrentArtifactContent(ctx, artifactId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetCurrentArtifactContentResponse(rsp)
+}
+
+// HeadCurrentArtifactContentWithResponse Resolve current artifact headers
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with HEAD /api/artifacts/{artifactId}/content (the `HeadCurrentArtifactContent` operationId).
+func (c *ClientWithResponses) HeadCurrentArtifactContentWithResponse(ctx context.Context, artifactId string, reqEditors ...RequestEditorFn) (*HeadCurrentArtifactContentResponse, error) {
+	rsp, err := c.HeadCurrentArtifactContent(ctx, artifactId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseHeadCurrentArtifactContentResponse(rsp)
+}
+
+// SetArtifactPublicationWithBodyWithResponse Update artifact publication
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/artifacts/{artifactId}/publication (the `SetArtifactPublication` operationId).
+func (c *ClientWithResponses) SetArtifactPublicationWithBodyWithResponse(ctx context.Context, artifactId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetArtifactPublicationResponse, error) {
+	rsp, err := c.SetArtifactPublicationWithBody(ctx, artifactId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetArtifactPublicationResponse(rsp)
+}
+
+// SetArtifactPublicationWithResponse Update artifact publication
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/artifacts/{artifactId}/publication (the `SetArtifactPublication` operationId).
+func (c *ClientWithResponses) SetArtifactPublicationWithResponse(ctx context.Context, artifactId string, body SetArtifactPublicationJSONRequestBody, reqEditors ...RequestEditorFn) (*SetArtifactPublicationResponse, error) {
+	rsp, err := c.SetArtifactPublication(ctx, artifactId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetArtifactPublicationResponse(rsp)
+}
+
+// GetArtifactContentWithResponse Read immutable artifact content
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/artifacts/{artifactId}/revisions/{revisionId}/content (the `GetArtifactContent` operationId).
+func (c *ClientWithResponses) GetArtifactContentWithResponse(ctx context.Context, artifactId string, revisionId string, params *GetArtifactContentParams, reqEditors ...RequestEditorFn) (*GetArtifactContentResponse, error) {
+	rsp, err := c.GetArtifactContent(ctx, artifactId, revisionId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetArtifactContentResponse(rsp)
+}
+
+// HeadArtifactContentWithResponse Read immutable artifact headers
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with HEAD /api/artifacts/{artifactId}/revisions/{revisionId}/content (the `HeadArtifactContent` operationId).
+func (c *ClientWithResponses) HeadArtifactContentWithResponse(ctx context.Context, artifactId string, revisionId string, reqEditors ...RequestEditorFn) (*HeadArtifactContentResponse, error) {
+	rsp, err := c.HeadArtifactContent(ctx, artifactId, revisionId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseHeadArtifactContentResponse(rsp)
+}
+
+// StartArtifactInteractiveWithBodyWithResponse Start a network-isolated interactive HTML preview
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/artifacts/{artifactId}/revisions/{revisionId}/interactive (the `StartArtifactInteractive` operationId).
+func (c *ClientWithResponses) StartArtifactInteractiveWithBodyWithResponse(ctx context.Context, artifactId string, revisionId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartArtifactInteractiveResponse, error) {
+	rsp, err := c.StartArtifactInteractiveWithBody(ctx, artifactId, revisionId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartArtifactInteractiveResponse(rsp)
+}
+
+// StartArtifactInteractiveWithResponse Start a network-isolated interactive HTML preview
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/artifacts/{artifactId}/revisions/{revisionId}/interactive (the `StartArtifactInteractive` operationId).
+func (c *ClientWithResponses) StartArtifactInteractiveWithResponse(ctx context.Context, artifactId string, revisionId string, body StartArtifactInteractiveJSONRequestBody, reqEditors ...RequestEditorFn) (*StartArtifactInteractiveResponse, error) {
+	rsp, err := c.StartArtifactInteractive(ctx, artifactId, revisionId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartArtifactInteractiveResponse(rsp)
+}
+
+// GetArtifactOfficePreviewWithResponse Render a local Office document as PDF
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/artifacts/{artifactId}/revisions/{revisionId}/preview (the `GetArtifactOfficePreview` operationId).
+func (c *ClientWithResponses) GetArtifactOfficePreviewWithResponse(ctx context.Context, artifactId string, revisionId string, reqEditors ...RequestEditorFn) (*GetArtifactOfficePreviewResponse, error) {
+	rsp, err := c.GetArtifactOfficePreview(ctx, artifactId, revisionId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetArtifactOfficePreviewResponse(rsp)
+}
+
+// ListArtifactSharesWithResponse List issued guest links
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/artifacts/{artifactId}/shares (the `ListArtifactShares` operationId).
+func (c *ClientWithResponses) ListArtifactSharesWithResponse(ctx context.Context, artifactId string, reqEditors ...RequestEditorFn) (*ListArtifactSharesResponse, error) {
+	rsp, err := c.ListArtifactShares(ctx, artifactId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListArtifactSharesResponse(rsp)
+}
+
+// CreateArtifactShareWithBodyWithResponse Create one explicitly authorized guest link
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/artifacts/{artifactId}/shares (the `CreateArtifactShare` operationId).
+func (c *ClientWithResponses) CreateArtifactShareWithBodyWithResponse(ctx context.Context, artifactId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateArtifactShareResponse, error) {
+	rsp, err := c.CreateArtifactShareWithBody(ctx, artifactId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateArtifactShareResponse(rsp)
+}
+
+// CreateArtifactShareWithResponse Create one explicitly authorized guest link
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/artifacts/{artifactId}/shares (the `CreateArtifactShare` operationId).
+func (c *ClientWithResponses) CreateArtifactShareWithResponse(ctx context.Context, artifactId string, body CreateArtifactShareJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateArtifactShareResponse, error) {
+	rsp, err := c.CreateArtifactShare(ctx, artifactId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateArtifactShareResponse(rsp)
+}
+
+// RevokeArtifactShareWithResponse Revoke one guest link
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/artifacts/{artifactId}/shares/{shareId} (the `RevokeArtifactShare` operationId).
+func (c *ClientWithResponses) RevokeArtifactShareWithResponse(ctx context.Context, artifactId string, shareId string, reqEditors ...RequestEditorFn) (*RevokeArtifactShareResponse, error) {
+	rsp, err := c.RevokeArtifactShare(ctx, artifactId, shareId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRevokeArtifactShareResponse(rsp)
+}
+
+// GetChatAttachmentLimitsWithResponse Read chat attachment limits
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/chat/attachment-limits (the `GetChatAttachmentLimits` operationId).
+func (c *ClientWithResponses) GetChatAttachmentLimitsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetChatAttachmentLimitsResponse, error) {
+	rsp, err := c.GetChatAttachmentLimits(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetChatAttachmentLimitsResponse(rsp)
+}
+
 // ClearChatWithResponse Clear a session's transcript (user-initiated, destructive)
 //
 // Removes every message and timeline event for the named session
@@ -18238,6 +36257,281 @@ func (c *ClientWithResponses) StreamChatMessageWithResponse(ctx context.Context,
 		return nil, err
 	}
 	return ParseStreamChatMessageResponse(rsp)
+}
+
+// GetSurfaceImageWithResponse Read the local raster image owned by a saved result card
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/chat/surface-images/{messageId}/{blockId} (the `GetSurfaceImage` operationId).
+func (c *ClientWithResponses) GetSurfaceImageWithResponse(ctx context.Context, messageId string, blockId string, reqEditors ...RequestEditorFn) (*GetSurfaceImageResponse, error) {
+	rsp, err := c.GetSurfaceImage(ctx, messageId, blockId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetSurfaceImageResponse(rsp)
+}
+
+// ListConnectorSummariesWithResponse List registered connector names and enabled status
+//
+// Available to ordinary daemon clients under the existing daemon bind policy. Contains only app-level identity and enabled status. A connector is enabled when at least one connection is enabled under current lifecycle policy.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/connectors (the `ListConnectorSummaries` operationId).
+func (c *ClientWithResponses) ListConnectorSummariesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListConnectorSummariesResponse, error) {
+	rsp, err := c.ListConnectorSummaries(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListConnectorSummariesResponse(rsp)
+}
+
+// GetConnectorMobileAccessWithResponse Read this browser's approval and available activation offers
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/connectors/mobile-access (the `GetConnectorMobileAccess` operationId).
+func (c *ClientWithResponses) GetConnectorMobileAccessWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetConnectorMobileAccessResponse, error) {
+	rsp, err := c.GetConnectorMobileAccess(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetConnectorMobileAccessResponse(rsp)
+}
+
+// RequestConnectorMobileAccessWithResponse Request desktop approval for mobile connector activation
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/connectors/mobile-access (the `RequestConnectorMobileAccess` operationId).
+func (c *ClientWithResponses) RequestConnectorMobileAccessWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*RequestConnectorMobileAccessResponse, error) {
+	rsp, err := c.RequestConnectorMobileAccess(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRequestConnectorMobileAccessResponse(rsp)
+}
+
+// ActivateConnectorFromMobileWithBodyWithResponse Start an installed managed connector after desktop approval
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/connectors/mobile-access/{connection_id}/activate (the `ActivateConnectorFromMobile` operationId).
+func (c *ClientWithResponses) ActivateConnectorFromMobileWithBodyWithResponse(ctx context.Context, connectionId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ActivateConnectorFromMobileResponse, error) {
+	rsp, err := c.ActivateConnectorFromMobileWithBody(ctx, connectionId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseActivateConnectorFromMobileResponse(rsp)
+}
+
+// ActivateConnectorFromMobileWithResponse Start an installed managed connector after desktop approval
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/connectors/mobile-access/{connection_id}/activate (the `ActivateConnectorFromMobile` operationId).
+func (c *ClientWithResponses) ActivateConnectorFromMobileWithResponse(ctx context.Context, connectionId ConnectorWorkerId, body ActivateConnectorFromMobileJSONRequestBody, reqEditors ...RequestEditorFn) (*ActivateConnectorFromMobileResponse, error) {
+	rsp, err := c.ActivateConnectorFromMobile(ctx, connectionId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseActivateConnectorFromMobileResponse(rsp)
+}
+
+// GetConnectorEventWithResponse Read a connection-scoped event receipt
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/connectors/v1/events/{event_id} (the `GetConnectorEvent` operationId).
+func (c *ClientWithResponses) GetConnectorEventWithResponse(ctx context.Context, eventId ConnectorWorkerId, reqEditors ...RequestEditorFn) (*GetConnectorEventResponse, error) {
+	rsp, err := c.GetConnectorEvent(ctx, eventId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetConnectorEventResponse(rsp)
+}
+
+// PutConnectorEventWithBodyWithResponse Submit a normalized connector event
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/connectors/v1/events/{event_id} (the `PutConnectorEvent` operationId).
+func (c *ClientWithResponses) PutConnectorEventWithBodyWithResponse(ctx context.Context, eventId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutConnectorEventResponse, error) {
+	rsp, err := c.PutConnectorEventWithBody(ctx, eventId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutConnectorEventResponse(rsp)
+}
+
+// PutConnectorEventWithResponse Submit a normalized connector event
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/connectors/v1/events/{event_id} (the `PutConnectorEvent` operationId).
+func (c *ClientWithResponses) PutConnectorEventWithResponse(ctx context.Context, eventId ConnectorWorkerId, body PutConnectorEventJSONRequestBody, reqEditors ...RequestEditorFn) (*PutConnectorEventResponse, error) {
+	rsp, err := c.PutConnectorEvent(ctx, eventId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutConnectorEventResponse(rsp)
+}
+
+// ClaimConnectorJobWithBodyWithResponse Claim a reply or negotiated read action for execution, or a reply for reconciliation
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/connectors/v1/jobs/claim (the `ClaimConnectorJob` operationId).
+func (c *ClientWithResponses) ClaimConnectorJobWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ClaimConnectorJobResponse, error) {
+	rsp, err := c.ClaimConnectorJobWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseClaimConnectorJobResponse(rsp)
+}
+
+// ClaimConnectorJobWithResponse Claim a reply or negotiated read action for execution, or a reply for reconciliation
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/connectors/v1/jobs/claim (the `ClaimConnectorJob` operationId).
+func (c *ClientWithResponses) ClaimConnectorJobWithResponse(ctx context.Context, body ClaimConnectorJobJSONRequestBody, reqEditors ...RequestEditorFn) (*ClaimConnectorJobResponse, error) {
+	rsp, err := c.ClaimConnectorJob(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseClaimConnectorJobResponse(rsp)
+}
+
+// GetConnectorJobWithResponse Read the current reply job disposition
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/connectors/v1/jobs/{job_id} (the `GetConnectorJob` operationId).
+func (c *ClientWithResponses) GetConnectorJobWithResponse(ctx context.Context, jobId ConnectorWorkerId, reqEditors ...RequestEditorFn) (*GetConnectorJobResponse, error) {
+	rsp, err := c.GetConnectorJob(ctx, jobId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetConnectorJobResponse(rsp)
+}
+
+// BeginConnectorJobWithBodyWithResponse Acquire one durable authorization to begin a provider call
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/connectors/v1/jobs/{job_id}/begin (the `BeginConnectorJob` operationId).
+func (c *ClientWithResponses) BeginConnectorJobWithBodyWithResponse(ctx context.Context, jobId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*BeginConnectorJobResponse, error) {
+	rsp, err := c.BeginConnectorJobWithBody(ctx, jobId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseBeginConnectorJobResponse(rsp)
+}
+
+// BeginConnectorJobWithResponse Acquire one durable authorization to begin a provider call
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/connectors/v1/jobs/{job_id}/begin (the `BeginConnectorJob` operationId).
+func (c *ClientWithResponses) BeginConnectorJobWithResponse(ctx context.Context, jobId ConnectorWorkerId, body BeginConnectorJobJSONRequestBody, reqEditors ...RequestEditorFn) (*BeginConnectorJobResponse, error) {
+	rsp, err := c.BeginConnectorJob(ctx, jobId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseBeginConnectorJobResponse(rsp)
+}
+
+// PutConnectorJobReconciliationWithBodyWithResponse Commit an outcome lookup under a reconciliation lease
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/connectors/v1/jobs/{job_id}/reconciliation (the `PutConnectorJobReconciliation` operationId).
+func (c *ClientWithResponses) PutConnectorJobReconciliationWithBodyWithResponse(ctx context.Context, jobId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutConnectorJobReconciliationResponse, error) {
+	rsp, err := c.PutConnectorJobReconciliationWithBody(ctx, jobId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutConnectorJobReconciliationResponse(rsp)
+}
+
+// PutConnectorJobReconciliationWithResponse Commit an outcome lookup under a reconciliation lease
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/connectors/v1/jobs/{job_id}/reconciliation (the `PutConnectorJobReconciliation` operationId).
+func (c *ClientWithResponses) PutConnectorJobReconciliationWithResponse(ctx context.Context, jobId ConnectorWorkerId, body PutConnectorJobReconciliationJSONRequestBody, reqEditors ...RequestEditorFn) (*PutConnectorJobReconciliationResponse, error) {
+	rsp, err := c.PutConnectorJobReconciliation(ctx, jobId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutConnectorJobReconciliationResponse(rsp)
+}
+
+// PutConnectorJobResultWithBodyWithResponse Commit an execution attempt result
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/connectors/v1/jobs/{job_id}/result (the `PutConnectorJobResult` operationId).
+func (c *ClientWithResponses) PutConnectorJobResultWithBodyWithResponse(ctx context.Context, jobId ConnectorWorkerId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutConnectorJobResultResponse, error) {
+	rsp, err := c.PutConnectorJobResultWithBody(ctx, jobId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutConnectorJobResultResponse(rsp)
+}
+
+// PutConnectorJobResultWithResponse Commit an execution attempt result
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/connectors/v1/jobs/{job_id}/result (the `PutConnectorJobResult` operationId).
+func (c *ClientWithResponses) PutConnectorJobResultWithResponse(ctx context.Context, jobId ConnectorWorkerId, body PutConnectorJobResultJSONRequestBody, reqEditors ...RequestEditorFn) (*PutConnectorJobResultResponse, error) {
+	rsp, err := c.PutConnectorJobResult(ctx, jobId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutConnectorJobResultResponse(rsp)
+}
+
+// PutConnectorManifestWithBodyWithResponse Publish the authenticated worker's capabilities
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/connectors/v1/manifest (the `PutConnectorManifest` operationId).
+func (c *ClientWithResponses) PutConnectorManifestWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutConnectorManifestResponse, error) {
+	rsp, err := c.PutConnectorManifestWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutConnectorManifestResponse(rsp)
+}
+
+// PutConnectorManifestWithResponse Publish the authenticated worker's capabilities
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/connectors/v1/manifest (the `PutConnectorManifest` operationId).
+func (c *ClientWithResponses) PutConnectorManifestWithResponse(ctx context.Context, body PutConnectorManifestJSONRequestBody, reqEditors ...RequestEditorFn) (*PutConnectorManifestResponse, error) {
+	rsp, err := c.PutConnectorManifest(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutConnectorManifestResponse(rsp)
+}
+
+// GetConnectorSelfWithResponse Read the effective worker connection profile
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/connectors/v1/self (the `GetConnectorSelf` operationId).
+func (c *ClientWithResponses) GetConnectorSelfWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetConnectorSelfResponse, error) {
+	rsp, err := c.GetConnectorSelf(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetConnectorSelfResponse(rsp)
 }
 
 // GetDistillationWithResponse Current distillation settings (provider, model, prompt)
@@ -18950,6 +37244,32 @@ func (c *ClientWithResponses) CreateScheduleWithResponse(ctx context.Context, bo
 	return ParseCreateScheduleResponse(rsp)
 }
 
+// PreviewScheduleWithBodyWithResponse Preview the next fire of a schedule expression without saving it
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/schedules/preview (the `PreviewSchedule` operationId).
+func (c *ClientWithResponses) PreviewScheduleWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewScheduleResponse, error) {
+	rsp, err := c.PreviewScheduleWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewScheduleResponse(rsp)
+}
+
+// PreviewScheduleWithResponse Preview the next fire of a schedule expression without saving it
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/schedules/preview (the `PreviewSchedule` operationId).
+func (c *ClientWithResponses) PreviewScheduleWithResponse(ctx context.Context, body PreviewScheduleJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewScheduleResponse, error) {
+	rsp, err := c.PreviewSchedule(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewScheduleResponse(rsp)
+}
+
 // DeleteScheduleWithResponse Delete a schedule
 //
 // Returns a wrapper object for the known response body format(s).
@@ -19081,13 +37401,52 @@ func (c *ClientWithResponses) GetSessionWithResponse(ctx context.Context, sessio
 	return ParseGetSessionResponse(rsp)
 }
 
+// GetAttachmentSubmissionWithResponse Reconcile an attachment message or steering submission
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/sessions/{sessionId}/attachment-submissions/{submissionId} (the `GetAttachmentSubmission` operationId).
+func (c *ClientWithResponses) GetAttachmentSubmissionWithResponse(ctx context.Context, sessionId SessionId, submissionId string, reqEditors ...RequestEditorFn) (*GetAttachmentSubmissionResponse, error) {
+	rsp, err := c.GetAttachmentSubmission(ctx, sessionId, submissionId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAttachmentSubmissionResponse(rsp)
+}
+
+// StageChatAttachmentWithBodyWithResponse Stage a file for a chat message
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/sessions/{sessionId}/attachments (the `StageChatAttachment` operationId).
+func (c *ClientWithResponses) StageChatAttachmentWithBodyWithResponse(ctx context.Context, sessionId SessionId, params *StageChatAttachmentParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StageChatAttachmentResponse, error) {
+	rsp, err := c.StageChatAttachmentWithBody(ctx, sessionId, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStageChatAttachmentResponse(rsp)
+}
+
+// DownloadChatAttachmentWithResponse Download a saved chat attachment
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/sessions/{sessionId}/attachments/{attachmentId} (the `DownloadChatAttachment` operationId).
+func (c *ClientWithResponses) DownloadChatAttachmentWithResponse(ctx context.Context, sessionId SessionId, attachmentId string, reqEditors ...RequestEditorFn) (*DownloadChatAttachmentResponse, error) {
+	rsp, err := c.DownloadChatAttachment(ctx, sessionId, attachmentId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDownloadChatAttachmentResponse(rsp)
+}
+
 // CancelSessionWithResponse Cancel a session's active run
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /api/sessions/{sessionId}/cancel (the `CancelSession` operationId).
-func (c *ClientWithResponses) CancelSessionWithResponse(ctx context.Context, sessionId SessionId, reqEditors ...RequestEditorFn) (*CancelSessionResponse, error) {
-	rsp, err := c.CancelSession(ctx, sessionId, reqEditors...)
+func (c *ClientWithResponses) CancelSessionWithResponse(ctx context.Context, sessionId SessionId, params *CancelSessionParams, reqEditors ...RequestEditorFn) (*CancelSessionResponse, error) {
+	rsp, err := c.CancelSession(ctx, sessionId, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -19128,6 +37487,45 @@ func (c *ClientWithResponses) ContinueSessionWithResponse(ctx context.Context, s
 	return ParseContinueSessionResponse(rsp)
 }
 
+// GetSessionDraftWithResponse Read the locally saved conversation draft
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/sessions/{sessionId}/draft (the `GetSessionDraft` operationId).
+func (c *ClientWithResponses) GetSessionDraftWithResponse(ctx context.Context, sessionId SessionId, reqEditors ...RequestEditorFn) (*GetSessionDraftResponse, error) {
+	rsp, err := c.GetSessionDraft(ctx, sessionId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetSessionDraftResponse(rsp)
+}
+
+// PutSessionDraftWithBodyWithResponse Replace a conversation draft if its revision still matches
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/sessions/{sessionId}/draft (the `PutSessionDraft` operationId).
+func (c *ClientWithResponses) PutSessionDraftWithBodyWithResponse(ctx context.Context, sessionId SessionId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutSessionDraftResponse, error) {
+	rsp, err := c.PutSessionDraftWithBody(ctx, sessionId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutSessionDraftResponse(rsp)
+}
+
+// PutSessionDraftWithResponse Replace a conversation draft if its revision still matches
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/sessions/{sessionId}/draft (the `PutSessionDraft` operationId).
+func (c *ClientWithResponses) PutSessionDraftWithResponse(ctx context.Context, sessionId SessionId, body PutSessionDraftJSONRequestBody, reqEditors ...RequestEditorFn) (*PutSessionDraftResponse, error) {
+	rsp, err := c.PutSessionDraft(ctx, sessionId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutSessionDraftResponse(rsp)
+}
+
 // StreamSessionEventsWithResponse Stream the session's Timeline Tree events over SSE
 //
 // Server-Sent Events stream of timeline events for one session. Each
@@ -19153,6 +37551,57 @@ func (c *ClientWithResponses) StreamSessionEventsWithResponse(ctx context.Contex
 	return ParseStreamSessionEventsResponse(rsp)
 }
 
+// GetGoalSubmissionWithResponse Read an identified goal admission and its persisted outcome
+//
+// Only peers on the daemon host's loopback interface may call this operation.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/sessions/{sessionId}/goal-submissions/{submissionId} (the `GetGoalSubmission` operationId).
+func (c *ClientWithResponses) GetGoalSubmissionWithResponse(ctx context.Context, sessionId SessionId, submissionId string, reqEditors ...RequestEditorFn) (*GetGoalSubmissionResponse, error) {
+	rsp, err := c.GetGoalSubmission(ctx, sessionId, submissionId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetGoalSubmissionResponse(rsp)
+}
+
+// SubmitSessionGoalWithBodyWithResponse Submit or recover one identified goal in an existing research session
+//
+// The daemon owns accepted work after the client disconnects. Repeating
+// the same submission returns the original run. A reused identifier with
+// changed input or another active run in the session returns a conflict.
+// Only peers on the daemon host's loopback interface may call this operation.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/sessions/{sessionId}/goal-submissions/{submissionId} (the `SubmitSessionGoal` operationId).
+func (c *ClientWithResponses) SubmitSessionGoalWithBodyWithResponse(ctx context.Context, sessionId SessionId, submissionId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SubmitSessionGoalResponse, error) {
+	rsp, err := c.SubmitSessionGoalWithBody(ctx, sessionId, submissionId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSubmitSessionGoalResponse(rsp)
+}
+
+// SubmitSessionGoalWithResponse Submit or recover one identified goal in an existing research session
+//
+// The daemon owns accepted work after the client disconnects. Repeating
+// the same submission returns the original run. A reused identifier with
+// changed input or another active run in the session returns a conflict.
+// Only peers on the daemon host's loopback interface may call this operation.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/sessions/{sessionId}/goal-submissions/{submissionId} (the `SubmitSessionGoal` operationId).
+func (c *ClientWithResponses) SubmitSessionGoalWithResponse(ctx context.Context, sessionId SessionId, submissionId string, body SubmitSessionGoalJSONRequestBody, reqEditors ...RequestEditorFn) (*SubmitSessionGoalResponse, error) {
+	rsp, err := c.SubmitSessionGoal(ctx, sessionId, submissionId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSubmitSessionGoalResponse(rsp)
+}
+
 // LeaveWardWithResponse Leave the session's ward (clear the binding)
 //
 // Clears the session's ward binding: the session stays a
@@ -19171,6 +37620,47 @@ func (c *ClientWithResponses) LeaveWardWithResponse(ctx context.Context, session
 		return nil, err
 	}
 	return ParseLeaveWardResponse(rsp)
+}
+
+// StartMessageSpeechWithBodyWithResponse Read a saved assistant response aloud
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/sessions/{sessionId}/messages/{messageId}/speech (the `StartMessageSpeech` operationId).
+func (c *ClientWithResponses) StartMessageSpeechWithBodyWithResponse(ctx context.Context, sessionId SessionId, messageId Id, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartMessageSpeechResponse, error) {
+	rsp, err := c.StartMessageSpeechWithBody(ctx, sessionId, messageId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartMessageSpeechResponse(rsp)
+}
+
+// StartMessageSpeechWithResponse Read a saved assistant response aloud
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/sessions/{sessionId}/messages/{messageId}/speech (the `StartMessageSpeech` operationId).
+func (c *ClientWithResponses) StartMessageSpeechWithResponse(ctx context.Context, sessionId SessionId, messageId Id, body StartMessageSpeechJSONRequestBody, reqEditors ...RequestEditorFn) (*StartMessageSpeechResponse, error) {
+	rsp, err := c.StartMessageSpeech(ctx, sessionId, messageId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartMessageSpeechResponse(rsp)
+}
+
+// SaveSessionOutputWithResponse Save a stored result card to its conversation's ward
+//
+// Explicit user action. Writes a new, immutable JSON file inside the registered ward. A retry of the same result returns its existing path. Existing unrelated files are never overwritten.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/sessions/{sessionId}/outputs/{messageId}/save (the `SaveSessionOutput` operationId).
+func (c *ClientWithResponses) SaveSessionOutputWithResponse(ctx context.Context, sessionId SessionId, messageId Id, reqEditors ...RequestEditorFn) (*SaveSessionOutputResponse, error) {
+	rsp, err := c.SaveSessionOutput(ctx, sessionId, messageId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSaveSessionOutputResponse(rsp)
 }
 
 // ResumeSessionWithBodyWithResponse Resume a waiting session with user input
@@ -19246,6 +37736,21 @@ func (c *ClientWithResponses) SteerSessionWithResponse(ctx context.Context, sess
 		return nil, err
 	}
 	return ParseSteerSessionResponse(rsp)
+}
+
+// WithdrawSteeringWithResponse Withdraw an instruction still queued before its model call
+//
+// Only a text instruction still in the live engine queue can be withdrawn. An instruction already taken for delivery cannot be withdrawn.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/sessions/{sessionId}/steer/{submissionId} (the `WithdrawSteering` operationId).
+func (c *ClientWithResponses) WithdrawSteeringWithResponse(ctx context.Context, sessionId SessionId, submissionId Id, reqEditors ...RequestEditorFn) (*WithdrawSteeringResponse, error) {
+	rsp, err := c.WithdrawSteering(ctx, sessionId, submissionId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseWithdrawSteeringResponse(rsp)
 }
 
 // RetrySynthesisWithBodyWithResponse Start a tool-free synthesis attempt from approved saved evidence
@@ -19573,6 +38078,201 @@ func (c *ClientWithResponses) UpdateSkillWithResponse(ctx context.Context, name 
 	return ParseUpdateSkillResponse(rsp)
 }
 
+// SetSpeechDefaultWithBodyWithResponse Select the default local speech profile
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/speech/default (the `SetSpeechDefault` operationId).
+func (c *ClientWithResponses) SetSpeechDefaultWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetSpeechDefaultResponse, error) {
+	rsp, err := c.SetSpeechDefaultWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetSpeechDefaultResponse(rsp)
+}
+
+// SetSpeechDefaultWithResponse Select the default local speech profile
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/speech/default (the `SetSpeechDefault` operationId).
+func (c *ClientWithResponses) SetSpeechDefaultWithResponse(ctx context.Context, body SetSpeechDefaultJSONRequestBody, reqEditors ...RequestEditorFn) (*SetSpeechDefaultResponse, error) {
+	rsp, err := c.SetSpeechDefault(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetSpeechDefaultResponse(rsp)
+}
+
+// CancelSpeechJobWithResponse Cancel and release a speech job
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/speech/jobs/{jobId} (the `CancelSpeechJob` operationId).
+func (c *ClientWithResponses) CancelSpeechJobWithResponse(ctx context.Context, jobId string, params *CancelSpeechJobParams, reqEditors ...RequestEditorFn) (*CancelSpeechJobResponse, error) {
+	rsp, err := c.CancelSpeechJob(ctx, jobId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCancelSpeechJobResponse(rsp)
+}
+
+// GetSpeechJobWithResponse Read the current generation state
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/speech/jobs/{jobId} (the `GetSpeechJob` operationId).
+func (c *ClientWithResponses) GetSpeechJobWithResponse(ctx context.Context, jobId string, params *GetSpeechJobParams, reqEditors ...RequestEditorFn) (*GetSpeechJobResponse, error) {
+	rsp, err := c.GetSpeechJob(ctx, jobId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetSpeechJobResponse(rsp)
+}
+
+// GetSpeechSegmentWithResponse Read one completed speech audio segment
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/speech/jobs/{jobId}/segments/{segment} (the `GetSpeechSegment` operationId).
+func (c *ClientWithResponses) GetSpeechSegmentWithResponse(ctx context.Context, jobId string, segment int, params *GetSpeechSegmentParams, reqEditors ...RequestEditorFn) (*GetSpeechSegmentResponse, error) {
+	rsp, err := c.GetSpeechSegment(ctx, jobId, segment, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetSpeechSegmentResponse(rsp)
+}
+
+// PreviewSpeechWithBodyWithResponse Generate a fixed local voice sample
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/speech/preview (the `PreviewSpeech` operationId).
+func (c *ClientWithResponses) PreviewSpeechWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewSpeechResponse, error) {
+	rsp, err := c.PreviewSpeechWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewSpeechResponse(rsp)
+}
+
+// PreviewSpeechWithResponse Generate a fixed local voice sample
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/speech/preview (the `PreviewSpeech` operationId).
+func (c *ClientWithResponses) PreviewSpeechWithResponse(ctx context.Context, body PreviewSpeechJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewSpeechResponse, error) {
+	rsp, err := c.PreviewSpeech(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewSpeechResponse(rsp)
+}
+
+// RegisterSpeechProfileWithBodyWithResponse Register an operator-provided local model profile
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/speech/profiles (the `RegisterSpeechProfile` operationId).
+func (c *ClientWithResponses) RegisterSpeechProfileWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RegisterSpeechProfileResponse, error) {
+	rsp, err := c.RegisterSpeechProfileWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRegisterSpeechProfileResponse(rsp)
+}
+
+// RegisterSpeechProfileWithResponse Register an operator-provided local model profile
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/speech/profiles (the `RegisterSpeechProfile` operationId).
+func (c *ClientWithResponses) RegisterSpeechProfileWithResponse(ctx context.Context, body RegisterSpeechProfileJSONRequestBody, reqEditors ...RequestEditorFn) (*RegisterSpeechProfileResponse, error) {
+	rsp, err := c.RegisterSpeechProfile(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRegisterSpeechProfileResponse(rsp)
+}
+
+// GetSpeechStatusWithResponse List local speech profiles and selected default
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/speech/status (the `GetSpeechStatus` operationId).
+func (c *ClientWithResponses) GetSpeechStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSpeechStatusResponse, error) {
+	rsp, err := c.GetSpeechStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetSpeechStatusResponse(rsp)
+}
+
+// ListComponentLayoutsWithResponse List reusable layouts and eligible agents
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/ui/components (the `ListComponentLayouts` operationId).
+func (c *ClientWithResponses) ListComponentLayoutsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListComponentLayoutsResponse, error) {
+	rsp, err := c.ListComponentLayouts(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListComponentLayoutsResponse(rsp)
+}
+
+// MutateComponentLayoutWithBodyWithResponse Save, publish or retire a reusable layout
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/ui/components (the `MutateComponentLayout` operationId).
+func (c *ClientWithResponses) MutateComponentLayoutWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MutateComponentLayoutResponse, error) {
+	rsp, err := c.MutateComponentLayoutWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMutateComponentLayoutResponse(rsp)
+}
+
+// MutateComponentLayoutWithResponse Save, publish or retire a reusable layout
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/ui/components (the `MutateComponentLayout` operationId).
+func (c *ClientWithResponses) MutateComponentLayoutWithResponse(ctx context.Context, body MutateComponentLayoutJSONRequestBody, reqEditors ...RequestEditorFn) (*MutateComponentLayoutResponse, error) {
+	rsp, err := c.MutateComponentLayout(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMutateComponentLayoutResponse(rsp)
+}
+
+// PreviewComponentLayoutWithBodyWithResponse Compile a draft with sample values locally
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/ui/components/preview (the `PreviewComponentLayout` operationId).
+func (c *ClientWithResponses) PreviewComponentLayoutWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewComponentLayoutResponse, error) {
+	rsp, err := c.PreviewComponentLayoutWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewComponentLayoutResponse(rsp)
+}
+
+// PreviewComponentLayoutWithResponse Compile a draft with sample values locally
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/ui/components/preview (the `PreviewComponentLayout` operationId).
+func (c *ClientWithResponses) PreviewComponentLayoutWithResponse(ctx context.Context, body PreviewComponentLayoutJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewComponentLayoutResponse, error) {
+	rsp, err := c.PreviewComponentLayout(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewComponentLayoutResponse(rsp)
+}
+
 // GetUiPreferencesWithResponse The shell's stored layout and appearance preferences, with the write epoch reserved for this page (absent file = no preferences)
 //
 // Returns a wrapper object for the known response body format(s).
@@ -19897,6 +38597,1917 @@ func (c *ClientWithResponses) ListOpenAiModelsWithResponse(ctx context.Context, 
 	return ParseListOpenAiModelsResponse(rsp)
 }
 
+// ParseListConnectorInventoryResponse parses an HTTP response from a ListConnectorInventoryWithResponse call
+func ParseListConnectorInventoryResponse(rsp *http.Response) (*ListConnectorInventoryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListConnectorInventoryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectorInventory
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetConnectorAppAssociationResponse parses an HTTP response from a GetConnectorAppAssociationWithResponse call
+func ParseGetConnectorAppAssociationResponse(rsp *http.Response) (*GetConnectorAppAssociationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetConnectorAppAssociationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectorAppAssociation
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateConnectorConnectionResponse parses an HTTP response from a CreateConnectorConnectionWithResponse call
+func ParseCreateConnectorConnectionResponse(rsp *http.Response) (*CreateConnectorConnectionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateConnectorConnectionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectorAppAssociation
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListConnectorVersionsResponse parses an HTTP response from a ListConnectorVersionsWithResponse call
+func ParseListConnectorVersionsResponse(rsp *http.Response) (*ListConnectorVersionsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListConnectorVersionsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectorVersions
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRemoveInactiveConnectorVersionResponse parses an HTTP response from a RemoveInactiveConnectorVersionWithResponse call
+func ParseRemoveInactiveConnectorVersionResponse(rsp *http.Response) (*RemoveInactiveConnectorVersionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RemoveInactiveConnectorVersionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectorVersions
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReviewInstalledConnectorVersionResponse parses an HTTP response from a ReviewInstalledConnectorVersionWithResponse call
+func ParseReviewInstalledConnectorVersionResponse(rsp *http.Response) (*ReviewInstalledConnectorVersionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReviewInstalledConnectorVersionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectorPackageReview
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseActivateConnectorResponse parses an HTTP response from a ActivateConnectorWithResponse call
+func ParseActivateConnectorResponse(rsp *http.Response) (*ActivateConnectorResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ActivateConnectorResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetConnectorAssociationResponse parses an HTTP response from a GetConnectorAssociationWithResponse call
+func ParseGetConnectorAssociationResponse(rsp *http.Response) (*GetConnectorAssociationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetConnectorAssociationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectorAssociationView
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseApplyConnectorAssociationResponse parses an HTTP response from a ApplyConnectorAssociationWithResponse call
+func ParseApplyConnectorAssociationResponse(rsp *http.Response) (*ApplyConnectorAssociationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ApplyConnectorAssociationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectorAssociationView
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePreviewConnectorAssociationResponse parses an HTTP response from a PreviewConnectorAssociationWithResponse call
+func ParsePreviewConnectorAssociationResponse(rsp *http.Response) (*PreviewConnectorAssociationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PreviewConnectorAssociationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectorAssociationEdit
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRetryConnectorStartupResponse parses an HTTP response from a RetryConnectorStartupWithResponse call
+func ParseRetryConnectorStartupResponse(rsp *http.Response) (*RetryConnectorStartupResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RetryConnectorStartupResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetConnectorStartupPolicyResponse parses an HTTP response from a SetConnectorStartupPolicyWithResponse call
+func ParseSetConnectorStartupPolicyResponse(rsp *http.Response) (*SetConnectorStartupPolicyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetConnectorStartupPolicyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseOpenConnectorDesktopSessionResponse parses an HTTP response from a OpenConnectorDesktopSessionWithResponse call
+func ParseOpenConnectorDesktopSessionResponse(rsp *http.Response) (*OpenConnectorDesktopSessionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &OpenConnectorDesktopSessionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectorDesktopSession
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetConnectorLifecycleResponse parses an HTTP response from a GetConnectorLifecycleWithResponse call
+func ParseGetConnectorLifecycleResponse(rsp *http.Response) (*GetConnectorLifecycleResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetConnectorLifecycleResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectorLifecycleOperation
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseApplyConnectorLifecycleResponse parses an HTTP response from a ApplyConnectorLifecycleWithResponse call
+func ParseApplyConnectorLifecycleResponse(rsp *http.Response) (*ApplyConnectorLifecycleResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ApplyConnectorLifecycleResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectorLifecycleOperation
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSettleConnectorLifecycleOutcomeResponse parses an HTTP response from a SettleConnectorLifecycleOutcomeWithResponse call
+func ParseSettleConnectorLifecycleOutcomeResponse(rsp *http.Response) (*SettleConnectorLifecycleOutcomeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SettleConnectorLifecycleOutcomeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectorLifecycleOperation
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePreviewConnectorLifecycleResponse parses an HTTP response from a PreviewConnectorLifecycleWithResponse call
+func ParsePreviewConnectorLifecycleResponse(rsp *http.Response) (*PreviewConnectorLifecycleResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PreviewConnectorLifecycleResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectorLifecyclePreview
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetConnectorMobileApprovalResponse parses an HTTP response from a GetConnectorMobileApprovalWithResponse call
+func ParseGetConnectorMobileApprovalResponse(rsp *http.Response) (*GetConnectorMobileApprovalResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetConnectorMobileApprovalResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectorMobileApproval
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDecideConnectorMobileApprovalResponse parses an HTTP response from a DecideConnectorMobileApprovalWithResponse call
+func ParseDecideConnectorMobileApprovalResponse(rsp *http.Response) (*DecideConnectorMobileApprovalResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DecideConnectorMobileApprovalResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectorMobileApproval
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReviewConnectorPackageResponse parses an HTTP response from a ReviewConnectorPackageWithResponse call
+func ParseReviewConnectorPackageResponse(rsp *http.Response) (*ReviewConnectorPackageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReviewConnectorPackageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectorPackageReview
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReviewConnectorArchiveResponse parses an HTTP response from a ReviewConnectorArchiveWithResponse call
+func ParseReviewConnectorArchiveResponse(rsp *http.Response) (*ReviewConnectorArchiveResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReviewConnectorArchiveResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectorPackageReview
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseInstallConnectorPackageResponse parses an HTTP response from a InstallConnectorPackageWithResponse call
+func ParseInstallConnectorPackageResponse(rsp *http.Response) (*InstallConnectorPackageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &InstallConnectorPackageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectorPackageReview
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCompleteConnectorOAuthResponse parses an HTTP response from a CompleteConnectorOAuthWithResponse call
+func ParseCompleteConnectorOAuthResponse(rsp *http.Response) (*CompleteConnectorOAuthResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CompleteConnectorOAuthResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectorSetupView
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRefreshConnectorOAuthResponse parses an HTTP response from a RefreshConnectorOAuthWithResponse call
+func ParseRefreshConnectorOAuthResponse(rsp *http.Response) (*RefreshConnectorOAuthResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RefreshConnectorOAuthResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectorSetupView
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRevokeConnectorOAuthResponse parses an HTTP response from a RevokeConnectorOAuthWithResponse call
+func ParseRevokeConnectorOAuthResponse(rsp *http.Response) (*RevokeConnectorOAuthResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RevokeConnectorOAuthResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectorSetupView
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseStartConnectorOAuthResponse parses an HTTP response from a StartConnectorOAuthWithResponse call
+func ParseStartConnectorOAuthResponse(rsp *http.Response) (*StartConnectorOAuthResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartConnectorOAuthResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectorOAuthStart
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetConnectorSetupResponse parses an HTTP response from a GetConnectorSetupWithResponse call
+func ParseGetConnectorSetupResponse(rsp *http.Response) (*GetConnectorSetupResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetConnectorSetupResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectorSetupView
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutConnectorSetupResponse parses an HTTP response from a PutConnectorSetupWithResponse call
+func ParsePutConnectorSetupResponse(rsp *http.Response) (*PutConnectorSetupResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutConnectorSetupResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectorSetupView
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutConnectorSetupSecretResponse parses an HTTP response from a PutConnectorSetupSecretWithResponse call
+func ParsePutConnectorSetupSecretResponse(rsp *http.Response) (*PutConnectorSetupSecretResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutConnectorSetupSecretResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectorSetupView
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseShutdownDaemonResponse parses an HTTP response from a ShutdownDaemonWithResponse call
 func ParseShutdownDaemonResponse(rsp *http.Response) (*ShutdownDaemonResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -20058,6 +40669,53 @@ func ParseDraftAgentInstructionsResponse(rsp *http.Response) (*DraftAgentInstruc
 			return nil, err
 		}
 		response.JSON502 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePreviewAgentPromptResponse parses an HTTP response from a PreviewAgentPromptWithResponse call
+func ParsePreviewAgentPromptResponse(rsp *http.Response) (*PreviewAgentPromptResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PreviewAgentPromptResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AgentPromptPreview
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	}
 
@@ -20288,6 +40946,679 @@ func ParseUpdateAgentResponse(rsp *http.Response) (*UpdateAgentResponse, error) 
 	return response, nil
 }
 
+// ParseListArtifactsResponse parses an HTTP response from a ListArtifactsWithResponse call
+func ParseListArtifactsResponse(rsp *http.Response) (*ListArtifactsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListArtifactsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []Artifact
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCloseArtifactInteractiveResponse parses an HTTP response from a CloseArtifactInteractiveWithResponse call
+func ParseCloseArtifactInteractiveResponse(rsp *http.Response) (*CloseArtifactInteractiveResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CloseArtifactInteractiveResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseGetArtifactInteractiveFrameResponse parses an HTTP response from a GetArtifactInteractiveFrameWithResponse call
+func ParseGetArtifactInteractiveFrameResponse(rsp *http.Response) (*GetArtifactInteractiveFrameResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetArtifactInteractiveFrameResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseInputArtifactInteractiveResponse parses an HTTP response from a InputArtifactInteractiveWithResponse call
+func ParseInputArtifactInteractiveResponse(rsp *http.Response) (*InputArtifactInteractiveResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &InputArtifactInteractiveResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseGetArtifactSettingsResponse parses an HTTP response from a GetArtifactSettingsWithResponse call
+func ParseGetArtifactSettingsResponse(rsp *http.Response) (*GetArtifactSettingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetArtifactSettingsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ArtifactSettings
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutArtifactSettingsResponse parses an HTTP response from a PutArtifactSettingsWithResponse call
+func ParsePutArtifactSettingsResponse(rsp *http.Response) (*PutArtifactSettingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutArtifactSettingsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ArtifactSettings
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteArtifactResponse parses an HTTP response from a DeleteArtifactWithResponse call
+func ParseDeleteArtifactResponse(rsp *http.Response) (*DeleteArtifactResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteArtifactResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetArtifactResponse parses an HTTP response from a GetArtifactWithResponse call
+func ParseGetArtifactResponse(rsp *http.Response) (*GetArtifactResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetArtifactResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Artifact
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetCurrentArtifactContentResponse parses an HTTP response from a GetCurrentArtifactContentWithResponse call
+func ParseGetCurrentArtifactContentResponse(rsp *http.Response) (*GetCurrentArtifactContentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetCurrentArtifactContentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 307:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseHeadCurrentArtifactContentResponse parses an HTTP response from a HeadCurrentArtifactContentWithResponse call
+func ParseHeadCurrentArtifactContentResponse(rsp *http.Response) (*HeadCurrentArtifactContentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &HeadCurrentArtifactContentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 307:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetArtifactPublicationResponse parses an HTTP response from a SetArtifactPublicationWithResponse call
+func ParseSetArtifactPublicationResponse(rsp *http.Response) (*SetArtifactPublicationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetArtifactPublicationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Artifact
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetArtifactContentResponse parses an HTTP response from a GetArtifactContentWithResponse call
+func ParseGetArtifactContentResponse(rsp *http.Response) (*GetArtifactContentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetArtifactContentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 206:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseHeadArtifactContentResponse parses an HTTP response from a HeadArtifactContentWithResponse call
+func ParseHeadArtifactContentResponse(rsp *http.Response) (*HeadArtifactContentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &HeadArtifactContentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseStartArtifactInteractiveResponse parses an HTTP response from a StartArtifactInteractiveWithResponse call
+func ParseStartArtifactInteractiveResponse(rsp *http.Response) (*StartArtifactInteractiveResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartArtifactInteractiveResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest ArtifactInteractiveSession
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
+// ParseGetArtifactOfficePreviewResponse parses an HTTP response from a GetArtifactOfficePreviewWithResponse call
+func ParseGetArtifactOfficePreviewResponse(rsp *http.Response) (*GetArtifactOfficePreviewResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetArtifactOfficePreviewResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseListArtifactSharesResponse parses an HTTP response from a ListArtifactSharesWithResponse call
+func ParseListArtifactSharesResponse(rsp *http.Response) (*ListArtifactSharesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListArtifactSharesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []ArtifactShare
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateArtifactShareResponse parses an HTTP response from a CreateArtifactShareWithResponse call
+func ParseCreateArtifactShareResponse(rsp *http.Response) (*CreateArtifactShareResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateArtifactShareResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest ArtifactShareReceipt
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
+// ParseRevokeArtifactShareResponse parses an HTTP response from a RevokeArtifactShareWithResponse call
+func ParseRevokeArtifactShareResponse(rsp *http.Response) (*RevokeArtifactShareResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RevokeArtifactShareResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseGetChatAttachmentLimitsResponse parses an HTTP response from a GetChatAttachmentLimitsWithResponse call
+func ParseGetChatAttachmentLimitsResponse(rsp *http.Response) (*GetChatAttachmentLimitsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetChatAttachmentLimitsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ChatAttachmentLimits
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseClearChatResponse parses an HTTP response from a ClearChatWithResponse call
 func ParseClearChatResponse(rsp *http.Response) (*ClearChatResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -20413,6 +41744,13 @@ func ParseSendChatMessageResponse(rsp *http.Response) (*SendChatMessageResponse,
 		}
 		response.JSON409 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON413 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
 		var dest ChatExchangeFailure
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -20467,6 +41805,990 @@ func ParseStreamChatMessageResponse(rsp *http.Response) (*StreamChatMessageRespo
 		}
 		response.JSON502 = &dest
 
+	}
+
+	return response, nil
+}
+
+// ParseGetSurfaceImageResponse parses an HTTP response from a GetSurfaceImageWithResponse call
+func ParseGetSurfaceImageResponse(rsp *http.Response) (*GetSurfaceImageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetSurfaceImageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListConnectorSummariesResponse parses an HTTP response from a ListConnectorSummariesWithResponse call
+func ParseListConnectorSummariesResponse(rsp *http.Response) (*ListConnectorSummariesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListConnectorSummariesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectorSummaryList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetConnectorMobileAccessResponse parses an HTTP response from a GetConnectorMobileAccessWithResponse call
+func ParseGetConnectorMobileAccessResponse(rsp *http.Response) (*GetConnectorMobileAccessResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetConnectorMobileAccessResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectorMobileView
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRequestConnectorMobileAccessResponse parses an HTTP response from a RequestConnectorMobileAccessWithResponse call
+func ParseRequestConnectorMobileAccessResponse(rsp *http.Response) (*RequestConnectorMobileAccessResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RequestConnectorMobileAccessResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectorMobileRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseActivateConnectorFromMobileResponse parses an HTTP response from a ActivateConnectorFromMobileWithResponse call
+func ParseActivateConnectorFromMobileResponse(rsp *http.Response) (*ActivateConnectorFromMobileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ActivateConnectorFromMobileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetConnectorEventResponse parses an HTTP response from a GetConnectorEventWithResponse call
+func ParseGetConnectorEventResponse(rsp *http.Response) (*GetConnectorEventResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetConnectorEventResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectorWorkerReceipt
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ConnectorWorkerUnauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 401:
+		var headers GetConnectorEventResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = value
+		}
+		response.Headers401 = &headers
+	}
+
+	return response, nil
+}
+
+// ParsePutConnectorEventResponse parses an HTTP response from a PutConnectorEventWithResponse call
+func ParsePutConnectorEventResponse(rsp *http.Response) (*PutConnectorEventResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutConnectorEventResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectorWorkerReceipt
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest ConnectorWorkerReceipt
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ConnectorWorkerUnauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 401:
+		var headers PutConnectorEventResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = value
+		}
+		response.Headers401 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseClaimConnectorJobResponse parses an HTTP response from a ClaimConnectorJobWithResponse call
+func ParseClaimConnectorJobResponse(rsp *http.Response) (*ClaimConnectorJobResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ClaimConnectorJobResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectorWorkerClaimedJob
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ConnectorWorkerUnauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 401:
+		var headers ClaimConnectorJobResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = value
+		}
+		response.Headers401 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetConnectorJobResponse parses an HTTP response from a GetConnectorJobWithResponse call
+func ParseGetConnectorJobResponse(rsp *http.Response) (*GetConnectorJobResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetConnectorJobResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectorWorkerJobStatus
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ConnectorWorkerUnauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 401:
+		var headers GetConnectorJobResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = value
+		}
+		response.Headers401 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseBeginConnectorJobResponse parses an HTTP response from a BeginConnectorJobWithResponse call
+func ParseBeginConnectorJobResponse(rsp *http.Response) (*BeginConnectorJobResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &BeginConnectorJobResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectorWorkerBeginAck
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ConnectorWorkerUnauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 401:
+		var headers BeginConnectorJobResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = value
+		}
+		response.Headers401 = &headers
+	}
+
+	return response, nil
+}
+
+// ParsePutConnectorJobReconciliationResponse parses an HTTP response from a PutConnectorJobReconciliationWithResponse call
+func ParsePutConnectorJobReconciliationResponse(rsp *http.Response) (*PutConnectorJobReconciliationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutConnectorJobReconciliationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectorWorkerJobStatus
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ConnectorWorkerUnauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 401:
+		var headers PutConnectorJobReconciliationResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = value
+		}
+		response.Headers401 = &headers
+	}
+
+	return response, nil
+}
+
+// ParsePutConnectorJobResultResponse parses an HTTP response from a PutConnectorJobResultWithResponse call
+func ParsePutConnectorJobResultResponse(rsp *http.Response) (*PutConnectorJobResultResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutConnectorJobResultResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectorWorkerJobStatus
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ConnectorWorkerUnauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 401:
+		var headers PutConnectorJobResultResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = value
+		}
+		response.Headers401 = &headers
+	}
+
+	return response, nil
+}
+
+// ParsePutConnectorManifestResponse parses an HTTP response from a PutConnectorManifestWithResponse call
+func ParsePutConnectorManifestResponse(rsp *http.Response) (*PutConnectorManifestResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutConnectorManifestResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectorWorkerCapabilities
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ConnectorWorkerUnauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 401:
+		var headers PutConnectorManifestResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = value
+		}
+		response.Headers401 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetConnectorSelfResponse parses an HTTP response from a GetConnectorSelfWithResponse call
+func ParseGetConnectorSelfResponse(rsp *http.Response) (*GetConnectorSelfResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetConnectorSelfResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectorWorkerSelf
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ConnectorWorkerUnauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ConnectorWorkerProblem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 401:
+		var headers GetConnectorSelfResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = value
+		}
+		response.Headers401 = &headers
 	}
 
 	return response, nil
@@ -21923,6 +44245,39 @@ func ParseCreateScheduleResponse(rsp *http.Response) (*CreateScheduleResponse, e
 	return response, nil
 }
 
+// ParsePreviewScheduleResponse parses an HTTP response from a PreviewScheduleWithResponse call
+func ParsePreviewScheduleResponse(rsp *http.Response) (*PreviewScheduleResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PreviewScheduleResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SchedulePreview
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseDeleteScheduleResponse parses an HTTP response from a DeleteScheduleWithResponse call
 func ParseDeleteScheduleResponse(rsp *http.Response) (*DeleteScheduleResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -22206,6 +44561,112 @@ func ParseGetSessionResponse(rsp *http.Response) (*GetSessionResponse, error) {
 	return response, nil
 }
 
+// ParseGetAttachmentSubmissionResponse parses an HTTP response from a GetAttachmentSubmissionWithResponse call
+func ParseGetAttachmentSubmissionResponse(rsp *http.Response) (*GetAttachmentSubmissionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAttachmentSubmissionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AttachmentSubmission
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseStageChatAttachmentResponse parses an HTTP response from a StageChatAttachmentWithResponse call
+func ParseStageChatAttachmentResponse(rsp *http.Response) (*StageChatAttachmentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StageChatAttachmentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest ChatAttachment
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON413 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDownloadChatAttachmentResponse parses an HTTP response from a DownloadChatAttachmentWithResponse call
+func ParseDownloadChatAttachmentResponse(rsp *http.Response) (*DownloadChatAttachmentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DownloadChatAttachmentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseCancelSessionResponse parses an HTTP response from a CancelSessionWithResponse call
 func ParseCancelSessionResponse(rsp *http.Response) (*CancelSessionResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -22240,6 +44701,13 @@ func ParseCancelSessionResponse(rsp *http.Response) (*CancelSessionResponse, err
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	}
 
@@ -22289,6 +44757,86 @@ func ParseContinueSessionResponse(rsp *http.Response) (*ContinueSessionResponse,
 	return response, nil
 }
 
+// ParseGetSessionDraftResponse parses an HTTP response from a GetSessionDraftWithResponse call
+func ParseGetSessionDraftResponse(rsp *http.Response) (*GetSessionDraftResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetSessionDraftResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SessionDraft
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutSessionDraftResponse parses an HTTP response from a PutSessionDraftWithResponse call
+func ParsePutSessionDraftResponse(rsp *http.Response) (*PutSessionDraftResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutSessionDraftResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SessionDraft
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseStreamSessionEventsResponse parses an HTTP response from a StreamSessionEventsWithResponse call
 func ParseStreamSessionEventsResponse(rsp *http.Response) (*StreamSessionEventsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -22316,6 +44864,128 @@ func ParseStreamSessionEventsResponse(rsp *http.Response) (*StreamSessionEventsR
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetGoalSubmissionResponse parses an HTTP response from a GetGoalSubmissionWithResponse call
+func ParseGetGoalSubmissionResponse(rsp *http.Response) (*GetGoalSubmissionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetGoalSubmissionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest GoalSubmission
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSubmitSessionGoalResponse parses an HTTP response from a SubmitSessionGoalWithResponse call
+func ParseSubmitSessionGoalResponse(rsp *http.Response) (*SubmitSessionGoalResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SubmitSessionGoalResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest GoalSubmission
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 
@@ -22359,6 +45029,97 @@ func ParseLeaveWardResponse(rsp *http.Response) (*LeaveWardResponse, error) {
 			return nil, err
 		}
 		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseStartMessageSpeechResponse parses an HTTP response from a StartMessageSpeechWithResponse call
+func ParseStartMessageSpeechResponse(rsp *http.Response) (*StartMessageSpeechResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartMessageSpeechResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest SpeechJob
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 429:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
+// ParseSaveSessionOutputResponse parses an HTTP response from a SaveSessionOutputWithResponse call
+func ParseSaveSessionOutputResponse(rsp *http.Response) (*SaveSessionOutputResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SaveSessionOutputResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			Path string `json:"path"`
+		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case rsp.StatusCode == 503:
+		break // No content-type
 
 	}
 
@@ -22493,6 +45254,45 @@ func ParseSteerSessionResponse(rsp *http.Response) (*SteerSessionResponse, error
 			return nil, err
 		}
 		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON413 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseWithdrawSteeringResponse parses an HTTP response from a WithdrawSteeringWithResponse call
+func ParseWithdrawSteeringResponse(rsp *http.Response) (*WithdrawSteeringResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &WithdrawSteeringResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case rsp.StatusCode == 503:
+		break // No content-type
 
 	}
 
@@ -22950,6 +45750,361 @@ func ParseUpdateSkillResponse(rsp *http.Response) (*UpdateSkillResponse, error) 
 			return nil, err
 		}
 		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetSpeechDefaultResponse parses an HTTP response from a SetSpeechDefaultWithResponse call
+func ParseSetSpeechDefaultResponse(rsp *http.Response) (*SetSpeechDefaultResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetSpeechDefaultResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SpeechStatus
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
+// ParseCancelSpeechJobResponse parses an HTTP response from a CancelSpeechJobWithResponse call
+func ParseCancelSpeechJobResponse(rsp *http.Response) (*CancelSpeechJobResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CancelSpeechJobResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetSpeechJobResponse parses an HTTP response from a GetSpeechJobWithResponse call
+func ParseGetSpeechJobResponse(rsp *http.Response) (*GetSpeechJobResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetSpeechJobResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SpeechJob
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetSpeechSegmentResponse parses an HTTP response from a GetSpeechSegmentWithResponse call
+func ParseGetSpeechSegmentResponse(rsp *http.Response) (*GetSpeechSegmentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetSpeechSegmentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePreviewSpeechResponse parses an HTTP response from a PreviewSpeechWithResponse call
+func ParsePreviewSpeechResponse(rsp *http.Response) (*PreviewSpeechResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PreviewSpeechResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest SpeechJob
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case rsp.StatusCode == 429:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
+// ParseRegisterSpeechProfileResponse parses an HTTP response from a RegisterSpeechProfileWithResponse call
+func ParseRegisterSpeechProfileResponse(rsp *http.Response) (*RegisterSpeechProfileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RegisterSpeechProfileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SpeechStatus
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetSpeechStatusResponse parses an HTTP response from a GetSpeechStatusWithResponse call
+func ParseGetSpeechStatusResponse(rsp *http.Response) (*GetSpeechStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetSpeechStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SpeechStatus
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListComponentLayoutsResponse parses an HTTP response from a ListComponentLayoutsWithResponse call
+func ParseListComponentLayoutsResponse(rsp *http.Response) (*ListComponentLayoutsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListComponentLayoutsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ComponentCatalog
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseMutateComponentLayoutResponse parses an HTTP response from a MutateComponentLayoutWithResponse call
+func ParseMutateComponentLayoutResponse(rsp *http.Response) (*MutateComponentLayoutResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &MutateComponentLayoutResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ComponentLayoutEntry
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePreviewComponentLayoutResponse parses an HTTP response from a PreviewComponentLayoutWithResponse call
+func ParsePreviewComponentLayoutResponse(rsp *http.Response) (*PreviewComponentLayoutResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PreviewComponentLayoutResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AgentSurface
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
 
 	}
 
@@ -23512,6 +46667,19 @@ func ParseGetHealthResponse(rsp *http.Response) (*GetHealthResponse, error) {
 		}
 		response.JSON200 = &dest
 
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetHealthResponse200Headers
+		if values := rsp.Header.Values("X-Karta-Desktop-Proof"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-Karta-Desktop-Proof", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XKartaDesktopProof = &value
+		}
+		response.Headers200 = &headers
 	}
 
 	return response, nil

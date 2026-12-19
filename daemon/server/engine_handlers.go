@@ -66,41 +66,35 @@ func (s *Server) CreateGoal(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		release()
-		if strings.Contains(err.Error(), "no model selected") || strings.Contains(err.Error(), "invalid model") {
-			writeError(w, http.StatusBadRequest, "model_required", err.Error())
-			return
-		}
-		if errors.Is(err, registry.ErrAgentAssignment) {
-			writeError(w, http.StatusBadRequest, "agent_assignment", err.Error())
-			return
-		}
-		if strings.Contains(err.Error(), "unknown agent") {
-			writeError(w, http.StatusBadRequest, "unknown_agent", err.Error())
-			return
-		}
-		if strings.Contains(err.Error(), "agent command requires a prompt") {
-			writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
-			return
-		}
-		writeError(w, http.StatusBadGateway, "engine_failure", err.Error())
+		writeGoalAdmissionError(w, err)
 		return
 	}
 	// Drain the run's channel daemon-side: the durable path is
 	// persist+publish (inside the engine/wrapper), and an undrained
 	// channel would backpressure the run's emit loop (its buffer
 	// fills). The SSE endpoint reads from the store+bus, not here.
-	go func() {
-		defer release()
-		for range events {
-			// discard: durability happened upstream
-		}
-	}()
+	go drainGoal(events, release)
 
 	writeJSON(w, http.StatusCreated, apigen.Session{
 		Id: apigen.Id(sessionID), Status: apigen.SessionStatusRunning,
 		IsWarden:  zbotstore.IsWardenID(sessionID),
 		CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC(),
 	})
+}
+
+func writeGoalAdmissionError(w http.ResponseWriter, err error) {
+	switch msg := err.Error(); {
+	case strings.Contains(msg, "no model selected"), strings.Contains(msg, "invalid model"):
+		writeError(w, http.StatusBadRequest, "model_required", msg)
+	case errors.Is(err, registry.ErrAgentAssignment):
+		writeError(w, http.StatusBadRequest, "agent_assignment", msg)
+	case strings.Contains(msg, "unknown agent"):
+		writeError(w, http.StatusBadRequest, "unknown_agent", msg)
+	case strings.Contains(msg, "agent command requires a prompt"):
+		writeError(w, http.StatusBadRequest, "invalid_request", msg)
+	default:
+		writeError(w, http.StatusBadGateway, "engine_failure", msg)
+	}
 }
 
 // sessionCounter stamps unique research-session ids.
@@ -141,7 +135,7 @@ func (s *Server) refreshActiveRuns() {
 	}
 	runs, err := s.db.ActiveRuns()
 	if err == nil {
-		s.activeRuns = runs
+		s.activeRuns.Store(&runs)
 	}
 }
 
@@ -197,7 +191,7 @@ func (s *Server) ListSessions(w http.ResponseWriter, r *http.Request, params api
 			IsWarden:  zbotstore.IsWardenID(info.ID),
 			UpdatedAt: parseTime(info.UpdatedAt),
 		}
-		if s.activeRuns != nil && s.activeRuns[info.ID] {
+		if s.runListed(info.ID) {
 			r := apigen.SessionSummaryRun("running")
 			summary.Run = &r
 		}
@@ -294,7 +288,7 @@ func (s *Server) sessionView(sess *zbotstore.Session, hasMessages bool, updatedA
 		IsWarden:  zbotstore.IsWardenID(sess.ID),
 		CreatedAt: sess.CreatedAt, UpdatedAt: updatedAt,
 	}
-	if s.activeRuns != nil && s.activeRuns[sess.ID] {
+	if s.runListed(sess.ID) {
 		r := apigen.SessionRun("running")
 		view.Run = &r
 	}
@@ -372,35 +366,41 @@ func (s *Server) LeaveWard(w http.ResponseWriter, r *http.Request, sessionId api
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// CancelSession stops a session's active run.
-func (s *Server) CancelSession(w http.ResponseWriter, r *http.Request, sessionId apigen.SessionId) {
-	if err := s.engine.Cancel(r.Context(), string(sessionId)); err != nil {
-		writeError(w, http.StatusInternalServerError, "internal", err.Error())
-		return
-	}
-	writeJSON(w, http.StatusOK, apigen.Session{
-		Id: sessionId, Status: apigen.SessionStatusCancelled,
-		IsWarden:  zbotstore.IsWardenID(string(sessionId)),
-		CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC(),
-	})
-}
-
 // SteerSession queues a user message into the session's active run. The
 // engine injects it as a user turn before the next model call; the
 // response reports the queue depth. A blank message is a 400; an unknown
 // session is the engine's typed error (404).
 func (s *Server) SteerSession(w http.ResponseWriter, r *http.Request, sessionId apigen.SessionId) {
 	var input apigen.UserInput
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&input); err != nil {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 448<<10)).Decode(&input); err != nil {
 		writeError(w, http.StatusBadRequest, "bad_request", "body must be a UserInput")
 		return
 	}
-	queued, err := s.engine.Steer(r.Context(), string(sessionId), input.Text)
+	ctx, valid := s.attachmentSend(w, r.Context(), input.Text, input.AttachmentIds, input.SubmissionId)
+	if !valid {
+		return
+	}
+	if send := zbotstore.AttachmentSendFrom(ctx); send.ID != "" {
+		_, status, err := s.db.AttachmentRetry(ctx, string(sessionId), send)
+		if err != nil {
+			s.writeAttachmentError(w, err)
+			return
+		}
+		if status == "accepted" || status == "queued" || status == "unknown" {
+			writeJSON(w, http.StatusOK, apigen.SteerResult{Queued: 1})
+			return
+		}
+	}
+	queued, err := s.engine.Steer(ctx, string(sessionId), input.Text)
 	if err != nil {
 		// No live run is a CONFLICT with the client's belief, not a bad
 		// request: the client falls back to a normal send.
 		if errors.Is(err, domain.ErrNoLiveRun) {
 			writeError(w, http.StatusConflict, "no_live_run", err.Error())
+			return
+		}
+		if errors.Is(err, zbotstore.ErrAttachmentMissing) || errors.Is(err, zbotstore.ErrAttachmentLimit) || errors.Is(err, zbotstore.ErrAttachmentConflict) {
+			s.writeAttachmentError(w, err)
 			return
 		}
 		writeError(w, http.StatusBadRequest, "bad_request", err.Error())
@@ -486,6 +486,9 @@ func (s *Server) GetSessionState(w http.ResponseWriter, r *http.Request, session
 			}
 			*state.Executions = append(*state.Executions, view)
 		}
+	}
+	if owner, ok := s.engine.(runCancellation); ok {
+		state.CancellableRunId = nilStrPtr(owner.CancellableRunID(sid))
 	}
 	writeJSON(w, http.StatusOK, state)
 }

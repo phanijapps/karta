@@ -15,7 +15,7 @@ export function createAppearance() {
   const media = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null;
   let savedTheme = $state<string>(DEFAULT_THEME);
   const theme = $derived(themeById(savedTheme).id);
-  let scheme = $state<SchemeChoice>('system');
+  let scheme = $state<SchemeChoice>('light');
   let savedFont = $state<string>(DEFAULT_FONT);
   const fontFamily = $derived(resolveFont(savedFont));
   let fontSize = $state<FontSize>(DEFAULT_FONT_SIZE);
@@ -56,7 +56,7 @@ export function createAppearance() {
   function normalized(stored: Partial<AppearanceSnapshot> | undefined): AppearanceSnapshot {
     return {
       theme: stored?.theme ?? DEFAULT_THEME,
-      scheme: stored?.scheme ?? 'system',
+      scheme: stored?.scheme ?? 'light',
       fontFamily: stored?.fontFamily ?? DEFAULT_FONT,
       fontSize: stored?.fontSize ?? DEFAULT_FONT_SIZE,
     };
@@ -87,7 +87,7 @@ export function createAppearance() {
     set fontSize(value: FontSize) { fontSize = value; touched.add('fontSize'); },
     reset() {
       savedTheme = DEFAULT_THEME;
-      scheme = 'system';
+      scheme = 'light';
       savedFont = DEFAULT_FONT;
       fontSize = DEFAULT_FONT_SIZE;
       for (const key of ['theme', 'scheme', 'fontFamily', 'fontSize'] as const) touched.add(key);

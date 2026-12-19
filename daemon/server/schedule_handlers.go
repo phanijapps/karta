@@ -88,6 +88,28 @@ func (s *Server) CreateSchedule(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, scheduleView(created, s.sched))
 }
 
+// PreviewSchedule evaluates a cron expression with the same scheduler used
+// by the schedule roster. It does not write a schedule or start work.
+func (s *Server) PreviewSchedule(w http.ResponseWriter, r *http.Request) {
+	var req apigen.SchedulePreviewRequest
+	if err := decodeJSON(w, r, &req); err != nil {
+		return
+	}
+	if len(req.Schedule) > 512 || scheduler.ValidExpression(req.Schedule) != nil {
+		writeError(w, http.StatusBadRequest, "invalid_schedule", "Enter a valid cron expression or supported descriptor.")
+		return
+	}
+	next, err := s.sched.NextFire(req.Schedule, time.Now())
+	if err != nil || next.IsZero() {
+		writeError(w, http.StatusBadRequest, "invalid_schedule", "No next run could be calculated for this expression.")
+		return
+	}
+	local := next.In(time.Local)
+	writeJSON(w, http.StatusOK, apigen.SchedulePreview{
+		NextFire: next.UTC(), LocalTime: local.Format("Mon, Jan 2, 2006 at 15:04"), Timezone: local.Format("MST -07:00"),
+	})
+}
+
 // GetSchedule reads one schedule.
 func (s *Server) GetSchedule(w http.ResponseWriter, r *http.Request, name string) {
 	snap := s.reg.Snapshot()

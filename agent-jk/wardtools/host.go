@@ -16,6 +16,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -34,8 +35,9 @@ type Host struct {
 	// vault is the read index + (create-only) instantiator.
 	vault *wards.Vault
 	// wardName/wardDir are empty until a ward is entered.
-	wardName string
-	wardDir  string
+	wardName      string
+	wardDir       string
+	wardEntryInfo os.FileInfo
 	// userSkills is the home's skills root (34); "" = unknown, nothing shadowed.
 	userSkills string
 	conf       *wards.Conf
@@ -156,6 +158,10 @@ func (h *Host) enterKind(ctx context.Context, name string, created bool) (*wardS
 	if !ok {
 		return nil, domain.ErrUnknownWard
 	}
+	entryInfo, err := os.Lstat(dir)
+	if err != nil || !entryInfo.IsDir() {
+		return nil, fmt.Errorf("ward directory unavailable")
+	}
 	constitution := readConstitution(dir)
 	// Reparse the conf so the view carries the full Conf (archetype +
 	// layout), not just the root node the Detail API returns.
@@ -168,8 +174,9 @@ func (h *Host) enterKind(ctx context.Context, name string, created bool) (*wardS
 	zc := wards.ReadZbotConfig(dir)
 	h.mu.Lock()
 	previous := h.wardName
-	if previous != name {
+	if previous != name || h.wardDir != dir {
 		h.closeSourceGuardLocked()
+		h.wardEntryInfo = entryInfo
 	}
 	h.sourceEpoch++
 	h.wardName = name
@@ -214,6 +221,7 @@ func (h *Host) Leave() {
 	defer h.mu.Unlock()
 	h.closeSourceGuardLocked()
 	h.sourceEpoch++
+	h.wardEntryInfo = nil
 	h.wardName, h.wardDir, h.conf, h.constitution, h.digest, h.orchModel = "", "", nil, "", "", ""
 }
 

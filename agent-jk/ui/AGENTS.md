@@ -64,12 +64,11 @@ app → features → entities → shared
 
 ## The shell is one control per job (43)
 
-Each panel has exactly ONE toggle (the header's; `⌘B` / `⌘J`) and ONE resize
+Each panel has exactly ONE toggle (the navigation rail for the docked left panel, the header when it is hidden or on a narrow screen, and the header for the right panel; `⌘B` / `⌘J`) and ONE resize
 path (the `SplitHandle` separator — pointer drag AND keyboard, so no resize
 menu). A close button appears only inside a narrow-screen drawer, where the
 header toggle is off-screen. Nothing else may add a second way to do either:
-the sidebar's own collapse button and both resize menus were removed as
-duplicates. The confirm card (`<dialog class="confirm-card">`) and the
+the docked navigation toggle replaces its header counterpart; both resize menus were removed as duplicates. The confirm card (`<dialog class="confirm-card">`) and the
 button system (`.studio-btn` / Settings' `.primary` `.secondary` `.danger`)
 are ONE rule set each in `base.css` — never copy them into a component.
 
@@ -95,10 +94,12 @@ agent chat (`ModelPicker`'s `onchoose`, tracked by the App as
 
 ## Motion (43)
 
-No indicator an agent runs may loop forever (WCAG 2.2.2): the working dot,
-the live-narration dot and the indeterminate context meter are STATIC. A
-one-shot entry transition is fine and is disabled under
-`prefers-reduced-motion`.
+The working dot, live-narration dot, and indeterminate context meter are
+static. The composer ray may repeat during the visible conversation's active
+run. In line with [WCAG 2.2.2](https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html),
+the composer provides a keyboard-accessible pause and resume control. End the
+motion with the run and use a static outline in Reduced Motion and High
+Contrast. Disable entry transitions under `prefers-reduced-motion`.
 
 ## API Client Rule
 
@@ -202,3 +203,7 @@ the generated `ModelCatalog`, status included.
   signoff evidence; no run is started.
 
 **The analyst's surface left (38c).** The Task Analysis chip, popover sections, the context panel's analysis trail and "skills in use", and the session entity's decision ordering are gone with the contract's `analysis_*` kinds and `IntentAnalysisPayload`. The chip reads **Run details**: the run's model and selection source, the original research purpose (goal + availability), the goal plan and provisional progress. `shared/ui/format.ts` holds `fmtTokens` (the former `entities/timeline-event/analysisText.ts`). A run's first step frame re-reads the state once, so the details are there mid-run.
+
+## Workspace operations
+
+The app-owned command palette and prioritized chat index use the shared roster and generated APIs. Pins and the Outputs tab use daemon-owned layout preferences. Draft text uses revisioned daemon conversation storage; user edits are never persisted in browser storage. The Outputs panel consumes saved message surfaces and attachment references, while generated result preview/export reuses the shared result renderer. Queued steering actions use the durable receipt and exact run cancellation contract.

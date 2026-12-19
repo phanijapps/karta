@@ -223,3 +223,62 @@ func TestKeyHasNoEnginePrefix(t *testing.T) {
 		t.Fatalf("an unprefixed kind parses: %v", err)
 	}
 }
+
+func TestNamedAgentSoulRendering(t *testing.T) {
+	kind, err := LoadKind(writeKinds(t, map[string]string{
+		"chat.yaml": "- role!: role.md\n- soul: soul.md\n",
+	}), "chat")
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap := snapWith(map[string]string{"role": "Always apply runtime policy.", "soul": "Use plain language."})
+	for mode, want := range map[string]string{
+		"only":   "<soul>\nUse plain language.\n</soul>",
+		"custom": "<role>\nAlways apply runtime policy.\n</role>",
+	} {
+		t.Run(mode, func(t *testing.T) {
+			got, err := kind.Render(snap, Inputs{AgentSoulMode: func() (string, error) { return mode, nil }})
+			if err != nil || got != want {
+				t.Fatalf("render = %q, %v; want %q", got, err, want)
+			}
+		})
+	}
+}
+
+func TestAgentPreviewPinsLocalKindAndDistinguishesChildPreflight(t *testing.T) {
+	dir := writeKinds(t, map[string]string{
+		"research.yaml": "- soul: |\n    Default persona\n",
+		"editor.yaml":   "- role: |\n    Edit notes\n- soul: |\n    Editor persona\n",
+	})
+	renderer := NewRenderer(dir, nil, nil)
+	spec := registry.AgentSpec{PromptKind: "editor", OperatingInstructions: &registry.OperatingInstructions{Goal: "Edit notes"}}
+	pinned, err := renderer.Pin("editor")
+	if err != nil {
+		t.Fatal(err)
+	}
+	previous, err := renderer.CompileAgentPreview(spec, true)
+	if err != nil || !strings.Contains(previous.AuthoredPrompt(), "Editor persona") {
+		t.Fatalf("compiled persona = %q, %v", previous.AuthoredPrompt(), err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "editor.yaml"), []byte("- role: |\n    Edit notes\n- soul: |\n    Updated persona\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := ResolveAgentSoul(&spec, pinned); err != nil || !strings.Contains(spec.AuthoredPrompt(), "Editor persona") {
+		t.Fatalf("pinned persona = %q, %v", spec.AuthoredPrompt(), err)
+	}
+	fresh, err := renderer.CompileAgentPreview(spec, true)
+	if err != nil || !strings.Contains(fresh.AuthoredPrompt(), "Updated persona") {
+		t.Fatalf("new persona = %q, %v", fresh.AuthoredPrompt(), err)
+	}
+	reset, err := renderer.CompileAgentPreview(registry.AgentPromptPatch{PromptKind: new(string)}.Apply(spec), true)
+	if err != nil || !strings.Contains(reset.AuthoredPrompt(), "Default persona") {
+		t.Fatalf("reset persona = %q, %v", reset.AuthoredPrompt(), err)
+	}
+	spec.Soul, spec.PromptKind = "  Be precise.\n", "missing"
+	if _, err := renderer.CompileAgentPreview(spec, true); err == nil {
+		t.Fatal("root accepted a missing prompt kind")
+	}
+	if child, err := renderer.CompileAgentPreview(spec, false); err != nil || !strings.Contains(child.AuthoredPrompt(), "Be precise.") {
+		t.Fatalf("child applied root-only preflight: %+v, %v", child, err)
+	}
+}

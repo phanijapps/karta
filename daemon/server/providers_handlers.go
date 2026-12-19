@@ -168,16 +168,16 @@ func (s *Server) writeMutationError(w http.ResponseWriter, err error) {
 	case errors.Is(err, providers.ErrUnknownProvider):
 		writeError(w, http.StatusNotFound, "not_found", err.Error())
 	case errors.Is(err, providers.ErrNameExists):
-		writeMutationFailure(w, http.StatusConflict, apigen.DuplicateName, err.Error())
+		writeMutationFailure(w, http.StatusConflict, apigen.ProviderMutationErrorCodeDuplicateName, err.Error())
 	case errors.Is(err, providers.ErrOriginProtected):
-		writeMutationFailure(w, http.StatusConflict, apigen.OriginProtected, err.Error())
+		writeMutationFailure(w, http.StatusConflict, apigen.ProviderMutationErrorCodeOriginProtected, err.Error())
 	case errors.Is(err, providers.ErrCapacity):
-		writeMutationFailure(w, http.StatusConflict, apigen.ProviderLimit, err.Error())
+		writeMutationFailure(w, http.StatusConflict, apigen.ProviderMutationErrorCodeProviderLimit, err.Error())
 	case errors.Is(err, providers.ErrKeyringUnavailable):
-		writeMutationFailure(w, http.StatusServiceUnavailable, apigen.KeyringUnavailable, "the platform keyring is unavailable (is the keyring service running and unlocked?)")
+		writeMutationFailure(w, http.StatusServiceUnavailable, apigen.ProviderMutationErrorCodeKeyringUnavailable, "the platform keyring is unavailable (is the keyring service running and unlocked?)")
 	default:
 		// Validation and everything else: a bad request naming the rule.
-		writeMutationFailure(w, http.StatusBadRequest, apigen.InvalidProvider, err.Error())
+		writeMutationFailure(w, http.StatusBadRequest, apigen.ProviderMutationErrorCodeInvalidProvider, err.Error())
 	}
 }
 

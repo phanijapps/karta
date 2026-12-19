@@ -261,7 +261,7 @@ func fromAPI(body apigen.UiPreferences) uiprefs.Preferences {
 		p.Layout = &uiprefs.Layout{
 			LeftMode: enumString(l.LeftMode), LeftLastShown: enumString(l.LeftLastShown),
 			LeftWidth: l.LeftWidth, RightWidth: l.RightWidth,
-			RightMode: enumString(l.RightMode), RightTab: enumString(l.RightTab),
+			RightMode: enumString(l.RightMode), RightTab: enumString(l.RightTab), PinnedSessions: l.PinnedSessions, RecentChatModels: l.RecentChatModels,
 		}
 	}
 	if a := body.Appearance; a != nil {
@@ -278,7 +278,7 @@ func toAPI(p uiprefs.Preferences) apigen.UiPreferences {
 		out.Layout = &apigen.UiLayout{
 			LeftMode: enumPointer[apigen.UiLayoutLeftMode](l.LeftMode), LeftLastShown: enumPointer[apigen.UiLayoutLeftLastShown](l.LeftLastShown),
 			LeftWidth: l.LeftWidth, RightWidth: l.RightWidth,
-			RightMode: enumPointer[apigen.UiLayoutRightMode](l.RightMode), RightTab: enumPointer[apigen.UiLayoutRightTab](l.RightTab),
+			RightMode: enumPointer[apigen.UiLayoutRightMode](l.RightMode), RightTab: enumPointer[apigen.UiLayoutRightTab](l.RightTab), PinnedSessions: l.PinnedSessions, RecentChatModels: l.RecentChatModels,
 		}
 	}
 	if a := p.Appearance; a != nil {

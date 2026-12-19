@@ -56,18 +56,14 @@ export function createSessions() {
   );
   const isResearch = $derived.by(() => active?.type === 'research');
   // The active session's Timeline stream — ONE EventSource per active
-  // research session, owned here above the views (workspace-panels G1
-  // F4): Chat's live narration and the right panel's Work tab read the
-  // same stream, so closing the panel keeps the connection and
-  // reopening loses nothing. Chat sessions never connect (no work to
-  // stream); the stream drops on session switch and unmount.
+  // conversation, owned above the views. Log, narration and the context
+  // window share it. The stream drops on session switch and unmount.
   const timeline: Timeline = createTimeline();
+  let defaultStreamReady = $state(false);
   $effect(() => {
     const id = activeId;
-    if (!isResearch) {
-      timeline.close();
-      return;
-    }
+    // The default session is created by the first successful transcript read.
+    if (id === 'default' && !defaultStreamReady) return;
     timeline.connect(id);
     return () => timeline.close();
   });
@@ -99,6 +95,7 @@ export function createSessions() {
     refreshPending = false;
     const id = activeId;
     const cursor = cursors[id];
+    const deletion = deletedAt.get(id);
     if (cursor === undefined) return;
     try {
       // Page through whatever landed since the cursor (bounded per pass).
@@ -106,7 +103,7 @@ export function createSessions() {
       let added = 0;
       for (;;) {
         const page = await syncChatMessages(after, 200, id);
-        if (id !== activeId || deletedAt.has(id)) return; // switched or deleted mid-fetch
+        if (id !== activeId || deletedAt.get(id) !== deletion) return; // switched, cleared or deleted mid-fetch
         const fresh = afterCursor(page.messages, after);
         if (fresh.length) {
           transcripts = { ...transcripts, [id]: [...(transcripts[id] ?? []), ...fresh] };
@@ -143,10 +140,11 @@ export function createSessions() {
     purposeGeneration++;
   });
   $effect(() => timeline.onFrame((ev) => {
+    if (!isResearch) return;
     // Frames that write transcript rows: a tool result, a model step, a
     // delegation edge, a terminal. (chat_delta is volatile; the row lands
     // with the step frame.)
-    if (ev.kind === 'tool_call' || ev.kind === 'agent_step' || ev.kind === 'delegation_completed' || ev.kind === 'session') {
+    if (ev.kind === 'tool_call' || ev.kind === 'surface_published' || ev.kind === 'agent_step' || ev.kind === 'delegation_completed' || ev.kind === 'session') {
       if (ev.executionId === undefined || ev.executionId.startsWith('exec-')) {
         scheduleTranscriptRefresh();
         if (ev.kind === 'session' && /completed|failed|cancelled/i.test(ev.text ?? '')) scheduleTerminalRefresh();
@@ -250,6 +248,7 @@ export function createSessions() {
     if (sessionId !== 'default' && !sessions.some((s) => s.id === sessionId)) return;
     cursors = { ...cursors, [sessionId]: cursor };
     transcripts = { ...transcripts, [sessionId]: rows };
+    if (sessionId === 'default') defaultStreamReady = true;
   }
 
   /** Initial load: roster + the active session's transcript. */
@@ -305,35 +304,32 @@ export function createSessions() {
       try {
         await loadTranscript(sessionId);
       } catch {
-        sendError = 'daemon';
+        if (sessionId === activeId) sendError = 'daemon';
       }
     }
-    void loadState(sessionId);
+    if (sessionId === activeId) void loadState(sessionId);
   }
 
   /** Resolve an older session that is outside the bounded sidebar roster. */
-  async function findResearch(id: string, isCurrent: () => boolean) {
-    if (sessions.some((s) => s.id === id && s.type === 'research')) return 'found';
+  async function findResearch(id: string, isCurrent: () => boolean, recheck = false) {
+    if (!recheck && sessions.some((s) => s.id === id && s.type === 'research')) return 'found';
     const result = await lookupSessionState(id);
     if (!isCurrent()) return 'cancelled';
     if (result.status !== 'found') return result.status;
     if (result.state.session.type !== 'research') return 'missing';
-    sessions = [...sessions, result.state.session];
+    sessions = sessions.some((session) => session.id === id)
+      ? sessions.map((session) => session.id === id ? result.state.session : session)
+      : [...sessions, result.state.session];
     return 'found';
   }
 
-  async function newChat(agent?: string, isCurrent = () => true, ward?: string) {
-    sendError = '';
+  async function newChat(agent?: string, ward?: string) {
     const res = await createSession(undefined, agent, ward);
     if (res.ok) {
       await loadRoster();
       if (!sessions.some((session) => session.id === res.session.id)) sessions = [res.session, ...sessions];
-      if (!isCurrent()) return false;
-      await select(res.session.id);
-      return isCurrent();
     }
-    if (isCurrent()) sendError = res.error;
-    return false;
+    return res;
   }
 
   /** Refresh the transcript and roster after every send outcome. */
@@ -353,6 +349,7 @@ export function createSessions() {
       if (deletedAt.get(sessionId) !== deletion) return;
       cursors = { ...cursors, [sessionId]: cursor };
       transcripts = { ...transcripts, [sessionId]: [...seen] };
+      if (sessionId === 'default') defaultStreamReady = true;
       await loadRoster();
       await loadState(sessionId);
     } catch {
@@ -362,6 +359,7 @@ export function createSessions() {
 
   /** Clear the ACTIVE session's transcript locally after a daemon clear. */
   function clearedLocally(sessionId: string) {
+    deletedAt.set(sessionId, ++deletionEpoch);
     transcripts = { ...transcripts, [sessionId]: [] };
     cursors = { ...cursors, [sessionId]: 0 };
     if (sessionId === activeId) {
@@ -369,6 +367,10 @@ export function createSessions() {
       stateGeneration++;
       purposeGeneration++;
       originalResearchIntent = undefined;
+      executions = [];
+      snapshotPlan = undefined;
+      snapshotProgress = undefined;
+      if (sessionId !== 'default' || defaultStreamReady) timeline.connect(sessionId);
     }
   }
 

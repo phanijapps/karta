@@ -54,6 +54,10 @@ export const test = base.extend<{ preferencesDaemon: PreferencesDaemon; pageErro
       w.__prefBodies = []; // every stubbed PUT body, in order (keepalive ones flagged)
       window.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
         const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+        if ((init?.method ?? 'GET').toUpperCase() === 'PUT' && /\/api\/sessions\/[^/]+\/draft$/.test(url) && init?.keepalive) {
+          const draft = JSON.parse(String(init.body ?? '{}'));
+          return Promise.resolve(new Response(JSON.stringify({ ...draft, revision: (draft.revision ?? 0) + 1 }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+        }
         const isPrefPut = (init?.method ?? 'GET').toUpperCase() === 'PUT' && url.includes('/api/ui/preferences');
         if (isPrefPut && w.__stubPreferencePuts !== false) {
           w.__prefPuts++;
@@ -75,6 +79,20 @@ export const test = base.extend<{ preferencesDaemon: PreferencesDaemon; pageErro
       }
       state.puts.push(route.request().postDataJSON());
       return route.fulfill({ status: 200, contentType: 'application/json', body: route.request().postData() ?? '{}' });
+    });
+    // Quick Chat now consumes the same timeline for context estimates.
+    await context.route(url => url.pathname === '/api/sessions/default/events', route =>
+      route.fulfill({ contentType: 'text/event-stream', body: 'event: replay_done\ndata: {}\n\n' }));
+    const drafts = new Map<string, { text: string; revision: number }>();
+    await context.route(url => /\/api\/sessions\/[^/]+\/draft$/.test(url.pathname), async route => {
+      const path = new URL(route.request().url()).pathname;
+      const current = drafts.get(path) ?? { text: '', revision: 0 };
+      if (route.request().method() !== 'PUT') return route.fulfill({ json: current });
+      const input = route.request().postDataJSON();
+      if (input.revision !== current.revision) return route.fulfill({ status: 409, json: {} });
+      const draft = { text: input.text, revision: current.revision + 1 };
+      drafts.set(path, draft);
+      return route.fulfill({ json: draft });
     });
     await use(state);
   }, { auto: true }],

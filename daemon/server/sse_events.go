@@ -16,10 +16,13 @@ import (
 
 // sseEvent is one frame of the session stream.
 type sseEvent struct {
-	ID        string
-	SessionID string
-	Kind      string
-	Text      string
+	Artifact         *domain.ArtifactReceipt
+	SurfaceMessageID string `json:"surface_message_id,omitempty"`
+	MemoryRecall     *domain.MemoryRecallContext
+	ID               string
+	SessionID        string
+	Kind             string
+	Text             string
 	// Timestamp is the event's time (the row's created_at on replay,
 	// the event's own time live) — the contract requires it.
 	Timestamp time.Time
@@ -73,6 +76,15 @@ func isRetiredKind(kind string) bool {
 func writeSSE(w http.ResponseWriter, e sseEvent) {
 	body := map[string]any{
 		"id": e.ID, "session_id": e.SessionID, "kind": e.Kind, "text": e.Text,
+	}
+	if e.Artifact != nil {
+		body["artifact"] = e.Artifact
+	}
+	if e.SurfaceMessageID != "" {
+		body["surface_message_id"] = e.SurfaceMessageID
+	}
+	if e.MemoryRecall != nil {
+		body["memory_recall_context"] = e.MemoryRecall
 	}
 	if !e.Timestamp.IsZero() {
 		body["timestamp"] = e.Timestamp
@@ -157,6 +169,9 @@ func (s *Server) dbSessionEventsPage(sessionID, afterID string, limit int) (out 
 	for _, e := range storeEvents {
 		cursor = e.ID // every row read advances the cursor, retired ones too
 		var payload struct {
+			Artifact           *domain.ArtifactReceipt         `json:"artifact"`
+			SurfaceMessageID   string                          `json:"surface_message_id"`
+			MemoryRecall       *domain.MemoryRecallContext     `json:"memory_recall_context"`
 			Text               string                          `json:"text"`
 			Agent              string                          `json:"agent"`
 			Ward               *domain.WardEventPayload        `json:"ward"`
@@ -201,7 +216,7 @@ func (s *Server) dbSessionEventsPage(sessionID, afterID string, limit int) (out 
 			agent = e.Agent
 		}
 		ts, _ := time.Parse(time.RFC3339Nano, e.CreatedAt)
-		ev := sseEvent{ID: e.ID, SessionID: e.SessionID, Kind: kind, Text: payload.Text, Ward: payload.Ward, ToolCall: payload.ToolCall, Hook: payload.Hook, Compaction: payload.Compaction, AlayaToolInvoked: payload.AlayaToolInvoked, Agent: agent, ExecutionID: e.ExecutionID, ParentID: e.ParentID, Delegation: payload.Delegation, SessionState: payload.SessionState, ExecutionTelemetry: payload.ExecutionTelemetry, GoalPlan: payload.GoalPlan, GoalProgress: payload.GoalProgress, EvidenceReview: payload.EvidenceReview, Steering: payload.Steering, Timestamp: ts}
+		ev := sseEvent{ID: e.ID, SessionID: e.SessionID, Kind: kind, Text: payload.Text, Artifact: payload.Artifact, SurfaceMessageID: payload.SurfaceMessageID, MemoryRecall: payload.MemoryRecall, Ward: payload.Ward, ToolCall: payload.ToolCall, Hook: payload.Hook, Compaction: payload.Compaction, AlayaToolInvoked: payload.AlayaToolInvoked, Agent: agent, ExecutionID: e.ExecutionID, ParentID: e.ParentID, Delegation: payload.Delegation, SessionState: payload.SessionState, ExecutionTelemetry: payload.ExecutionTelemetry, GoalPlan: payload.GoalPlan, GoalProgress: payload.GoalProgress, EvidenceReview: payload.EvidenceReview, Steering: payload.Steering, Timestamp: ts}
 		out = append(out, ev)
 	}
 	return out, cursor, len(storeEvents) == limit, nil

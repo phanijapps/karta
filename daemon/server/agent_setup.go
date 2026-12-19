@@ -35,6 +35,7 @@ func (s *Server) InspectAgentSetup(w http.ResponseWriter, r *http.Request) {
 	}
 	view := apigen.AgentSetupInspection{Path: state.Path, Fingerprint: state.Fingerprint, Actions: actions,
 		LocalOnly: state.LocalOnly, LocalityUnknown: state.LocalityUnknown, HasInstructions: state.HasInstructions}
+	view.InheritedSoul = s.inheritedAgentSoul("")
 	if state.Message != "" {
 		view.Message = &state.Message
 	}
@@ -64,10 +65,29 @@ func (s *Server) CommitAgentSetup(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, "wards_unavailable", "Ward setup is unavailable.")
 		return
 	}
+	if !agentSoulInputOK(w, req.Agent.Soul, req.Agent.OperatingInstructions) {
+		return
+	}
+	// The legacy ward-backed shape keeps its mode independently of Soul storage.
+	authored := req.Agent.OperatingInstructions != nil
 	spec := agentSpecFromCreate(req.Agent)
-	if spec.Type != registry.AgentWard || strings.TrimSpace(spec.Ward) != req.Location.Name || !spec.WardPrompt {
+	if spec.WardPrompt && nestedSoul(req.Agent.OperatingInstructions) != nil &&
+		*spec.OperatingInstructions == (registry.OperatingInstructions{}) {
+		authored = false
+	}
+
+	if spec.Type != registry.AgentWard || strings.TrimSpace(spec.Ward) != req.Location.Name || (!authored && !spec.WardPrompt) || (authored && spec.WardPrompt) {
 		writeError(w, http.StatusBadRequest, "agent_assignment", "Create a ward agent using the selected ward's instructions.")
 		return
+	}
+	if authored {
+		body := spec.OperatingInstructions
+		if strings.TrimSpace(body.Goal) == "" || strings.TrimSpace(body.Workflow) == "" || strings.TrimSpace(body.Guardrails) == "" {
+			writeError(w, http.StatusBadRequest, "invalid_config", "Enter a goal, workflow, and guardrails to create the agent.")
+			return
+		}
+		spec.DefaultIfMissing = req.Agent.WardDefault == nil
+		spec.GenerativeUI = req.Agent.GenerativeUi == nil || *req.Agent.GenerativeUi
 	}
 	_, release := s.wardMutation(w)
 	if release == nil {
@@ -77,6 +97,9 @@ func (s *Server) CommitAgentSetup(w http.ResponseWriter, r *http.Request) {
 	op := domain.WardSetupRequest{Ward: req.Location.Name, Path: derefStr(req.Location.Path), Fingerprint: req.Fingerprint,
 		Action: string(req.Action), OperationID: req.OperationId, Agent: spec.Name, Prompt: spec.SystemPrompt,
 		ConfirmReplace: req.ConfirmReplace != nil && *req.ConfirmReplace, AllowRemote: req.AllowRemote != nil && *req.AllowRemote}
+	if authored {
+		op.Prompt = "# Ward instructions\n\nUse the selected agent’s operating instructions for its work in this ward."
+	}
 	completed, err := setup.CompletedWardSetup(r.Context(), op)
 	if err != nil {
 		writeWardLocationError(w, err)
@@ -94,7 +117,7 @@ func (s *Server) CommitAgentSetup(w http.ResponseWriter, r *http.Request) {
 	}
 	var finish func(bool) error
 	var setupErr error
-	agent, err := s.reg.CreateAgentWithPrompt(spec, func(validated registry.AgentSpec) (func() error, error) {
+	agent, err := s.reg.CreateAgentWithSetup(spec, func(validated registry.AgentSpec) (func() error, error) {
 		op.ManifestDigest, setupErr = registry.AgentSetupManifestDigest(validated)
 		if setupErr != nil {
 			return nil, setupErr
@@ -135,7 +158,7 @@ func (s *Server) evictWardHosts(ward string) {
 }
 
 func (s *Server) sendSetupAgent(w http.ResponseWriter, agent registry.AgentSpec) {
-	if files, ok := s.wards.(domain.WardRuntimeFiles); ok {
+	if files, ok := s.wards.(domain.WardRuntimeFiles); ok && agent.WardPrompt {
 		prompt, err := files.ReadAgentPrompt(agent.Ward, agent.Name)
 		if err != nil {
 			writeError(w, http.StatusConflict, "ward_prompt_unavailable", "The agent was saved. Check the ward location and its system instructions.")
@@ -143,7 +166,7 @@ func (s *Server) sendSetupAgent(w http.ResponseWriter, agent registry.AgentSpec)
 		}
 		agent.SystemPrompt = prompt
 	}
-	writeJSON(w, http.StatusCreated, agentDetailView(agent))
+	writeJSON(w, http.StatusCreated, s.agentDetailView(agent))
 }
 
 func (s *Server) setupDraftLocality(r *http.Request, req apigen.AgentDraftRequest) (bool, error) {

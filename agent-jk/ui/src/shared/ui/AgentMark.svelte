@@ -1,10 +1,10 @@
 <script lang="ts">
-  let { label }: { label: string } = $props();
+  let { label, tone = 0 }: { label: string; tone?: number } = $props();
   const initials = $derived(label.trim().split(/[\s-]+/).slice(0, 2)
     .map((word) => Array.from(word)[0] ?? '').join('').toUpperCase());
 </script>
 
-<span class="agent-mark" aria-hidden="true">{initials}</span>
+<span class="agent-mark" class:sage={tone % 3 === 1} class:tone-three={tone % 3 === 2} aria-hidden="true">{initials}</span>
 
 <style>
   .agent-mark {
@@ -18,4 +18,6 @@
     background: var(--ds-color-agent-badge);
     font-weight: 700;
   }
+  .sage{background:var(--ds-color-agent-badge-second,var(--ds-color-agent-badge));color:var(--ds-color-agent-badge-second-text,var(--ds-color-agent-badge-text))}
+  .tone-three{background:var(--ds-color-agent-badge-third,var(--ds-color-agent-badge));color:var(--ds-color-agent-badge-third-text,var(--ds-color-agent-badge-text))}
 </style>

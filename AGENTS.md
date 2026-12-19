@@ -1,4 +1,4 @@
-# Karta — Repository Constitution
+# Botworks — Repository Constitution
 
 This file is the root constitution for every coding agent working in this
 repository. Scoped constitutions — `agent-jk/ui/AGENTS.md` and a short
@@ -16,8 +16,7 @@ are their mechanical enforcement.
 
 ## Product Identity
 
-The app and product are named **Karta**. Use Karta in user-facing UI and current
-documentation. Existing `zbot` code identifiers, daemon/CLI names,
+The current display brand is **Botworks**, generated from [the brand manifest](branding/brand.json). Use the generated name and presentation assets in user-facing code. See [the rebrand workflow](branding/README.md). Existing `zbot` code identifiers, daemon/CLI names,
 `zbot-reviewer`, and `~/.zbot/` storage paths remain unchanged for compatibility;
 the rebrand does not authorize an API or data migration.
 
@@ -40,18 +39,21 @@ the rebrand does not authorize an API or data migration.
    daemon-owned shell preferences `~/.zbot/ui/{appearance.yaml,layout.yaml,ui.epoch}`
    (behind `GET/PUT /api/ui/preferences` and its section endpoints; written only by the daemon, read
    by every client through the contract, never by the agent — go-rules
-   5.5a). Also under the home: `data/indexes/skills.json` — the
-  derived skill index, rewritten at boot (34). Two scoped
-   exceptions: (a) provider credential VALUES for daemon-managed providers
+   5.5a). The daemon-owned result layout drafts and revisions live in
+   `~/.zbot/config/ui-components/catalog.json` behind the component catalog API.
+   Also under the home: `data/indexes/skills.json` — the
+  derived skill index, rewritten at boot (34). Storage and egress
+   exceptions: (a) model provider credential values and connector setup secrets,
+   OAuth token bundles, and pending PKCE verifiers
    live in the platform keyring (Linux Secret Service, macOS Keychain,
-   Windows Credential Manager), namespaced per home root — never under
+   Windows Credential Manager), namespaced per home root with separate model-provider and connector namespaces — never under
    `~/.zbot/`, never in files, responses, or logs, and never a plaintext
    fallback; (b) the **ward vault** — user-chosen local data — lives
    OUTSIDE `~/.zbot` (default OS-aware `~/Documents/wards`, overridable
    via `wards.vault_root` in config.yaml; absolute paths only, and the
    resolver REJECTS roots inside `~/.zbot` — wards are documented
    knowledge the user owns, not daemon state). The daemon reads and lints the vault. User-confirmed adoption, creation,
-   relocation, deletion, and explicit replacement of a ward’s runtime directory may modify ward folders through the daemon API. Setup recovery records live in `~/.zbot/config/ward-setup/`. A confirmed replacement preserves the ward identity and known model policy.
+   relocation, deletion, explicit replacement of a ward’s runtime directory, and an explicit save of a stored result card may modify ward folders through the daemon API. Result saves use the product vault writer, with immutable ward-relative output names and no overwrite. Setup recovery records live in `~/.zbot/config/ward-setup/`. A confirmed replacement preserves the ward identity and known model policy.
    `~/.zbot/config/wards.yaml` maps stable ward IDs and existing session-facing
    names to registered locations outside the daemon home. Ward metadata may
    carry the portable ID, shared SYSTEM_INSTRUCTIONS.md and MEMORY.md,
@@ -68,8 +70,37 @@ the rebrand does not authorize an API or data migration.
    its provenance, active only if fetched later than the pinned snapshot
    the binary ships (engines/einohand/lib/modelsdev/bundle — nothing leaves or
    is stored for it). Enforced by
-   `TestNoSnapshotRequestThroughBootListProviderRefreshAndRun`. No cloud
-   storage, no remote state, no other data leaving the device.
+   `TestNoSnapshotRequestThroughBootListProviderRefreshAndRun`. (d) **connector package import** — an explicit operator review request
+   fetches the supplied HTTPS Git repository without provider credentials,
+   session data, or interactive Git authentication. The other source is a ZIP
+   selected by the operator and read by the loopback daemon. Temporary import
+   data stays local. An approved package is installed at
+   `~/.zbot/connectors/<connector-id>/<commit-or-sha256>/` and registered without
+   worker authority. Review never runs the package. The desktop install confirmation
+   can explicitly approve immediate activation of an eligible package with an
+   agent and scope. Other activation from the desktop or a desktop-approved mobile browser approves
+   trusted local read-action package execution
+   under the operator's OS account and provisions a generation-scoped worker
+   credential. The managed worker listener uses a loopback-only ephemeral
+   port when no address was configured. The first managed profile has no
+   provider setup or external data flow. The daemon owns the worker process
+   group and stops it at cutoff or shutdown. A locally approved automatic-start
+   preference persists the exact managed package, runtime and agent/scope binding
+   in the connector lifecycle ledger. Each automatic start revalidates that binding,
+   takes exclusive ownership, and issues a fresh generation-scoped credential.
+   Durable disable, app pause, retirement and changed approval fence resumption.
+   Mobile approval authorizes current-lifetime starts and cannot create persistent
+   execution approval. The exposed daemon may return
+   connector app summaries to ordinary browser clients and temporary mobile
+   activation credentials and offers to a browser through the same daemon
+   transport. Desktop approval grants one peer-and-origin-bound mobile
+   browser activation access for up to eight hours. The daemon keeps only a
+   credential verifier in memory. Revocation prevents new activation
+   admissions, and restart clears approval. Imports, configuration, and
+   lifecycle operations remain loopback operator actions. No cloud storage,
+   no remote state, and no other data leaving the device.
+   (e) **local speech model provisioning and playback.** An explicit operator setup may retrieve a pinned public speech runtime and model archive from its reviewed distribution source, carrying no conversation or credential data. Model files and an isolated runtime live in `~/.zbot/models/speech/`, with daemon-owned immutable model profiles and the default selection in `~/.zbot/config/speech.json`. Imported files are fingerprinted. Synthesis runs in a local child process or a configured loopback speech endpoint. Audio is bounded ephemeral memory, returned only on capability-authorized same-origin job requests over the existing daemon transport. No background downloads, cloud synthesis or durable audio recording.
+   (f) **published artifacts.** The daemon owns immutable artifact bytes, revision manifests and feature settings under `~/.zbot/data/artifacts/`. An explicit approved agent publication snapshots one bounded file through the active ward or run source authority. The daemon serves published bytes over its existing transport; disabled or unpublished artifacts deny new content requests and preserve committed revisions. Optional Office and interactive HTML previews run in bounded, network-disabled local processes. Office runtime installation is an explicit local package download. External sharing is disabled by default and requires operator configuration of a dedicated loopback guest listener and optional HTTPS reverse proxy. Guest access is confined to an expiring, revocable immutable revision grant; local-only sources cannot be shared. No remote storage.
 2. **Contract-first API.** `contracts/openapi.yaml` is the single source of
    truth for the daemon HTTP/SSE API. Endpoint changes update the contract
    first, then regenerate clients (`task codegen`), then implement handlers.
@@ -217,7 +248,7 @@ Run the checks relevant to what you touched. Never claim a task is complete base
     probe, ward deletion) with the reference ward host; the root's own
     tests. `task lint:daemon` lints it (0).
   - `task build:daemon` — builds `daemon/bin/zbotd`, the headless daemon (no vault).
-  - `task build:agent-jk` — builds `agent-jk/bin/agent-jk`, THE PRODUCT (the vault bound, the UI embedded via `-tags embedui` after `build:ui`). The task also builds the run bridge's client, `agent-jk/bin/karta`, beside the product, and checks the binary's strings (einohand in). `task build:cli` → `agent-jk/bin/zbot`.
+  - `task build:agent-jk` — builds `agent-jk/bin/agent-jk`, THE PRODUCT (the vault bound, the UI embedded via `-tags embedui` after `build:ui`). The task also builds the run bridge's client, `agent-jk/bin/karta-bridge`, beside the product, and checks the binary's strings (einohand in). `task build:cli` → `agent-jk/bin/zbot`.
   - `task test:conformance:product` — the suite against the PRODUCT binary: the vault scenarios run and pass; `wards.unwired` skips (the inverse of the daemon's run); `research.one-schema-run` and `chat.one-schema-run` (24) prove a scripted loopback model is offered exactly one tool definition and its `karta help` round is a tool row — on a research run and on a Quick Chat exchange (the suite builds the `karta` client beside the product).
   - `task test:conformance` — THE ORACLE: builds `daemon/cmd/zbotd` FRESH,
     starts it in a throwaway home, drives every scenario in
@@ -227,7 +258,7 @@ Run the checks relevant to what you touched. Never claim a task is complete base
     daemon; a mounted-but-unvaulted ward route is a FAILURE, never a skip.
   - `task build:desktop` — builds `desktop/bin/karta` (Wails v3.1.0,
     `-tags gtk3` on Linux — the GTK3/WebKitGTK-4.1 stack; `DESKTOP_TAGS`)
-    with the product binary beside it; `desktop/bin/karta -h` works
+    with the product and `karta-bridge` binaries beside it; `desktop/bin/karta -h` works
     headless (flags parse before any window).
   - `task test:desktop` — the window, headless, three layers: the sidecar's
     tests against a fake product (`-tags nogui`, `-race`); the REAL product

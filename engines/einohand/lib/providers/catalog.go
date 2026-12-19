@@ -122,13 +122,16 @@ type CatalogSnapshot struct {
 // then what the active snapshot declares (scope, limits, tool support,
 // reasoning, effort levels — set only when a match answered).
 type CatalogModel struct {
-	Provider            string
-	ID                  string
-	ContextWindow       int // 0 = unknown
-	ToolsKnown          bool
-	SupportsTools       bool
-	Tier                string
-	ProviderFingerprint string
+	Provider                  string
+	ID                        string
+	ContextWindow             int // 0 = unknown
+	ToolsKnown                bool
+	SupportsTools             bool
+	Tier                      string
+	ProviderFingerprint       string
+	ChatCapability            string
+	ChatCapabilityFingerprint string
+	CatalogChatCapability     string
 
 	CatalogScope        string
 	CatalogContext      int
@@ -141,7 +144,7 @@ type CatalogModel struct {
 
 // flatCatalogModel projects one entry into the flat shape.
 func flatCatalogModel(provider string, m Model) CatalogModel {
-	return CatalogModel{Provider: provider, ID: m.ID, ContextWindow: m.ContextWindow, ToolsKnown: m.ToolsKnown, SupportsTools: m.SupportsTools, Tier: m.Tier, ProviderFingerprint: m.ProviderFingerprint,
+	return CatalogModel{Provider: provider, ID: m.ID, ContextWindow: m.ContextWindow, ToolsKnown: m.ToolsKnown, SupportsTools: m.SupportsTools, Tier: m.Tier, ProviderFingerprint: m.ProviderFingerprint, ChatCapability: m.ChatCapability, ChatCapabilityFingerprint: m.ChatCapabilityFingerprint, CatalogChatCapability: m.CatalogChatCapability,
 		CatalogScope: m.CatalogScope, CatalogContext: m.CatalogContext, CatalogOutput: m.CatalogOutput, CatalogContextMin: m.CatalogContextMin, CatalogTools: m.CatalogTools, CatalogReasoning: m.CatalogReasoning, CatalogEffortLevels: m.CatalogEffortLevels}
 }
 

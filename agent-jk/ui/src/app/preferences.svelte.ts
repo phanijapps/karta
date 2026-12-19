@@ -14,6 +14,8 @@ function toLayout(layout: LayoutSnapshot): NonNullable<UiPreferences['layout']> 
     right_mode: layout.rightMode,
     right_width: layout.rightWidth,
     right_tab: layout.rightTab,
+    ...(layout.pinnedSessions?.length ? { pinned_sessions: layout.pinnedSessions } : {}),
+    ...(layout.recentChatModels?.length ? { recent_chat_models: layout.recentChatModels } : {}),
   };
 }
 
@@ -32,6 +34,8 @@ export function fromDocument(doc: UiPreferences): { layout?: Partial<LayoutSnaps
           rightMode: doc.layout.right_mode ?? undefined,
           rightWidth: doc.layout.right_width ?? undefined,
           rightTab: doc.layout.right_tab ?? undefined,
+          pinnedSessions: doc.layout.pinned_sessions,
+          recentChatModels: doc.layout.recent_chat_models,
         }
       : undefined,
     appearance: doc.appearance

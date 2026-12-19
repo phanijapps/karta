@@ -1,5 +1,7 @@
 # daemon/server
 
+Keyed goal submissions use the existing session lease and engine path. Access checks the actual loopback peer. The stored receipt links the client submission to the attempt used for guarded cancellation.
+
 - `ui.go` — `MountUI(dist fs.FS)`: the product's embedded SPA (09), the
   daemon's ONE non-contract surface, mounted AFTER every contract route
   and the ward gate. Hashed `/assets/*` cached immutable on a hit only
@@ -26,6 +28,8 @@ package embodies beyond the donor's:
   v2.8.2 — a newer one rewrites `interface{}` as `any`, drift that is not
   a contract change).
 
+
+Schedule preview (`POST /api/schedules/preview`) evaluates the submitted cron expression through the same scheduler as the schedule roster. It returns the next fire and daemon-local time with its offset, without persisting a schedule or starting a run.
 
 The session SSE stream forwards typed steering submissions in live and replay
 frames, including the full bounded user instruction and its submission ID.
@@ -124,6 +128,10 @@ shard. Never imports clients or UI code. `agent_handlers.go` exposes
   from zbotd): Host enforcement is then skipped — an explicit trust
   decision putting an unauthenticated API on the network — while the
   Origin rule keeps comparing hosts.
+- Chat attachments (`attachment_handlers.go`) use the generated limits,
+  binary upload, submission recovery, and download routes. Only the exact
+  attachment upload POST accepts binary data under the same Host and Origin
+  checks. A bounded daemon-owned spool is separate from durable chat storage.
 - OpenAI-compatible channel (openai_handlers.go, intent-context-packet
   change): `GET /v1/models` + `POST /v1/chat/completions` map OpenAI
   client conversations (OpenWebUI first) onto sessions — model selects
@@ -201,3 +209,15 @@ shard. Never imports clients or UI code. `agent_handlers.go` exposes
 **An update keeps the manifest's `description:` (36).** `keepMCPDescription` (in `registry_handlers.go`) carries the current line through `PATCH /api/mcps/{name}` — a toggle, an edit, a rename — and the edit-as-JSON replace: the contract has no `description` field, so a PATCH body cannot hold one, and the paste mapper drops the key with a warning; the manifest would otherwise be re-rendered without it. `TestMcpUpdateKeepsTheDescription`.
 
 `agent_setup.go` coordinates the model policy check, ward mutation gate, and agent manifest writer for New Agent. Recovery choices come from the product’s ward setup seam.
+
+`component_handlers.go` lists, previews, and mutates local result layouts.
+Preview expands sample inputs with the same compiler used in chat.
+
+`surface_images.go` serves the normalized image saved with a result block.
+The endpoint uses the saved reply and block IDs as its key.
+
+`goal_admission.go` shares session leases and keyed engine admission between HTTP goal submissions and connector dispatch. Connector recovery reads an existing keyed result first. Fresh work verifies and provisions the pinned research session under the lease, records its identity, and checks route authority at the admission write.
+
+Connector lifecycle routes require a direct loopback peer and the configured operator bearer. They call the runtime's shared lifecycle service for preview, cutoff, and evidence-only settlement.
+
+`connector_mobile.go` owns a temporary browser activation approval scoped to a matching local operator decision. Mobile activation is limited to the existing managed-worker start operation. The existing operator authorization guards imports, setup and lifecycle decisions.

@@ -59,9 +59,9 @@ func TestRootPrepWardOrderLocalPolicyAndPromptFiltering(t *testing.T) {
 				return nil
 			},
 			TitleSession: func(_, title string) { titled = title },
-			Recall: func(_ context.Context, _ string, limit int) ([]string, []string) {
+			Recall: func(_ context.Context, _ string, limit int) ([]string, []string, error) {
 				recallLimit = limit
-				return []string{"shared memory hit"}, nil
+				return []string{"shared memory hit"}, nil, nil
 			},
 			MCPServers: func() []sysprompt.MCPServer {
 				mcpReads++
@@ -95,7 +95,17 @@ func TestRootPrepWardOrderLocalPolicyAndPromptFiltering(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RunGoal($markets): %v", err)
 	}
-	for range ch {
+	events := drain(t, ch)
+	var sawRecall bool
+	for _, event := range events {
+		if event.Kind == domain.EventMemoryRecallContext && event.MemoryRecall != nil {
+			sawRecall = event.MemoryRecall.Status == "added" && event.MemoryRecall.GoalMessageID != "" &&
+				event.MemoryRecall.MemoryCount == 1 && event.MemoryRecall.KnowledgeCount == 0 &&
+				event.Text == "Automatic Alaya recall"
+		}
+	}
+	if !sawRecall {
+		t.Fatal("missing count-only automatic recall event")
 	}
 	if enteredWard != "equities" {
 		t.Fatalf("expected ward equities, got %q", enteredWard)
@@ -106,7 +116,7 @@ func TestRootPrepWardOrderLocalPolicyAndPromptFiltering(t *testing.T) {
 	if titled != "analyze q3 earnings" {
 		t.Fatalf("expected auto-title 'analyze q3 earnings', got %q", titled)
 	}
-	if !strings.Contains(seenPrompt, "alpha") || strings.Contains(seenPrompt, "beta") || !strings.Contains(seenPrompt, "Step budget: 12") {
+	if !strings.Contains(seenPrompt, "shared memory hit") || !strings.Contains(seenPrompt, "alpha") || strings.Contains(seenPrompt, "beta") || !strings.Contains(seenPrompt, "Step budget: 12") {
 		t.Fatalf("prompt filtering mismatch:\n%s", seenPrompt)
 	}
 	if mcpReads != 1 {
@@ -141,9 +151,9 @@ func TestWardPromptAndGuidanceWithAlayaDisabled(t *testing.T) {
 	engine.deps.RunPrep = &RootPrep{
 		EnsureWard: func(context.Context, string, string) error { return nil },
 		WardFiles:  wardPromptFixture{},
-		Recall: func(context.Context, string, int) ([]string, []string) {
+		Recall: func(context.Context, string, int) ([]string, []string, error) {
 			t.Error("automatic Alaya recall was called")
-			return nil, nil
+			return nil, nil, nil
 		},
 		RenderKind: func(string, sysprompt.Inputs, bool) (string, error) { return "Runtime instructions.", nil },
 	}
@@ -203,5 +213,65 @@ func TestLocalWardProviderCannotChangeBetweenBindingAndDispatch(t *testing.T) {
 	err := engine.startChild(t.Context(), runScope{}, nil, parent, registry.AgentSpec{Name: "reviewer"}, "private task")
 	if err == nil || !strings.Contains(err.Error(), "provider changed before delegation") {
 		t.Fatalf("expected delegation to reject the endpoint change, got %v", err)
+	}
+}
+
+func TestAuthoredPromptInNamedAndScheduledRuns(t *testing.T) {
+	for _, tc := range []struct {
+		name, idPrefix, soul, expectedSoul string
+	}{
+		{"named custom", "s-", "# Speak plainly.", "# Speak plainly."},
+		{"scheduled inherited", "sched-", "", "Inherited persona."},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			session := tc.idPrefix + "archive"
+			h := newHarness(t, scriptStep{text: "done"})
+			h.agent = &registry.AgentSpec{
+				Name: "archivist", Type: registry.AgentWard, Ward: "notes", Soul: tc.soul,
+				OperatingInstructions: &registry.OperatingInstructions{
+					Goal: "Keep sources.", Workflow: "List open questions.", Guardrails: "Ask before changing files.",
+					Identity: "Act as an archivist.", Procedure: "Preserve links.", ToolsAndMemory: "Read ward memory first.",
+				},
+			}
+			if err := h.st.CreateResearchSession(session, "Archive", "", "notes"); err != nil {
+				t.Fatal(err)
+			}
+			engine := h.start()
+			engine.deps.RunPrep = &RootPrep{
+				EnsureWard: func(context.Context, string, string) error { return nil },
+				WardFiles:  wardPromptFixture{},
+				RenderKind: func(_ string, inputs sysprompt.Inputs, _ bool) (string, error) {
+					mode, err := inputs[sysprompt.AgentSoulMode]()
+					if err != nil || mode == "only" {
+						return "Inherited persona.", err
+					}
+					return "Runtime instructions.", nil
+				},
+			}
+			ch, err := engine.RunGoal(t.Context(), domain.GoalRequest{
+				SessionID: session, Goal: "Sort these notes.", Agent: h.agent.Name, Model: "fake/m",
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			drain(t, ch)
+			prompt := h.model.requests[0][0].Content
+			authored := *h.agent
+			if tc.soul == "" {
+				authored.InheritedSoul = tc.expectedSoul
+			}
+			if strings.Count(prompt, authored.AuthoredPrompt()) != 1 {
+				t.Fatalf("model request does not contain the exact authored block: %q", prompt)
+			}
+			for _, expected := range []string{tc.expectedSoul, "Keep sources.", "Act as an archivist.", "Preserve links.", "Read ward memory first.", "List open questions.",
+				"Ask before changing files.", "Approved instructions from disk.", "Retain original links.", "Runtime instructions."} {
+				if strings.Count(prompt, expected) != 1 {
+					t.Errorf("want %q exactly once in %q", expected, prompt)
+				}
+			}
+			if tc.soul != "" && strings.Contains(prompt, "Inherited persona.") {
+				t.Errorf("custom Soul did not replace the inherited persona: %q", prompt)
+			}
+		})
 	}
 }

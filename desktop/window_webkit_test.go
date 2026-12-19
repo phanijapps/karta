@@ -76,6 +76,19 @@ func TestWindowParity(t *testing.T) {
 	}
 	const removeButton = `.header-actions .chat-action`
 	waitForJS(t, ctx, sess, fmt.Sprintf(`!!document.querySelector(%q)`, removeButton), 30*time.Second)
+	waitForJS(t, ctx, sess, `(() => {
+		const chrome = document.querySelector('.workspace-brand');
+		const chats = document.querySelector('.conversation-sidebar');
+		const main = document.querySelector('.main-column');
+		if (!chrome || !chats || !main) return false;
+		const c = chrome.getBoundingClientRect();
+		const left = chats.getBoundingClientRect();
+		const center = main.getBoundingClientRect();
+		const right = document.querySelector('.right-panel')?.getBoundingClientRect();
+		return c.height === 45 && c.width === innerWidth &&
+			left.top === c.bottom && left.right === center.left &&
+			Math.abs(center.right - (right ? right.left : innerWidth)) < 1;
+	})()`, 10*time.Second)
 
 	plant := os.Getenv("KARTA_PARITY_PLANT") == "1"
 	if plant {
@@ -154,21 +167,24 @@ func TestWindowParity(t *testing.T) {
 		if _, err := sess.Eval(ctx, fmt.Sprintf(`document.querySelector(%q).click()`, opener)); err != nil {
 			t.Fatal(err)
 		}
-		waitForJS(t, ctx, sess, `!!document.querySelector('dialog[open] input[placeholder="personal-wiki"]')`, 5*time.Second)
-		if _, err := sess.Eval(ctx, `(() => {
-			const dialog = document.querySelector('dialog[open]');
-			const ward = dialog.querySelector('input[placeholder="personal-wiki"]');
-			ward.value = 'window-work';
-			ward.dispatchEvent(new Event('input', { bubbles: true }));
-			dialog.querySelector('button[type="submit"]').click();
-			return true;
-		})()`); err != nil {
+		waitForJS(t, ctx, sess, `!!document.getElementById('agent-display-name')`, 5*time.Second)
+		if _, err := sess.Eval(ctx, `document.getElementById('agent-display-name').focus()`); err != nil {
 			t.Fatal(err)
 		}
-		// Both the focused input and the footer action must be hit-testable.
+		defer func() {
+			if t.Failed() {
+				state, err := sess.Eval(ctx, `JSON.stringify(Array.from(document.querySelectorAll('.authoring-body > h3, #agent-display-name, .authoring-wizard button[type="submit"]'), e => {
+					const r = e.getBoundingClientRect();
+					const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+					return { element: e.textContent || e.id, focused: e === document.activeElement, box: r.toJSON(), hit: hit?.outerHTML.slice(0, 100) };
+				}))`)
+				t.Logf("authoring controls: %s (%v)", state, err)
+			}
+		}()
+		// The focused name input and footer action must both be hit-testable.
 		waitForJS(t, ctx, sess, `(() => {
-			const dialog = document.querySelector('dialog[open][aria-label="New agent"]');
-			const name = dialog?.querySelector('input[placeholder="Release Reviewer"]');
+			const dialog = document.querySelector('form[aria-label="Create agent"]');
+			const name = dialog?.querySelector('#agent-display-name');
 			const submit = dialog?.querySelector('button[type="submit"]');
 			return name && document.activeElement === name && [name, submit].every((element) => {
 				const box = element.getBoundingClientRect();
@@ -178,23 +194,21 @@ func TestWindowParity(t *testing.T) {
 		})()`, 5*time.Second)
 		if _, err := sess.Eval(ctx, `(() => {
 			document.documentElement.dataset.fontSize = 'extra-large';
-			document.querySelector('dialog[open] .advanced-toggle').click();
 			return true;
 		})()`); err != nil {
 			t.Fatal(err)
 		}
 		waitForJS(t, ctx, sess, `(() => {
-			const dialog = document.querySelector('dialog[open][aria-label="New agent"]');
-			const body = dialog.querySelector('.workspace-dialog-content');
+			const dialog = document.querySelector('form[aria-label="Create agent"]');
 			const submit = dialog.querySelector('button[type="submit"]');
 			const box = submit.getBoundingClientRect();
-			return body.scrollHeight > body.clientHeight &&
+			return dialog.scrollWidth <= dialog.clientWidth &&
 				submit.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
 		})()`, 5*time.Second)
 		if _, err := sess.Eval(ctx, `(() => {
-			const dialog = document.querySelector('dialog[open]');
-			const name = dialog.querySelector('input[placeholder="Release Reviewer"]');
-			const goal = dialog.querySelector('textarea[placeholder="What should this agent achieve?"]');
+			const dialog = document.querySelector('form[aria-label="Create agent"]');
+			const name = dialog.querySelector('#agent-display-name');
+			const goal = dialog.querySelector('textarea[placeholder="Describe what you want this agent to help with."]');
 			name.value = 'Window Keeper';
 			name.dispatchEvent(new Event('input', { bubbles: true }));
 			goal.value = 'Keep the window controls usable.';
@@ -203,10 +217,54 @@ func TestWindowParity(t *testing.T) {
 		})()`); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := sess.Eval(ctx, `document.querySelector('dialog[open] button[type="submit"]').click()`); err != nil {
+		if _, err := sess.Eval(ctx, `document.querySelector('form[aria-label="Create agent"] button[type="submit"]').click()`); err != nil {
 			t.Fatal(err)
 		}
-		waitForJS(t, ctx, sess, `!!document.querySelector('[data-agent="window-keeper"]') && !document.querySelector('[data-agent="legacy-review"]')`, 10*time.Second)
+		waitForJS(t, ctx, sess, `!!document.querySelector('form[aria-label="Create agent"] input[placeholder="personal-wiki"]')`, 5*time.Second)
+		if _, err := sess.Eval(ctx, `(() => {
+			const dialog = document.querySelector('form[aria-label="Create agent"]');
+			const ward = dialog.querySelector('input[placeholder="personal-wiki"]');
+			ward.value = 'window-work';
+			ward.dispatchEvent(new Event('input', { bubbles: true }));
+			dialog.querySelector('button[type="submit"]').click();
+		})()`); err != nil {
+			t.Fatal(err)
+		}
+		waitForJS(t, ctx, sess, `document.querySelector('.authoring-body > h3')?.textContent === 'Review your agent' && !document.querySelector('form[aria-label="Create agent"] button[type="submit"]').disabled`, 10*time.Second)
+		if _, err := sess.Eval(ctx, `document.querySelector('form[aria-label="Create agent"] button[type="submit"]').click()`); err != nil {
+			t.Fatal(err)
+		}
+		waitForJS(t, ctx, sess, `document.querySelector('#agent-details-title')?.textContent === 'Window Keeper'`, 10*time.Second)
+		if _, err := sess.Eval(ctx, `Array.from(document.querySelectorAll('.workspace-header button')).find(button => button.textContent.trim() === 'Configure').click()`); err != nil {
+			t.Fatal(err)
+		}
+		waitForJS(t, ctx, sess, `document.querySelector('#configure-settings-tab')?.getAttribute('aria-selected') === 'true'`, 5*time.Second)
+		if _, err := sess.Eval(ctx, `(() => {
+			document.getElementById('configure-instructions-tab').click();
+			Array.from(document.querySelectorAll('.configure-index button')).find(button => button.textContent === 'Procedure').click();
+		})()`); err != nil {
+			t.Fatal(err)
+		}
+		waitForJS(t, ctx, sess, `!!document.getElementById('authoring-procedure')`, 5*time.Second)
+		if _, err := sess.Eval(ctx, `(() => {
+			const editor = document.getElementById('authoring-procedure');
+			editor.value = 'Check that controls remain reachable.';
+			editor.dispatchEvent(new Event('input', {bubbles: true}));
+		})()`); err != nil {
+			t.Fatal(err)
+		}
+		waitForJS(t, ctx, sess, `(() => {
+			const form = document.querySelector('form[aria-label="Configure window-keeper"]');
+			const preview = form.querySelector('[aria-label="Read-only compiled prompt"]');
+			const button = form.querySelector('button[type="submit"]');
+			const rect = button.getBoundingClientRect();
+			return preview.textContent.includes('Check that controls remain reachable.') &&
+				button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+		})()`, 5*time.Second)
+		if _, err := sess.Eval(ctx, `document.querySelector('form[aria-label="Configure window-keeper"] button[type="submit"]').click()`); err != nil {
+			t.Fatal(err)
+		}
+		waitForJS(t, ctx, sess, `document.querySelector('#agent-details-title')?.textContent === 'Window Keeper'`, 10*time.Second)
 		if err := sess.Load(ctx, "http://"+addr+"/"); err != nil {
 			t.Fatal(err)
 		}
@@ -230,6 +288,36 @@ func TestWindowParity(t *testing.T) {
 			t.Fatal(err)
 		}
 		waitForJS(t, ctx, sess, `location.pathname.startsWith('/research/') && !!document.querySelector('ul[aria-label="Chats with Window Keeper"] button[aria-current="true"]')`, 10*time.Second)
+		firstChat, err := sess.Eval(ctx, `location.pathname`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := sess.Eval(ctx, `(() => {
+			const row = document.querySelector('button[aria-label="Chats with Window Keeper"]');
+			row.click();
+			row.focus();
+		})()`); err != nil {
+			t.Fatal(err)
+		}
+		waitForJS(t, ctx, sess, `(() => {
+			const button = document.querySelector('button[aria-label="New chat with Window Keeper"]');
+			const row = button.previousElementSibling;
+			const box = button.getBoundingClientRect();
+			const group = button.parentElement;
+			return row.getAttribute('aria-expanded') === 'false' &&
+				!row.querySelector('svg') &&
+				row.getBoundingClientRect().right <= box.left &&
+				box.right < group.getBoundingClientRect().right &&
+				getComputedStyle(group).backgroundColor !== 'rgba(0, 0, 0, 0)' &&
+				getComputedStyle(button).opacity === '1' &&
+				button.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+		})()`, 5*time.Second)
+		if _, err := sess.Eval(ctx, `document.querySelector('button[aria-label="New chat with Window Keeper"]').click()`); err != nil {
+			t.Fatal(err)
+		}
+		waitForJS(t, ctx, sess, fmt.Sprintf(`location.pathname !== %q && location.pathname.startsWith('/research/') &&
+			document.querySelectorAll('ul[aria-label="Chats with Window Keeper"] button').length === 2 &&
+			!!document.querySelector('ul[aria-label="Chats with Window Keeper"] button[aria-current="true"]')`, firstChat), 10*time.Second)
 	})
 }
 

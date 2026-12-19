@@ -57,8 +57,9 @@ func migrateSteeringReceiptAnchor(db *sql.DB) error {
 // The receipt's sequence anchor is the last message already durable when the
 // event is inserted. An empty attempt ID means the run was not yet anchored.
 func (s *Store) AppendQueuedSteering(ctx context.Context, event Event, attemptID string) error {
+	send := AttachmentSendFrom(ctx)
 	var payload domain.TimelineEvent
-	if event.ID == "" || len(event.ID) > 512 || event.SessionID == "" || event.ExecutionID == "" || !utf8.ValidString(event.Payload) || json.Unmarshal([]byte(event.Payload), &payload) != nil || payload.ID != event.ID || payload.SessionID != event.SessionID || payload.ExecutionID != event.ExecutionID || payload.Steering == nil || payload.Steering.SubmissionID != event.ID || payload.Steering.Status != "queued" || payload.Steering.Text == "" {
+	if event.ID == "" || len(event.ID) > 512 || event.SessionID == "" || event.ExecutionID == "" || !utf8.ValidString(event.Payload) || json.Unmarshal([]byte(event.Payload), &payload) != nil || payload.ID != event.ID || payload.SessionID != event.SessionID || payload.ExecutionID != event.ExecutionID || payload.Steering == nil || payload.Steering.SubmissionID != event.ID || payload.Steering.Status != "queued" || (payload.Steering.Text == "" && send.ID == "") || payload.Steering.HasAttachments != (send.ID != "") {
 		return fmt.Errorf("store: invalid queued steering")
 	}
 	if event.CreatedAt == "" {
@@ -88,6 +89,11 @@ func (s *Store) AppendQueuedSteering(ctx context.Context, event Event, attemptID
 	_, err = tx.ExecContext(ctx, `INSERT INTO steering_receipts_v1(submission_id,session_id,execution_id,ordinal,anchor_seq,anchor_id,attempt_id,event_rowid,payload_digest) SELECT ?,?,?,c.count,COALESCE((SELECT MAX(seq) FROM messages WHERE session_id=?),0),COALESCE((SELECT id FROM messages WHERE session_id=? ORDER BY seq DESC LIMIT 1),''),?,?,? FROM steering_receipt_counters_v1 c WHERE c.session_id=?`, event.ID, event.SessionID, event.ExecutionID, event.SessionID, event.SessionID, attemptID, rowID, hex.EncodeToString(digest[:]), event.SessionID)
 	if err != nil {
 		return fmt.Errorf("store: save steering receipt: %w", err)
+	}
+	if send.ID != "" {
+		if _, err := claimAttachmentSubmission(ctx, tx, event.SessionID, send, event.ID, true); err != nil {
+			return err
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("store: commit queued steering: %w", err)

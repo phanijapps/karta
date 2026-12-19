@@ -174,7 +174,7 @@ func RestoreCatalog(db *store.Store) *providers.Catalog {
 		for _, e := range entries {
 			models := make([]providers.Model, 0, len(e.Models))
 			for _, m := range e.Models {
-				models = append(models, providers.Model{ID: m.ID, ContextWindow: m.ContextWindow, ToolsKnown: m.ToolsKnown, SupportsTools: m.SupportsTools, Tier: m.Tier, ProviderFingerprint: m.ProviderFingerprint})
+				models = append(models, providers.Model{ID: m.ID, ContextWindow: m.ContextWindow, ToolsKnown: m.ToolsKnown, SupportsTools: m.SupportsTools, Tier: m.Tier, ProviderFingerprint: m.ProviderFingerprint, ChatCapability: m.ChatCapability, ChatCapabilityFingerprint: m.ChatCapabilityFingerprint})
 			}
 			catalog.LoadEntry(e.Provider, models, e.RefreshedAt)
 		}
@@ -183,7 +183,7 @@ func RestoreCatalog(db *store.Store) *providers.Catalog {
 	catalog.OnSet(func(provider string, models []providers.Model, refreshedAt time.Time) {
 		entries := make([]store.CatalogModel, 0, len(models))
 		for _, m := range models {
-			entries = append(entries, store.CatalogModel{ID: m.ID, ContextWindow: m.ContextWindow, ToolsKnown: m.ToolsKnown, SupportsTools: m.SupportsTools, Tier: m.Tier, ProviderFingerprint: m.ProviderFingerprint})
+			entries = append(entries, store.CatalogModel{ID: m.ID, ContextWindow: m.ContextWindow, ToolsKnown: m.ToolsKnown, SupportsTools: m.SupportsTools, Tier: m.Tier, ProviderFingerprint: m.ProviderFingerprint, ChatCapability: m.ChatCapability, ChatCapabilityFingerprint: m.ChatCapabilityFingerprint})
 		}
 		if err := db.SaveCatalogEntry(provider, entries, refreshedAt); err != nil {
 			log.Printf("zbotd: catalog persist for %q failed: %v", provider, err)

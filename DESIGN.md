@@ -9,7 +9,7 @@ These are the design choices to preserve when changing Karta.
 | Persist the work before streaming it | [Chat event recording](daemon/chat/chat.go) appends an event before publishing it. [SSE replay](daemon/server/events_handlers.go) reads the same durable record; transient live output is not the history. |
 | Advertise only what a run can use | [`karta help`](engines/einohand/help.go) derives verbs from the current run’s tool inventory. Withheld tools are not merely hidden in the UI. |
 | One production engine, still behind a seam | [Engine wiring](daemon/boot/engine_einohand.go) mounts einohand. The interface separates runtime from callers; it does not imply an engine picker. |
-| One shell control per job | [App](agent-jk/ui/src/app/App.svelte) owns the panel toggles; the [separator](agent-jk/ui/src/shared/ui/SplitHandle.svelte) handles resizing. A drawer gets its own close action where the header is unavailable. |
+| One shell control per job | [App](agent-jk/ui/src/app/App.svelte) owns the panel toggles; the [separator](agent-jk/ui/src/shared/ui/SplitHandle.svelte) handles resizing. A drawer gets its own close action where the header is unavailable. At 800 CSS px and below, or at up to 1000 CSS px in a short landscape window, navigation and the inspector open as full-screen drawers, leaving the active conversation a single column. The browser Workbench has one header in this layout. |
 
 See [Architecture](ARCHITECTURE.md) for the current implementation and
 [design records](docs/design-docs/index.md) for rationale and history.

@@ -129,7 +129,7 @@ func TestValidate(t *testing.T) {
 		"left_width low":   {Preferences{Layout: &Layout{LeftWidth: num(199)}}, stamped},
 		"left_width high":  {Preferences{Layout: &Layout{LeftWidth: num(481)}}, stamped},
 		"right_mode":       {Preferences{Layout: &Layout{RightMode: str("rail")}}, stamped},
-		"right_width low":  {Preferences{Layout: &Layout{RightWidth: num(279)}}, stamped},
+		"right_width low":  {Preferences{Layout: &Layout{RightWidth: num(254)}}, stamped},
 		"right_width high": {Preferences{Layout: &Layout{RightWidth: num(561)}}, stamped},
 		"right_tab":        {Preferences{Layout: &Layout{RightTab: str("wards")}}, stamped},
 		"theme":            {Preferences{Appearance: &Appearance{Theme: str("Violet!")}}, stamped},
@@ -287,6 +287,27 @@ func TestSaveIsAtomic(t *testing.T) {
 	for _, e := range entries {
 		if strings.Contains(e.Name(), "tmp") {
 			t.Errorf("temp file left behind: %s", e.Name())
+		}
+	}
+}
+
+func TestRecentChatModels(t *testing.T) {
+	home := t.TempDir()
+	models := []string{"ollama/glm-5.3:cloud", "openrouter/vendor/model", "local/one", "local/two"}
+	prefs := Preferences{Layout: &Layout{RecentChatModels: &models}}
+	if err := Validate(prefs, Write{Epoch: 1, Seq: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if err := Save(home, prefs); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := Load(home)
+	if err != nil || loaded.Layout == nil || loaded.Layout.RecentChatModels == nil || strings.Join(*loaded.Layout.RecentChatModels, ",") != strings.Join(models, ",") {
+		t.Fatalf("round trip: %+v %v", loaded, err)
+	}
+	for _, invalid := range [][]string{{"local/model", "local/model"}, {"no-provider"}, {"local/one", "local/two", "local/three", "local/four", "local/five"}} {
+		if err := Validate(Preferences{Layout: &Layout{RecentChatModels: &invalid}}, Write{Epoch: 1, Seq: 1}); err == nil {
+			t.Fatalf("accepted %+v", invalid)
 		}
 	}
 }

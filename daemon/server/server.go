@@ -15,11 +15,17 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"sync"
+	"sync/atomic"
+	"zbot/engine/einohand/lib/surface"
 
 	"github.com/go-chi/chi/v5"
 
+	"zbot/daemon/artifacts"
 	"zbot/daemon/chat"
+	"zbot/daemon/connectorworker"
 	apigen "zbot/daemon/server/apigen"
+	"zbot/daemon/speech"
 	"zbot/engine/einohand/lib/providers"
 	"zbot/engine/einohand/lib/registry"
 	zbotstore "zbot/engine/einohand/lib/store"
@@ -27,10 +33,25 @@ import (
 	"zbot/zh/eventbus"
 )
 
+func (s *Server) runListed(sessionID string) bool {
+	runs := s.activeRuns.Load()
+	return runs != nil && (*runs)[sessionID]
+}
+
 // Server implements the daemon's contract operations. apigen.Unimplemented
 // supplies 501 stubs for every operation not yet owned by a change.
 type Server struct {
+	artifacts           *artifacts.Service
+	speech              *speech.Service
+	speechAdmission     sync.Mutex
+	agentPromptCompiler func(registry.AgentSpec, bool) (registry.AgentSpec, error)
+	agentSoul           func(string) (string, error)
+	components          *surface.Catalog
 	apigen.Unimplemented
+	attachmentLimits    apigen.ChatAttachmentLimits
+	attachmentUploads   atomic.Int32
+	attachmentCleanup   func(string)
+	goalSubmissionLocks goalSubmissionLocks
 
 	// memoryStatus feeds /healthz's memory.embeddings (nil = omitted).
 	memoryStatus func() MemoryStatus
@@ -56,10 +77,14 @@ type Server struct {
 	indexMCPTools func(server string, tools []domain.MCPTool)
 	// apiToken guards the OpenAI-compatible /v1 channel (empty = the
 	// loopback posture applies unchanged).
-	apiToken string
+	apiToken           string
+	connectorLifecycle *connectorworker.Lifecycle
+	connectorSetup     *connectorworker.Setup
+	connectorDesktop   *connectorDesktopSession
+	connectorMobile    connectorMobileAccess
 	// activeRuns is the live-run set for roster views (working
 	// badges); refreshed before each list.
-	activeRuns map[string]bool
+	activeRuns atomic.Pointer[map[string]bool]
 	// wardDropper clears the engine's in-memory ward host on Leave.
 	wardDropper func(sessionID string)
 	wardEvictor func(ward string)
@@ -79,6 +104,9 @@ type Server struct {
 	// ZBOT_HOME / ~/.zbot (the distillation pattern).
 	uiPrefsDir string
 }
+
+// SetAgentSoulPreview wires the prompt kind persona reader for the editor.
+func (s *Server) SetAgentSoulPreview(read func(string) (string, error)) { s.agentSoul = read }
 
 // SetWardDropper wires the engine's host-reset for leave-ward.
 func (s *Server) SetWardDropper(fn func(sessionID string)) { s.wardDropper = fn }
@@ -272,6 +300,7 @@ func (s *Server) SetMemoryStatus(fn func() MemoryStatus) { s.memoryStatus = fn }
 
 // GetHealth answers the liveness probe.
 func (s *Server) GetHealth(w http.ResponseWriter, r *http.Request) {
+	s.writeDesktopLaunchProof(w, r)
 	h := apigen.Health{
 		Service: apigen.Zbotd,
 		Status:  apigen.HealthStatusOk,

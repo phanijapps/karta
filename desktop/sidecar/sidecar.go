@@ -8,6 +8,8 @@ package sidecar
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -41,13 +43,14 @@ const (
 
 // Spec is everything Start needs to know about the product.
 type Spec struct {
-	Bin     string        // the product binary; "" = Resolve beside the shell's executable
-	Home    string        // passed to the product as -home (the shell's -home)
-	Address string        // host:port the product will listen on; "" = DefaultAddress
-	Dir     string        // the product's working directory; "" = the shell's cwd
-	Timeout time.Duration // readiness deadline; 0 = DefaultTimeout
-	Output  io.Writer     // the product's combined output is copied here (os.Stderr); nil = tail only. Written from two goroutines (stdout and stderr): it must be safe for concurrent use
-	TailN   int           // output lines kept for the error; 0 = 40
+	ConnectorTicket string        // one desktop launch ticket, scoped to connector management
+	Bin             string        // the product binary; "" = Resolve beside the shell's executable
+	Home            string        // passed to the product as -home (the shell's -home)
+	Address         string        // host:port the product will listen on; "" = DefaultAddress
+	Dir             string        // the product's working directory; "" = the shell's cwd
+	Timeout         time.Duration // readiness deadline; 0 = DefaultTimeout
+	Output          io.Writer     // the product's combined output is copied here (os.Stderr); nil = tail only. Written from two goroutines (stdout and stderr): it must be safe for concurrent use
+	TailN           int           // output lines kept for the error; 0 = 40
 }
 
 // Sidecar is one running product. Start it, WaitReady, and always Stop it.
@@ -108,6 +111,9 @@ func Start(spec Spec) (*Sidecar, error) {
 	s := &Sidecar{spec: spec, tail: newTail(spec.TailN), done: make(chan struct{})}
 	s.cmd = exec.Command(bin, "-home", spec.Home)
 	s.cmd.Dir = spec.Dir
+	if spec.ConnectorTicket != "" {
+		s.cmd.Env = append(s.cmd.Environ(), "KARTA_DESKTOP_CONNECTOR_TICKET="+spec.ConnectorTicket)
+	}
 	s.cmd.Stdout = s.sink()
 	s.cmd.Stderr = s.sink()
 	if err := s.cmd.Start(); err != nil {
@@ -149,7 +155,9 @@ func (s *Sidecar) WaitReady(ctx context.Context) (string, error) {
 		cancel()
 		if err == nil {
 			_ = resp.Body.Close()
-			if resp.StatusCode == 200 {
+			proof := sha256.Sum256([]byte(s.spec.ConnectorTicket))
+			owned := s.spec.ConnectorTicket == "" || resp.Header.Get("X-Karta-Desktop-Proof") == hex.EncodeToString(proof[:])
+			if resp.StatusCode == 200 && owned {
 				return s.spec.Address, nil
 			}
 		}

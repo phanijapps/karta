@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 	"unicode/utf8"
@@ -27,16 +28,23 @@ const (
 // where a failed durable write is remembered (a lost row is never silent:
 // the run is marked failed with the count — constitution rule 4).
 type runScope struct {
-	sessionID string
-	execID    string
-	agent     string
-	events    chan domain.TimelineEvent
-	losses    *lossLog
+	artifactAllowed  bool
+	connectorAllowed bool
+	rootAgent        string
+	actionInvocation string
+	sessionID        string
+	execID           string
+	agent            string
+	events           chan domain.TimelineEvent
+	losses           *lossLog
 	// rundir is the run's directory (the bridge's socket lives there; 20).
 	rundir string
+	files  *chatFiles
 	// workDir optionally overrides the shell working directory when an agent
 	// definition binds its own local folder outside ~/.zbot.
 	workDir string
+	// submissionRunID is set for recoverable root attempts only.
+	submissionRunID string
 	// localOnly: the run started local-only — the one state under which a
 	// local-only ward may be entered (20).
 	localOnly bool
@@ -133,6 +141,18 @@ func (e *Engine) emitEvent(ctx context.Context, rc runScope, kind domain.Timelin
 	}
 }
 
+// emitMemoryRecall attaches automatic context metadata to its persisted goal.
+func (e *Engine) emitMemoryRecall(ctx context.Context, rc runScope, goalMessageID string, recall domain.MemoryRecallContext) {
+	if recall.Status == "" {
+		return
+	}
+	recall.GoalMessageID = goalMessageID
+	const text = "Automatic Alaya recall"
+	e.emitEvent(ctx, rc, domain.EventMemoryRecallContext, text,
+		&domain.TimelineEvent{MemoryRecall: &recall},
+		map[string]any{"text": text, "agent": rc.agent, "memory_recall_context": recall})
+}
+
 // emitToolCall publishes one tool attempt — success, refusal or failure —
 // under the INNER name (never the wire name), with bounded visible output,
 // the refusal code or error as the frame's error, and never the raw
@@ -187,6 +207,9 @@ func (e *Engine) appendAssistant(rc runScope, content, toolCallsJSON string, pro
 	if u != nil {
 		m.PromptTokens, m.CompletionTokens = sql.NullInt64{Int64: u.prompt, Valid: true}, sql.NullInt64{Int64: u.completion, Valid: true}
 	}
+	if rc.submissionRunID != "" && toolCallsJSON == "" && strings.TrimSpace(content) != "" {
+		return e.deps.Store.AppendSubmissionAnswer(rc.submissionRunID, m)
+	}
 	return e.deps.Store.Append(m)
 }
 
@@ -197,10 +220,46 @@ func (e *Engine) appendToolRow(rc runScope, callID, inner, content string) (stor
 	})
 }
 
-func (e *Engine) appendUserRow(rc runScope, content string) (store.Message, error) {
-	return e.deps.Store.Append(store.Message{
+// startRun opens the run: the session-start hook, the local-only notice,
+// the session event, the goal row, the execution's agent.
+func (e *Engine) startRun(ctx context.Context, rc runScope, req resolvedRequest) (store.Message, bool) {
+	if e.deps.Store != nil {
+		rc.losses.add("execution agent", e.deps.Store.SetExecutionAgent(rc.execID, rc.agent))
+	}
+	if e.deps.Hooks != nil && !req.child { // a child opens no session (40): its tools' hooks still run
+		d, err := e.deps.Hooks.Run(ctx, domain.HookEvent{Event: domain.HookSessionStart, SessionID: rc.sessionID, Payload: map[string]any{"goal": firstLine(req.goal)}})
+		if err != nil {
+			d = domain.HookDecision{Action: domain.HookWarn, Reason: "hook runner error: " + boundTo(err.Error(), 512)}
+		}
+		e.emitHookDecision(ctx, rc, domain.HookEvent{Event: domain.HookSessionStart}, d)
+	}
+	if req.localOnly {
+		e.emit(ctx, rc, domain.EventAgentStep, "engine: local-only policy disables shared memory writes")
+	}
+	if req.child {
+		e.emit(ctx, rc, domain.EventAgentStep, "delegated task: "+firstLine(req.goal)) // the parent's stream already opened this session (40)
+	} else {
+		e.emit(ctx, rc, domain.EventSession, "goal: "+firstLine(req.goal))
+	}
+	var files store.AttachmentSend
+	if !req.child {
+		files = store.AttachmentSendFrom(ctx)
+	}
+	row, err := e.appendUserRow(ctx, rc, req.goal, files, "")
+	if err != nil {
+		e.emit(ctx, rc, domain.EventAgentStep, "engine: failed to persist goal: "+err.Error())
+		return row, false
+	}
+	return row, true
+}
+
+func (e *Engine) appendUserRow(ctx context.Context, rc runScope, content string, files store.AttachmentSend, steer string) (store.Message, error) {
+	if files.ID != "" && strings.TrimSpace(files.Text) == "" {
+		content = ""
+	}
+	return e.deps.Store.AppendAttachmentMessage(ctx, store.Message{
 		ID: newRowID("msg-user"), SessionID: rc.sessionID, ExecutionID: rc.execID, Role: "user", Agent: rc.agent, Content: content,
-	})
+	}, files, steer)
 }
 
 // boundOutput truncates in the middle, keeping the head and the tail and

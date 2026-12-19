@@ -4,6 +4,153 @@
  */
 
 export interface paths {
+    "/api/connectors/v1/self": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the effective worker connection profile */
+        get: operations["getConnectorSelf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connectors/v1/manifest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Publish the authenticated worker's capabilities */
+        put: operations["putConnectorManifest"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connectors/v1/events/{event_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: components["schemas"]["ConnectorWorkerId"];
+            };
+            cookie?: never;
+        };
+        /** Read a connection-scoped event receipt */
+        get: operations["getConnectorEvent"];
+        /** Submit a normalized connector event */
+        put: operations["putConnectorEvent"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connectors/v1/jobs/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Claim a reply or negotiated read action for execution, or a reply for reconciliation */
+        post: operations["claimConnectorJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connectors/v1/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: components["schemas"]["ConnectorWorkerId"];
+            };
+            cookie?: never;
+        };
+        /** Read the current reply job disposition */
+        get: operations["getConnectorJob"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connectors/v1/jobs/{job_id}/begin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: components["schemas"]["ConnectorWorkerId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Acquire one durable authorization to begin a provider call */
+        post: operations["beginConnectorJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connectors/v1/jobs/{job_id}/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: components["schemas"]["ConnectorWorkerId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Commit an execution attempt result */
+        put: operations["putConnectorJobResult"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connectors/v1/jobs/{job_id}/reconciliation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: components["schemas"]["ConnectorWorkerId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Commit an outcome lookup under a reconciliation lease */
+        put: operations["putConnectorJobReconciliation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/healthz": {
         parameters: {
             query?: never;
@@ -214,6 +361,500 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/connectors/lifecycle/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview a scoped connector lifecycle operation */
+        post: operations["previewConnectorLifecycle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/connectors/lifecycle/operations/{operation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                operation_id: components["schemas"]["ConnectorWorkerId"];
+            };
+            cookie?: never;
+        };
+        /** Read a recorded operator action and unsettled job IDs */
+        get: operations["getConnectorLifecycle"];
+        /** Apply a connector lifecycle preview or resume an existing operation */
+        put: operations["applyConnectorLifecycle"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/connectors/lifecycle/operations/{operation_id}/outcomes/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                operation_id: components["schemas"]["ConnectorWorkerId"];
+                job_id: components["schemas"]["ConnectorWorkerId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Settle a fenced unknown reply from authoritative evidence */
+        put: operations["settleConnectorLifecycleOutcome"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connectors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List registered connector names and enabled status
+         * @description Available to ordinary daemon clients under the existing daemon bind policy. Contains only app-level identity and enabled status. A connector is enabled when at least one connection is enabled under current lifecycle policy.
+         */
+        get: operations["listConnectorSummaries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connectors/mobile-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read this browser's approval and available activation offers */
+        get: operations["getConnectorMobileAccess"];
+        put?: never;
+        /** Request desktop approval for mobile connector activation */
+        post: operations["requestConnectorMobileAccess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connectors/mobile-access/{connection_id}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start an installed managed connector after desktop approval */
+        post: operations["activateConnectorFromMobile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/connectors/mobile-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read pending or approved mobile access on the host device */
+        get: operations["getConnectorMobileApproval"];
+        /** Approve or revoke the matching mobile browser's activation access */
+        put: operations["decideConnectorMobileApproval"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/connectors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List redacted registered connector apps and connections */
+        get: operations["listConnectorInventory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/connectors/desktop-session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Exchange a one-time desktop bootstrap credential */
+        post: operations["openConnectorDesktopSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/connectors/packages/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read and stage a connector manifest from an HTTPS Git URL */
+        post: operations["reviewConnectorPackage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/connectors/packages/review-zip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stage a connector manifest from a locally selected ZIP file */
+        post: operations["reviewConnectorArchive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/connectors/packages/{review_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: components["schemas"]["ConnectorWorkerId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Add the reviewed connector package to the local workspace */
+        put: operations["installConnectorPackage"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/connectors/connections/{connection_id}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve and start a managed local read-action connector */
+        post: operations["activateConnector"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/connectors/connections/{connection_id}/startup-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change the startup policy of an approved managed connection */
+        put: operations["setConnectorStartupPolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/connectors/connections/{connection_id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry startup of the exact previously approved managed connection */
+        post: operations["retryConnectorStartup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/connectors/apps/{app_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read current and retained approved package versions */
+        get: operations["listConnectorVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/connectors/apps/{app_id}/versions/{package_revision}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stage a retained integrity-checked package for rollback approval */
+        post: operations["reviewInstalledConnectorVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/connectors/apps/{app_id}/versions/{package_revision}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Remove an explicitly confirmed inactive managed package copy */
+        put: operations["removeInactiveConnectorVersion"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/connectors/apps/{app_id}/association": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                app_id: components["schemas"]["ConnectorWorkerId"];
+            };
+            cookie?: never;
+        };
+        /** Read the app's account registration revision and available launches */
+        get: operations["getConnectorAppAssociation"];
+        put?: never;
+        /** Register a disabled account for an existing app and launch */
+        post: operations["createConnectorConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/connectors/connections/{connection_id}/association": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: components["schemas"]["ConnectorWorkerId"];
+            };
+            cookie?: never;
+        };
+        /** Read current routes and action grants with revision and edit blockers */
+        get: operations["getConnectorAssociation"];
+        /** Apply a reviewed assignment to a stopped drained connection */
+        put: operations["applyConnectorAssociation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/connectors/connections/{connection_id}/association/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Validate and bind a proposed assignment to current lifecycle state */
+        post: operations["previewConnectorAssociation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/connectors/setup/{scope}/{setup_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scope: components["schemas"]["ConnectorWorkerId"];
+                setup_id: components["schemas"]["ConnectorWorkerId"];
+            };
+            cookie?: never;
+        };
+        /** Read connector setup descriptor and redacted status */
+        get: operations["getConnectorSetup"];
+        /** Save declared ordinary connector settings */
+        put: operations["putConnectorSetup"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/connectors/setup/{scope}/{setup_id}/secrets/{field}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scope: components["schemas"]["ConnectorWorkerId"];
+                setup_id: components["schemas"]["ConnectorWorkerId"];
+                field: components["schemas"]["ConnectorWorkerId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Set or clear a declared write-only secret */
+        put: operations["putConnectorSetupSecret"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/connectors/setup/connection/{setup_id}/oauth/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                setup_id: components["schemas"]["ConnectorWorkerId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a synthetic authorization-code flow */
+        post: operations["startConnectorOAuth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/connectors/setup/connection/{setup_id}/oauth/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                setup_id: components["schemas"]["ConnectorWorkerId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Complete a bound synthetic OAuth callback */
+        post: operations["completeConnectorOAuth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/connectors/setup/connection/{setup_id}/oauth/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                setup_id: components["schemas"]["ConnectorWorkerId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refresh a verified synthetic account */
+        post: operations["refreshConnectorOAuth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/connectors/setup/connection/{setup_id}/oauth/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                setup_id: components["schemas"]["ConnectorWorkerId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke the local connector account link */
+        post: operations["revokeConnectorOAuth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/shutdown": {
         parameters: {
             query?: never;
@@ -404,6 +1045,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/schedules/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview the next fire of a schedule expression without saving it */
+        post: operations["previewSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/schedules/{name}": {
         parameters: {
             query?: never;
@@ -418,6 +1076,41 @@ export interface paths {
         post?: never;
         /** Delete a schedule */
         delete: operations["deleteSchedule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ui/components": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List reusable layouts and eligible agents */
+        get: operations["listComponentLayouts"];
+        put?: never;
+        /** Save, publish or retire a reusable layout */
+        post: operations["mutateComponentLayout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ui/components/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Compile a draft with sample values locally */
+        post: operations["previewComponentLayout"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -497,6 +1190,23 @@ export interface paths {
         put?: never;
         /** Draft agent instructions using the configured default model */
         post: operations["draftAgentInstructions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agents/prompt/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Compile the authored agent prompt without saving or calling a model */
+        post: operations["previewAgentPrompt"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1006,6 +1716,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/chat/surface-images/{messageId}/{blockId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the local raster image owned by a saved result card */
+        get: operations["getSurfaceImage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/attachment-limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read chat attachment limits */
+        get: operations["getChatAttachmentLimits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{sessionId}/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stage a file for a chat message */
+        post: operations["stageChatAttachment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{sessionId}/attachments/{attachmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download a saved chat attachment */
+        get: operations["downloadChatAttachment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{sessionId}/attachment-submissions/{submissionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reconcile an attachment message or steering submission */
+        get: operations["getAttachmentSubmission"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/chat/messages": {
         parameters: {
             query?: never;
@@ -1139,6 +1934,37 @@ export interface paths {
          * @description Creates (or reuses) a session and starts an engine run toward the goal. Timeline events stream on the session events endpoint.
          */
         post: operations["createGoal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{sessionId}/goal-submissions/{submissionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: components["parameters"]["SessionId"];
+                /** @description Client-generated identifier scoped to the research session. */
+                submissionId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Read an identified goal admission and its persisted outcome
+         * @description Only peers on the daemon host's loopback interface may call this operation.
+         */
+        get: operations["getGoalSubmission"];
+        /**
+         * Submit or recover one identified goal in an existing research session
+         * @description The daemon owns accepted work after the client disconnects. Repeating
+         *     the same submission returns the original run. A reused identifier with
+         *     changed input or another active run in the session returns a conflict.
+         *     Only peers on the daemon host's loopback interface may call this operation.
+         */
+        put: operations["submitSessionGoal"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1298,6 +2124,404 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/{sessionId}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the locally saved conversation draft */
+        get: operations["getSessionDraft"];
+        /** Replace a conversation draft if its revision still matches */
+        put: operations["putSessionDraft"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{sessionId}/steer/{submissionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Withdraw an instruction still queued before its model call
+         * @description Only a text instruction still in the live engine queue can be withdrawn. An instruction already taken for delivery cannot be withdrawn.
+         */
+        delete: operations["withdrawSteering"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/artifacts/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read artifact feature settings */
+        get: operations["getArtifactSettings"];
+        /** Update artifact feature settings */
+        put: operations["putArtifactSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/artifacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List published artifacts */
+        get: operations["listArtifacts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/artifacts/{artifactId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                artifactId: string;
+            };
+            cookie?: never;
+        };
+        /** Read artifact metadata */
+        get: operations["getArtifact"];
+        put?: never;
+        post?: never;
+        /** Delete an artifact */
+        delete: operations["deleteArtifact"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/artifacts/{artifactId}/publication": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update artifact publication */
+        put: operations["setArtifactPublication"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/artifacts/{artifactId}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Resolve current artifact content */
+        get: operations["getCurrentArtifactContent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        /** Resolve current artifact headers */
+        head: operations["headCurrentArtifactContent"];
+        patch?: never;
+        trace?: never;
+    };
+    "/api/artifacts/{artifactId}/revisions/{revisionId}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read immutable artifact content */
+        get: operations["getArtifactContent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        /** Read immutable artifact headers */
+        head: operations["headArtifactContent"];
+        patch?: never;
+        trace?: never;
+    };
+    "/api/artifacts/{artifactId}/revisions/{revisionId}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Render a local Office document as PDF */
+        get: operations["getArtifactOfficePreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/artifacts/{artifactId}/revisions/{revisionId}/interactive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a network-isolated interactive HTML preview */
+        post: operations["startArtifactInteractive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/artifacts/interactive/{interactiveId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                interactiveId: string;
+            };
+            cookie?: never;
+        };
+        /** Return current isolated preview frame */
+        get: operations["getArtifactInteractiveFrame"];
+        put?: never;
+        post?: never;
+        /** Close isolated preview session */
+        delete: operations["closeArtifactInteractive"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/artifacts/interactive/{interactiveId}/input": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send pointer or keyboard input to the isolated preview */
+        post: operations["inputArtifactInteractive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/artifacts/{artifactId}/shares": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                artifactId: string;
+            };
+            cookie?: never;
+        };
+        /** List issued guest links */
+        get: operations["listArtifactShares"];
+        put?: never;
+        /** Create one explicitly authorized guest link */
+        post: operations["createArtifactShare"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/artifacts/{artifactId}/shares/{shareId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke one guest link */
+        delete: operations["revokeArtifactShare"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/speech/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List local speech profiles and selected default */
+        get: operations["getSpeechStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/speech/profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Register an operator-provided local model profile */
+        post: operations["registerSpeechProfile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/speech/default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Select the default local speech profile */
+        put: operations["setSpeechDefault"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/speech/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate a fixed local voice sample */
+        post: operations["previewSpeech"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{sessionId}/messages/{messageId}/speech": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read a saved assistant response aloud */
+        post: operations["startMessageSpeech"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/speech/jobs/{jobId}": {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Speech-Token": string;
+            };
+            path: {
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        /** Read the current generation state */
+        get: operations["getSpeechJob"];
+        put?: never;
+        post?: never;
+        /** Cancel and release a speech job */
+        delete: operations["cancelSpeechJob"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/speech/jobs/{jobId}/segments/{segment}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read one completed speech audio segment */
+        get: operations["getSpeechSegment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{sessionId}/outputs/{messageId}/save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save a stored result card to its conversation's ward
+         * @description Explicit user action. Writes a new, immutable JSON file inside the registered ward. A retry of the same result returns its existing path. Existing unrelated files are never overwritten.
+         */
+        post: operations["saveSessionOutput"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sessions/{sessionId}/resume": {
         parameters: {
             query?: never;
@@ -1443,6 +2667,806 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ArtifactViewport: {
+            width: number;
+            height: number;
+        };
+        ArtifactInteractiveSession: {
+            id: string;
+            token: string;
+            width: number;
+            height: number;
+        };
+        ArtifactInteractiveInput: {
+            /** @enum {string} */
+            kind: "click" | "scroll" | "key" | "text";
+            x?: number;
+            y?: number;
+            delta?: number;
+            key?: string;
+            text?: string;
+        };
+        ArtifactShare: {
+            id: string;
+            revision_id: string;
+            expires_at: string;
+        };
+        ArtifactShareReceipt: {
+            id: string;
+            url: string;
+            revision_id: string;
+            expires_at: string;
+        };
+        ArtifactReceipt: {
+            id: string;
+            revision_id: string;
+            viewer_url: string;
+            content_url: string;
+        };
+        ArtifactSettings: {
+            enabled: boolean;
+            rich_previews: boolean;
+            interactive_html: boolean;
+            external_sharing: boolean;
+            share_address?: string;
+            share_base_url?: string;
+            office_available?: boolean;
+            interactive_available?: boolean;
+        };
+        ArtifactRevision: {
+            id: string;
+            filename: string;
+            mime: string;
+            /** Format: int64 */
+            size: number;
+            digest: string;
+            created_at: string;
+            /** @description Source policy permits explicit guest sharing */
+            share_allowed?: boolean;
+        };
+        Artifact: {
+            id: string;
+            title: string;
+            session_id: string;
+            execution_id: string;
+            agent: string;
+            ward: string;
+            current_revision: string;
+            published: boolean;
+            revisions: components["schemas"]["ArtifactRevision"][];
+        };
+        SpeechVoice: {
+            id: string;
+            name: string;
+        };
+        SpeechProfile: {
+            id: string;
+            name: string;
+            /** @enum {string} */
+            engine: "sherpa-onnx" | "piper" | "local-http";
+            model: string;
+            version: string;
+            voices: components["schemas"]["SpeechVoice"][];
+            ready: boolean;
+        };
+        SpeechProfileRegistration: {
+            id: string;
+            name: string;
+            /** @enum {string} */
+            engine: "sherpa-onnx" | "piper" | "local-http";
+            model: string;
+            version: string;
+            /** @description Relative directory within the local speech model store */
+            directory?: string;
+            /** @description Loopback HTTP speech endpoint for the local HTTP adapter */
+            endpoint?: string;
+            voices: components["schemas"]["SpeechVoice"][];
+        };
+        SpeechSelection: {
+            profile_id: string;
+            voice_id: string;
+            /** Format: double */
+            speed: number;
+        };
+        SpeechStatus: {
+            profiles: components["schemas"]["SpeechProfile"][];
+            selected?: components["schemas"]["SpeechSelection"];
+        };
+        SpeechJob: {
+            id: string;
+            /** @description Capability returned only on creation */
+            token?: string;
+            /** @enum {string} */
+            state: "preparing" | "generating" | "completed" | "failed";
+            ready_segments: number;
+            total_segments: number;
+            error?: string;
+        };
+        ConnectorDesktopBootstrap: {
+            ticket: string;
+        };
+        ConnectorDesktopSession: {
+            readonly session: string;
+        };
+        ConnectorPackageSource: {
+            git_url: string;
+        };
+        ConnectorRetainedVersion: {
+            source: components["schemas"]["ConnectorApprovedSource"];
+            /** @description Recorded package copy exists and may be reviewed. Integrity is checked at review. */
+            available: boolean;
+        };
+        ConnectorVersions: {
+            revision: string;
+            current_revision?: string;
+            retained: components["schemas"]["ConnectorRetainedVersion"][];
+            can_replace: boolean;
+            blockers: string[];
+        };
+        ConnectorVersionConfirmation: {
+            revision: string;
+        };
+        ConnectorAssociationLaunch: {
+            id: components["schemas"]["ConnectorWorkerId"];
+            approved: boolean;
+            detached: boolean;
+            latest_operation_id?: components["schemas"]["ConnectorWorkerId"];
+        };
+        ConnectorAppAssociation: {
+            revision: string;
+            launches: components["schemas"]["ConnectorAssociationLaunch"][];
+            oauth_supported: boolean;
+            connection_ids: components["schemas"]["ConnectorWorkerId"][];
+            editable: boolean;
+            blockers: string[];
+            paused?: boolean;
+            retired?: boolean;
+            latest_operation_id?: components["schemas"]["ConnectorWorkerId"];
+        };
+        ConnectorConnectionRegistration: {
+            revision: string;
+            connection_id: components["schemas"]["ConnectorWorkerId"];
+            launch_id: components["schemas"]["ConnectorWorkerId"];
+            provider_account_id?: string;
+        };
+        ConnectorRouteDraft: {
+            id: components["schemas"]["ConnectorWorkerId"];
+            enabled: boolean;
+            agent: components["schemas"]["ConnectorWorkerId"];
+            event_type: components["schemas"]["ConnectorWorkerEventType"];
+            match: {
+                [key: string]: string;
+            };
+            /** @description per_origin or per_sender. */
+            session_policy: string;
+            /** @description none or same_origin. */
+            reply_mode: string;
+        };
+        ConnectorActionGrantDraft: {
+            operation: components["schemas"]["ConnectorWorkerActionVersion"];
+            agent: components["schemas"]["ConnectorWorkerId"];
+            scope: components["schemas"]["ConnectorWorkerId"];
+        };
+        ConnectorAssociationEdit: {
+            revision: string;
+            routes: components["schemas"]["ConnectorRouteDraft"][];
+            action_grants: components["schemas"]["ConnectorActionGrantDraft"][];
+        };
+        ConnectorAssociationView: {
+            revision: string;
+            routes: components["schemas"]["ConnectorRouteDraft"][];
+            action_grants: components["schemas"]["ConnectorActionGrantDraft"][];
+            editable: boolean;
+            blockers: string[];
+            catalog: components["schemas"]["ConnectorCapabilityCatalog"];
+        };
+        ConnectorUxGroup: {
+            id: components["schemas"]["ConnectorWorkerId"];
+            label: string;
+            /** @description App or connection scope. */
+            scope: string;
+            description?: string;
+        };
+        ConnectorUxField: {
+            description?: string;
+            placeholder?: string;
+            group_id?: components["schemas"]["ConnectorWorkerId"];
+        };
+        ConnectorUxStep: {
+            description: string;
+        };
+        ConnectorUxExample: {
+            prompt: string;
+            input?: {
+                [key: string]: unknown;
+            };
+        };
+        ConnectorUxAction: {
+            operation: components["schemas"]["ConnectorWorkerActionVersion"];
+            label: string;
+            description: string;
+            example?: components["schemas"]["ConnectorUxExample"];
+        };
+        ConnectorUxEvent: {
+            label: string;
+            description: string;
+        };
+        ConnectorUxMetadata: {
+            /** @constant */
+            schema_version: 1;
+            summary: string;
+            /** @enum {string} */
+            category?: "communication" | "productivity" | "data" | "activity" | "automation" | "other";
+            /** @enum {string} */
+            icon?: "connector" | "mail" | "message" | "calendar" | "document" | "database" | "activity" | "webhook";
+            groups?: components["schemas"]["ConnectorUxGroup"][];
+            fields?: {
+                [key: string]: components["schemas"]["ConnectorUxField"];
+            };
+            steps?: {
+                [key: string]: components["schemas"]["ConnectorUxStep"];
+            };
+            actions?: components["schemas"]["ConnectorUxAction"][];
+            events?: {
+                [key: string]: components["schemas"]["ConnectorUxEvent"];
+            };
+            scope_purposes?: {
+                [key: string]: string;
+            };
+        };
+        ConnectorSetupPresentation: {
+            groups: components["schemas"]["ConnectorUxGroup"][];
+            fields: {
+                [key: string]: components["schemas"]["ConnectorUxField"];
+            };
+            steps: {
+                [key: string]: components["schemas"]["ConnectorUxStep"];
+            };
+            scope_purposes: {
+                [key: string]: string;
+            };
+        };
+        ConnectorDeclaredAction: {
+            operation: components["schemas"]["ConnectorWorkerActionVersion"];
+            /** @enum {string} */
+            effect: "read" | "write";
+            input_bytes: number;
+            result_bytes: number;
+        };
+        ConnectorCapabilityCatalog: {
+            /** @enum {string} */
+            source: "reviewed_package" | "registration";
+            actions: components["schemas"]["ConnectorDeclaredAction"][];
+            event_types: components["schemas"]["ConnectorWorkerEventType"][];
+            job_kinds: components["schemas"]["ConnectorWorkerJobKind"][];
+        };
+        ConnectorApprovedSource: {
+            /** @enum {string} */
+            kind: "git" | "zip";
+            revision: string;
+            git_url?: string;
+        };
+        /** @enum {string} */
+        ConnectorConfigurationStatus: "not_required" | "complete" | "incomplete" | "unknown";
+        /** @enum {string} */
+        ConnectorAvailabilityStatus: "configured" | "eligible" | "blocked" | "unknown";
+        /** @enum {string} */
+        ConnectorAvailabilityReason: "connection_disabled" | "connection_retired" | "app_paused" | "listener_off" | "worker_unannounced" | "capability_unnegotiated" | "authorization_required" | "scope_not_granted" | "route_disabled" | "unknown";
+        /** @enum {string} */
+        ConnectorActivationBlocker: "setup_required" | "operator_managed" | "platform_unsupported" | "listener_unavailable" | "runtime_unavailable";
+        /** @enum {string} */
+        ConnectorActivationErrorCode: "connector_integrity_failed" | "connector_activation_blocked" | "connector_activation_failed" | "connector_resume_identity_required" | "invalid_request" | "unavailable";
+        /** @description Exactly one typed value matching the declared field kind is required. */
+        ConnectorSetupChoice: {
+            label: string;
+            text_value?: string;
+            /** Format: int64 */
+            integer_value?: number;
+        };
+        ConnectorFieldValidation: {
+            min_length?: number;
+            max_length?: number;
+            /** Format: int64 */
+            minimum?: number;
+            /** Format: int64 */
+            maximum?: number;
+            choices?: components["schemas"]["ConnectorSetupChoice"][];
+        };
+        ConnectorPackageApproval: {
+            /** @description The reviewed Git commit or ZIP SHA-256 digest. */
+            commit: string;
+            /** @description Explicit approval to start an eligible installed worker after registration. */
+            activation?: components["schemas"]["ConnectorActivation"];
+            /** @description Explicit expected installed revision for a compatible stopped-package replacement. */
+            replace_revision?: string;
+        };
+        ConnectorPackageReview: {
+            review_id: components["schemas"]["ConnectorWorkerId"];
+            id: components["schemas"]["ConnectorWorkerId"];
+            label: string;
+            version: string;
+            /** @description Git commit for a Git source or SHA-256 of the selected ZIP bytes. */
+            commit: string;
+            /** @description HTTPS repository URL. Present for Git reviews. */
+            git_url?: string;
+            /** @enum {string} */
+            runtime: "python" | "node" | "native";
+            entrypoint: string;
+            event_types: components["schemas"]["ConnectorWorkerEventType"][];
+            job_kinds: components["schemas"]["ConnectorWorkerJobKind"][];
+            fields: components["schemas"]["ConnectorSetupField"][];
+            /** @description Present when the reviewed package supports managed startup. */
+            activation?: components["schemas"]["ConnectorActivationOffer"];
+            /**
+             * @description Present on install when activation was requested. A failure leaves the package installed for recovery.
+             * @enum {string}
+             */
+            activation_result?: "enabled" | "failed";
+            ux?: components["schemas"]["ConnectorUxMetadata"];
+            declared_actions?: components["schemas"]["ConnectorDeclaredAction"][];
+            readme_included?: boolean;
+            activation_unavailable_reason?: components["schemas"]["ConnectorActivationBlocker"];
+            activation_error_code?: components["schemas"]["ConnectorActivationErrorCode"];
+        };
+        ConnectorActivation: {
+            agent: components["schemas"]["ConnectorWorkerId"];
+            scope: components["schemas"]["ConnectorWorkerId"];
+            /** @description Explicit local approval for automatic startup of the reviewed package. Omitted or false authorizes the current lifetime only. */
+            automatic_start?: boolean;
+        };
+        ConnectorStartupPolicy: {
+            revision: string;
+            automatic_start: boolean;
+        };
+        ConnectorResumeRevision: {
+            revision: string;
+        };
+        ConnectorResumeStatus: {
+            revision: string;
+            desired_enabled: boolean;
+            automatic_start: boolean;
+            /** @enum {string} */
+            state: "stopped" | "starting" | "ready" | "stopping" | "retry_wait" | "attention_required" | "temporary" | "paused";
+            reason?: string;
+            agent: components["schemas"]["ConnectorWorkerId"];
+            scope: components["schemas"]["ConnectorWorkerId"];
+            /** Format: date-time */
+            last_attempt_at?: string;
+            /** Format: date-time */
+            next_retry_at?: string;
+        };
+        ConnectorActivationOffer: {
+            /** @enum {string} */
+            runtime: "python" | "node" | "native";
+            /** @description Import recorded a file-tree digest that will be checked before activation. */
+            integrity_recorded: boolean;
+            /** @description This host supports verified automatic worker recovery. */
+            automatic_start_supported?: boolean;
+            actions: components["schemas"]["ConnectorWorkerActionVersion"][];
+        };
+        ConnectorMobileRequest: {
+            code: string;
+            credential: string;
+        };
+        ConnectorMobileApproval: {
+            /** @enum {string} */
+            state: "none" | "pending" | "approved";
+            code?: string;
+        };
+        ConnectorMobileDecision: {
+            code: string;
+            approve: boolean;
+        };
+        ConnectorMobileOffer: {
+            id: components["schemas"]["ConnectorWorkerId"];
+            app_id: components["schemas"]["ConnectorWorkerId"];
+            enabled: boolean;
+            activation: components["schemas"]["ConnectorActivationOffer"];
+        };
+        ConnectorMobileView: {
+            approval: components["schemas"]["ConnectorMobileApproval"];
+            offers: components["schemas"]["ConnectorMobileOffer"][];
+        };
+        ConnectorSummaryList: {
+            apps: components["schemas"]["ConnectorSummary"][];
+        };
+        ConnectorSummary: {
+            id: components["schemas"]["ConnectorWorkerId"];
+            label: string;
+            enabled: boolean;
+            /** @description Present for a managed single-connection app with saved startup preference. */
+            desired_enabled?: boolean;
+            /** @enum {string} */
+            runtime_state?: "stopped" | "starting" | "ready" | "stopping" | "retry_wait" | "attention_required" | "temporary" | "paused";
+        };
+        ConnectorInventory: {
+            apps: components["schemas"]["ConnectorInventoryApp"][];
+        };
+        ConnectorInventoryApp: {
+            id: components["schemas"]["ConnectorWorkerId"];
+            label: string;
+            connections: components["schemas"]["ConnectorInventoryConnection"][];
+            /** @description Installed package version when available. */
+            version?: string;
+            /** @description Optional installed package README.md as untrusted Markdown; local operator inventory only. */
+            documentation?: string;
+            ux?: components["schemas"]["ConnectorUxMetadata"];
+            approved_source?: components["schemas"]["ConnectorApprovedSource"];
+            /** @enum {string} */
+            source_integrity?: "verified" | "legacy" | "changed" | "unavailable";
+            /** @enum {string} */
+            guide_status?: "available" | "legacy" | "missing" | "changed" | "unavailable";
+            catalog?: components["schemas"]["ConnectorCapabilityCatalog"];
+            configuration_status?: components["schemas"]["ConnectorConfigurationStatus"];
+        };
+        ConnectorInventoryConnection: {
+            id: components["schemas"]["ConnectorWorkerId"];
+            enabled: boolean;
+            retired: boolean;
+            app_paused: boolean;
+            oauth_supported: boolean;
+            /** @enum {string} */
+            worker_status: "listener_off" | "disabled" | "awaiting_announcement" | "manifest_received";
+            resume?: components["schemas"]["ConnectorResumeStatus"];
+            routes: components["schemas"]["ConnectorInventoryRoute"][];
+            action_grants: components["schemas"]["ConnectorInventoryActionGrant"][];
+            latest_operation_id?: components["schemas"]["ConnectorWorkerId"];
+            activation?: components["schemas"]["ConnectorActivationOffer"];
+            configuration_status?: components["schemas"]["ConnectorConfigurationStatus"];
+            /** @enum {string} */
+            authorization?: "unmanaged" | "unlinked" | "linked" | "expired" | "reconnect_required" | "revoked";
+            /** @enum {string} */
+            event_source?: "unmanaged" | "unconfigured";
+        };
+        ConnectorInventoryRoute: {
+            id: components["schemas"]["ConnectorWorkerId"];
+            enabled: boolean;
+            agent: string;
+            event_type: components["schemas"]["ConnectorWorkerEventType"];
+            match: {
+                [key: string]: string;
+            };
+            /** @enum {string} */
+            session_policy: "per_origin" | "per_sender";
+            /** @enum {string} */
+            reply_mode: "none" | "same_origin";
+            availability_status?: components["schemas"]["ConnectorAvailabilityStatus"];
+            unavailable_reason?: components["schemas"]["ConnectorAvailabilityReason"];
+        };
+        ConnectorInventoryActionGrant: {
+            operation: components["schemas"]["ConnectorWorkerActionVersion"];
+            agent: string;
+            scope: string;
+            /** @description The action version is eligible under the current connection authorization. The execution and resource grant are checked when called. */
+            effective: boolean;
+            availability_status?: components["schemas"]["ConnectorAvailabilityStatus"];
+            unavailable_reason?: components["schemas"]["ConnectorAvailabilityReason"];
+        };
+        ConnectorSetupField: {
+            key: string;
+            label: string;
+            scope: string;
+            kind: string;
+            required: boolean;
+            validation?: components["schemas"]["ConnectorFieldValidation"];
+        };
+        ConnectorSetupStep: {
+            key: string;
+            label: string;
+            scope: string;
+            kind: string;
+        };
+        ConnectorSetupSettings: {
+            values: {
+                [key: string]: unknown;
+            };
+            revision: string;
+        };
+        ConnectorSetupSecretInput: {
+            value: string;
+            revision: string;
+        };
+        ConnectorSetupView: {
+            id: string;
+            scope: string;
+            definition_id: string;
+            setup_version: number;
+            label: string;
+            fields: components["schemas"]["ConnectorSetupField"][];
+            steps: components["schemas"]["ConnectorSetupStep"][];
+            values: {
+                [key: string]: unknown;
+            };
+            secrets: {
+                [key: string]: "configured" | "missing";
+            };
+            /** @enum {string} */
+            authorization: "unmanaged" | "unlinked" | "linked" | "expired" | "reconnect_required" | "revoked";
+            /** @enum {string} */
+            event_source: "unmanaged" | "unconfigured";
+            account_id?: string;
+            /** Format: date-time */
+            expires_at?: string;
+            /** Format: date-time */
+            oauth_pending_until?: string;
+            granted_scopes: string[];
+            requested_scopes: string[];
+            revision: string;
+            event_scope_requirements: {
+                [key: string]: string[];
+            };
+            job_scope_requirements: {
+                [key: string]: string[];
+            };
+            event_types: components["schemas"]["ConnectorWorkerEventType"][];
+            job_kinds: components["schemas"]["ConnectorWorkerJobKind"][];
+            setup_presentation?: components["schemas"]["ConnectorSetupPresentation"];
+            /** @description Current local setup authority permits starting or completing synthetic OAuth. Worker admission remains independently fenced. */
+            oauth_start_allowed?: boolean;
+        };
+        ConnectorOAuthOptions: Record<string, never>;
+        ConnectorOAuthStart: {
+            authorization_url: string;
+            /** Format: date-time */
+            expires_at: string;
+        };
+        ConnectorOAuthCompletion: {
+            redirect_url: string;
+        };
+        /** @enum {string} */
+        ConnectorLifecycleAction: "disable" | "enable" | "disconnect" | "remove_app" | "uninstall" | "purge";
+        /** @enum {string} */
+        ConnectorLifecycleScope: "connection" | "app" | "launch";
+        ConnectorLifecycleInput: {
+            action: components["schemas"]["ConnectorLifecycleAction"];
+            scope: components["schemas"]["ConnectorLifecycleScope"];
+            target_id: components["schemas"]["ConnectorWorkerId"];
+            /** @description Refuse all subsequent reports and end begun leases immediately. */
+            hard_revoke?: boolean;
+            /** @description Approve cleanup of eligible operator-declared provider resources. */
+            provider_cleanup?: boolean;
+        };
+        ConnectorLifecycleApply: {
+            input: components["schemas"]["ConnectorLifecycleInput"];
+            revision: string;
+        };
+        ConnectorLifecycleImpact: {
+            connection_id: components["schemas"]["ConnectorWorkerId"];
+            app_id: components["schemas"]["ConnectorWorkerId"];
+            launch_id: components["schemas"]["ConnectorWorkerId"];
+            generation: number;
+            routes: components["schemas"]["ConnectorWorkerId"][];
+            events: number;
+            pending_events: number;
+            pending_jobs: number;
+            begun_jobs: number;
+            unknown_jobs: components["schemas"]["ConnectorWorkerId"][];
+            unknown_attempts: components["schemas"]["ConnectorLifecycleUnknownAttempt"][];
+            /** Format: date-time */
+            drain_until?: string;
+        };
+        ConnectorLifecycleUnknownAttempt: {
+            job_id: components["schemas"]["ConnectorWorkerId"];
+            execution_attempt: number;
+        };
+        ConnectorLifecycleCleanup: {
+            scope: components["schemas"]["ConnectorLifecycleScope"];
+            owner_id: components["schemas"]["ConnectorWorkerId"];
+            resource_id: components["schemas"]["ConnectorWorkerId"];
+            /** @enum {string} */
+            status: "not_requested" | "shared_retained" | "cleanup_pending" | "manual_cleanup_required" | "completed";
+        };
+        ConnectorLifecyclePreview: {
+            input: components["schemas"]["ConnectorLifecycleInput"];
+            revision: string;
+            affected: components["schemas"]["ConnectorLifecycleImpact"][];
+            cleanup: components["schemas"]["ConnectorLifecycleCleanup"][];
+            blockers: string[];
+            managed_files: string[];
+        };
+        ConnectorLifecycleEvidence: {
+            /** @enum {string} */
+            outcome: "confirmed_succeeded" | "confirmed_unsent";
+            evidence_ref: components["schemas"]["ConnectorWorkerProviderId"];
+            provider_receipt_id?: components["schemas"]["ConnectorWorkerProviderId"];
+        };
+        ConnectorLifecycleOperation: {
+            operation_id: components["schemas"]["ConnectorWorkerId"];
+            /** @enum {string} */
+            local_status: "applied";
+            /** Format: date-time */
+            applied_at: string;
+            preview: components["schemas"]["ConnectorLifecyclePreview"];
+            affected: components["schemas"]["ConnectorLifecycleImpact"][];
+            cleanup: components["schemas"]["ConnectorLifecycleCleanup"][];
+        };
+        ConnectorWorkerId: string;
+        /** @enum {string} */
+        ConnectorWorkerEventType: "message.received" | "resource.changed";
+        /** @enum {string} */
+        ConnectorWorkerJobKind: "reply" | "action";
+        ConnectorWorkerActionVersion: {
+            name: components["schemas"]["ConnectorWorkerId"];
+            version: number;
+        };
+        ConnectorWorkerCapabilities: {
+            event_types: components["schemas"]["ConnectorWorkerEventType"][];
+            job_kinds: components["schemas"]["ConnectorWorkerJobKind"][];
+            actions?: components["schemas"]["ConnectorWorkerActionVersion"][];
+        };
+        ConnectorWorkerManifest: {
+            protocol_version: number;
+            event_types: components["schemas"]["ConnectorWorkerEventType"][];
+            job_kinds: components["schemas"]["ConnectorWorkerJobKind"][];
+            actions?: components["schemas"]["ConnectorWorkerActionVersion"][];
+        };
+        ConnectorWorkerLimits: {
+            event_bytes: number;
+            reply_bytes: number;
+            pending_events: number;
+            pending_jobs: number;
+            lease_seconds: number;
+            drain_seconds: number;
+            retention_seconds: number;
+            max_execute_attempts: number;
+        };
+        ConnectorWorkerSelf: {
+            connection_id: components["schemas"]["ConnectorWorkerId"];
+            /** @constant */
+            protocol_version: 1;
+            capabilities: components["schemas"]["ConnectorWorkerCapabilities"];
+            limits: components["schemas"]["ConnectorWorkerLimits"];
+        };
+        ConnectorWorkerProviderId: string;
+        ConnectorWorkerText: string;
+        ConnectorWorkerMessageEvent: {
+            /** @constant */
+            type: "message.received";
+            source: {
+                scope_id?: components["schemas"]["ConnectorWorkerProviderId"];
+                conversation_id: components["schemas"]["ConnectorWorkerProviderId"];
+                thread_id?: components["schemas"]["ConnectorWorkerProviderId"];
+                sender_id?: components["schemas"]["ConnectorWorkerProviderId"];
+            };
+            data: {
+                message_id: components["schemas"]["ConnectorWorkerProviderId"];
+                text: components["schemas"]["ConnectorWorkerText"];
+            };
+        };
+        ConnectorWorkerResourceEvent: {
+            /** @constant */
+            type: "resource.changed";
+            source: {
+                scope_id?: components["schemas"]["ConnectorWorkerProviderId"];
+            };
+            data: {
+                resource: {
+                    kind: components["schemas"]["ConnectorWorkerId"];
+                    id: components["schemas"]["ConnectorWorkerProviderId"];
+                };
+                /** @enum {string} */
+                change: "created" | "updated" | "deleted";
+            };
+        };
+        ConnectorWorkerEvent: components["schemas"]["ConnectorWorkerMessageEvent"] | components["schemas"]["ConnectorWorkerResourceEvent"];
+        /** @description Current dispatch state for this connection-scoped event. */
+        ConnectorWorkerReceipt: ({
+            event_id: components["schemas"]["ConnectorWorkerId"];
+            /** @enum {string} */
+            status: "queued" | "running" | "completed" | "failed" | "interrupted" | "cancelled" | "ignored";
+            /** @description The original keyed agent attempt, present once known after admission. */
+            run_id?: components["schemas"]["ConnectorWorkerId"];
+            job_id?: components["schemas"]["ConnectorWorkerId"];
+            /** @description A stable disposition code when work cannot proceed or a run ends unsuccessfully. */
+            error_code?: components["schemas"]["ConnectorWorkerId"];
+        } & {
+            [key: string]: unknown;
+        }) & (unknown & unknown & unknown);
+        ConnectorWorkerClaim: {
+            claim_id: components["schemas"]["ConnectorWorkerId"];
+            mode: components["schemas"]["ConnectorWorkerLeaseMode"];
+        };
+        ConnectorWorkerClaimedJob: ({
+            /** @description The original execute attempt for synthetic reconciliation evidence. */
+            execution_attempt?: number;
+            job_id: components["schemas"]["ConnectorWorkerId"];
+            kind: components["schemas"]["ConnectorWorkerJobKind"];
+            idempotency_key: components["schemas"]["ConnectorWorkerId"];
+            origin_event_id?: components["schemas"]["ConnectorWorkerId"];
+            invocation_id?: components["schemas"]["ConnectorWorkerId"];
+            payload: {
+                target?: components["schemas"]["ConnectorWorkerReplyTarget"];
+                text?: components["schemas"]["ConnectorWorkerText"];
+                action?: components["schemas"]["ConnectorWorkerActionPayload"];
+            } & {
+                [key: string]: unknown;
+            };
+            lease: components["schemas"]["ConnectorWorkerLease"];
+        } & {
+            [key: string]: unknown;
+        }) & unknown;
+        ConnectorWorkerActionPayload: {
+            operation: components["schemas"]["ConnectorWorkerActionVersion"];
+            scope: components["schemas"]["ConnectorWorkerProviderId"];
+            input: components["schemas"]["ConnectorWorkerActionData"];
+            deadline: components["schemas"]["ConnectorWorkerTimestamp"];
+        };
+        /** @description JSON object validated by the daemon against the registered schema and byte limit. */
+        ConnectorWorkerActionData: {
+            [key: string]: unknown;
+        };
+        ConnectorWorkerLease: {
+            lease_token: string;
+            attempt: number;
+            mode: components["schemas"]["ConnectorWorkerLeaseMode"];
+            lease_expires_at: components["schemas"]["ConnectorWorkerTimestamp"];
+        } & {
+            [key: string]: unknown;
+        };
+        /** @enum {string} */
+        ConnectorWorkerLeaseMode: "execute" | "reconcile";
+        ConnectorWorkerLeaseProof: {
+            lease_token: string;
+            attempt: number;
+        };
+        ConnectorWorkerBeginAck: {
+            job_id: components["schemas"]["ConnectorWorkerId"];
+            attempt: number;
+            /** @constant */
+            status: "begun";
+        } & {
+            [key: string]: unknown;
+        };
+        ConnectorWorkerJobStatus: ({
+            job_id: components["schemas"]["ConnectorWorkerId"];
+            origin_event_id?: components["schemas"]["ConnectorWorkerId"];
+            invocation_id?: components["schemas"]["ConnectorWorkerId"];
+            error_code?: components["schemas"]["ConnectorWorkerId"];
+            kind: components["schemas"]["ConnectorWorkerJobKind"];
+            /** @enum {string} */
+            status: "queued" | "leased" | "begun" | "succeeded" | "failed" | "unknown" | "cancelled";
+            provider_receipt_id?: components["schemas"]["ConnectorWorkerProviderId"];
+        } & {
+            [key: string]: unknown;
+        }) & (unknown & unknown);
+        ConnectorWorkerReplyTarget: {
+            scope_id?: components["schemas"]["ConnectorWorkerProviderId"];
+            conversation_id: components["schemas"]["ConnectorWorkerProviderId"];
+            thread_id?: components["schemas"]["ConnectorWorkerProviderId"];
+            reply_to_message_id: components["schemas"]["ConnectorWorkerProviderId"];
+        } & {
+            [key: string]: unknown;
+        };
+        ConnectorWorkerResult: {
+            lease_token: string;
+            attempt: number;
+            /** @enum {string} */
+            outcome: "succeeded" | "retryable" | "failed" | "unknown";
+            provider_receipt_id?: components["schemas"]["ConnectorWorkerProviderId"];
+            result?: components["schemas"]["ConnectorWorkerActionData"];
+            error_code?: components["schemas"]["ConnectorWorkerId"];
+            detail?: string;
+            no_effect_evidence_ref?: components["schemas"]["ConnectorWorkerProviderId"];
+        } & (unknown & unknown & unknown);
+        ConnectorWorkerReconciliation: {
+            lease_token: string;
+            attempt: number;
+            /** @enum {string} */
+            outcome: "confirmed_succeeded" | "confirmed_unsent" | "inconclusive";
+            evidence_ref?: components["schemas"]["ConnectorWorkerProviderId"];
+            provider_receipt_id?: components["schemas"]["ConnectorWorkerProviderId"];
+            detail?: string;
+        } & (unknown & unknown);
+        /** Format: date-time */
+        ConnectorWorkerTimestamp: string;
+        ConnectorWorkerProblem: {
+            type: string;
+            title: string;
+            status: number;
+            detail: string;
+            /** @enum {string} */
+            code: "invalid_input" | "unauthenticated" | "unsupported_version" | "payload_too_large" | "unsupported_media_type" | "unavailable" | "forbidden" | "route_not_allowed" | "not_found" | "idempotency_conflict" | "stale_lease" | "claim_expired" | "ambiguous_route" | "backpressure";
+        };
         Id: string;
         Health: {
             /** @enum {string} */
@@ -1645,6 +3669,11 @@ export interface components {
         ModelEntry: {
             provider: components["schemas"]["Id"];
             id: string;
+            /**
+             * @description Chat generation eligibility from provider declarations and bound metadata. Unknown models remain available in the Unverified group.
+             * @enum {string}
+             */
+            chat_capability?: "chat" | "non_chat" | "unknown";
             /** @description The window the provider reported at refresh (Ollama); absent when the provider does not report one. */
             context_window?: number;
             /** @description The window the engine will actually use, resolved through the one chain: model_limits.yaml, the provider report, the model-metadata vendor the provider is bound to, the residual built-in table, the catalog's cross-vendor minimum, then 128000. */
@@ -1670,6 +3699,121 @@ export interface components {
                 [key: string]: string;
             };
         };
+        LayoutBlock: {
+            /** @enum {string} */
+            component: "Summary" | "Metrics" | "Table" | "Timeline" | "Sources" | "Chart" | "Image" | "Sticker";
+            title: string;
+            input: string;
+            columns?: string[];
+        };
+        ComponentLayout: {
+            title: string;
+            description: string;
+            blocks: components["schemas"]["LayoutBlock"][];
+            /** @description Omit for all eligible agents. An empty list grants access to nobody. */
+            agent_ids?: string[];
+        };
+        ComponentLayoutEntry: {
+            id: string;
+            generation: number;
+            revision: number;
+            retired: boolean;
+            built_in: boolean;
+            published?: components["schemas"]["ComponentLayout"];
+            draft?: components["schemas"]["ComponentLayout"];
+        };
+        ComponentCatalog: {
+            layouts: components["schemas"]["ComponentLayoutEntry"][];
+            agents: components["schemas"]["ComponentAgent"][];
+            load_error?: string;
+        };
+        ComponentAgent: {
+            id: string;
+            name: string;
+        };
+        ComponentMutation: {
+            /** @enum {string} */
+            operation: "save" | "publish" | "retire";
+            id: string;
+            generation: number;
+            layout?: components["schemas"]["ComponentLayout"];
+        };
+        ComponentPreview: {
+            layout: components["schemas"]["ComponentLayout"];
+            /** @description JSON object of typed sample values for the draft. */
+            sample_values: string;
+        };
+        SurfaceComponent: {
+            id: string;
+            /** @enum {string} */
+            component: "Column" | "Summary" | "Metrics" | "Table" | "Timeline" | "Sources" | "Chart" | "Image" | "Sticker";
+            children?: string[];
+            title?: string;
+            text?: string;
+            columns?: string[];
+            rows?: string[][];
+            chart?: components["schemas"]["SurfaceChart"];
+            image?: components["schemas"]["SurfaceImage"];
+            /** @enum {string} */
+            sticker?: "celebrate" | "thanks" | "thumbs-up" | "heart";
+        };
+        SurfaceChart: {
+            /** @enum {string} */
+            kind: "bar" | "line";
+            unit: string;
+            labels: string[];
+            series: components["schemas"]["SurfaceSeries"][];
+        };
+        SurfaceSeries: {
+            name: string;
+            values: number[];
+        };
+        SurfaceImage: {
+            alt: string;
+            pins?: components["schemas"]["SurfaceImagePin"][];
+        };
+        SurfaceImagePin: {
+            /** Format: double */
+            x: number;
+            /** Format: double */
+            y: number;
+            label: string;
+        };
+        AgentSurface: {
+            message: {
+                /** @enum {string} */
+                version: "1.0";
+                createSurface: {
+                    surfaceId: string;
+                    catalogId: string;
+                    components: components["schemas"]["SurfaceComponent"][];
+                };
+            };
+            review_execution_id?: string;
+            layout_id?: string;
+            layout_revision?: number;
+        };
+        ChatAttachmentLimits: {
+            /** Format: int64 */
+            max_file_bytes: number;
+            /** Format: int64 */
+            max_message_bytes: number;
+            max_files: number;
+        };
+        ChatAttachment: {
+            id: string;
+            name: string;
+            /** Format: int64 */
+            size: number;
+        };
+        AttachmentSubmission: {
+            id: string;
+            /** @description The user row was recorded even if the run did not deliver it to the model. */
+            saved_message?: boolean;
+            /** @enum {string} */
+            status: "accepted" | "queued" | "undelivered" | "unknown";
+            attachments: components["schemas"]["ChatAttachment"][];
+        };
         ChatMessage: {
             id: string;
             seq: number;
@@ -1692,6 +3836,9 @@ export interface components {
             /** @description The acting agent — `root` for root and chat rows (rows that predate attribution arrive as `root` too), the delegated sub-agent's name for a child's rows. */
             agent?: string;
             execution_id?: components["schemas"]["Id"];
+            surface?: components["schemas"]["AgentSurface"];
+            attachments?: components["schemas"]["ChatAttachment"][];
+            submission_id?: string;
             /** @description The model's final reasoning/thinking text (assistant rows from reasoning models; null when the model produced none). */
             reasoning?: string;
         };
@@ -1705,7 +3852,11 @@ export interface components {
             text: string;
         };
         ChatSend: {
+            /** @description May be empty when attachments are included. */
             text: string;
+            attachment_ids?: string[];
+            /** @description Stable client identifier for an attachment-bearing send and its retries. */
+            submission_id?: string;
             /** @description Qualified selection from the picker (`provider/model-id`). */
             model: string;
             /**
@@ -1859,6 +4010,8 @@ export interface components {
         };
         SessionState: {
             session: components["schemas"]["Session"];
+            /** @description The opaque identifier of the current engine attempt that can accept cancellation. Absent while idle, starting, stopping, or terminal. */
+            cancellable_run_id?: string;
             original_research_intent?: components["schemas"]["OriginalResearchIntent"];
             goal_plan?: components["schemas"]["GoalPlan"];
             goal_progress?: components["schemas"]["GoalProgress"];
@@ -2069,6 +4222,25 @@ export interface components {
             /** @description Prior conversation messages carried into the run (mirrors domain GoalRequest.Context). */
             context?: components["schemas"]["Message"][];
         };
+        GoalSubmissionInput: {
+            goal: string;
+            /** @description Optional provider/model override. Otherwise use the assigned agent's model. */
+            model?: string;
+            budget?: components["schemas"]["GoalExecutionBudget"];
+        };
+        GoalSubmission: {
+            session_id: components["schemas"]["Id"];
+            submission_id: string;
+            /** @description Individual attempt ID also accepted by guarded session cancellation. */
+            run_id: string;
+            /** @enum {string} */
+            status: "running" | "completed" | "failed" | "cancelled" | "interrupted";
+            error?: string;
+            result?: {
+                message_id: components["schemas"]["Id"];
+                text: string;
+            };
+        };
         /** @description Optional run-specific limits. Goal, child and model time limits apply only when explicitly supplied for the run; retrieval limits may use daemon configuration. Child and retrieval deadlines cannot extend a parent deadline. */
         GoalExecutionBudget: {
             goal_timeout_ms?: number;
@@ -2085,12 +4257,20 @@ export interface components {
             content: string;
             tokens?: number;
         };
+        SessionDraft: {
+            text: string;
+            /** Format: int64 */
+            revision: number;
+        };
         SteerResult: {
             /** @description Messages queued for the session's next model call, including this one. 1 means the message will be read at the very next call; higher means earlier steers are still waiting. */
             queued: number;
         };
         UserInput: {
+            /** @description May be empty when attachments are included. */
             text: string;
+            attachment_ids?: string[];
+            submission_id?: string;
         };
         DistillationSettings: {
             provider?: string;
@@ -2116,7 +4296,11 @@ export interface components {
             right_mode?: "docked" | "closed";
             right_width?: number;
             /** @enum {string|null} */
-            right_tab?: "work" | "context" | null;
+            right_tab?: "work" | "context" | "outputs" | null;
+            /** @description Ordered conversation shortcuts chosen by the operator. */
+            pinned_sessions?: components["schemas"]["Id"][];
+            /** @description Recent provider-qualified chat model selections, newest first. Keep up to four so the picker can show three other models alongside the current selection. */
+            recent_chat_models?: string[];
         };
         UiAppearance: {
             /** @description A theme slug the shell's registry knows; an unknown slug falls back to the default theme */
@@ -2185,7 +4369,7 @@ export interface components {
          * @description Mirrors the domain TimelineEventKind set. The analyst's four `analysis_*` kinds are retired (38c) — rows already stored stay in the database and are never replayed.
          * @enum {string}
          */
-        TimelineEventKind: "session" | "agent_step" | "delegation" | "delegation_queued" | "delegation_dequeued" | "delegation_started" | "delegation_completed" | "tool_call" | "hook_decision" | "compaction_triggered" | "alaya_tool_invoked" | "chat_delta" | "ward_entered" | "ward_created" | "post_created" | "follow_granted" | "post_reposted" | "post_pinned" | "post_closed" | "execution_telemetry" | "goal_progress" | "plan_created" | "plan_updated" | "plan_step_started" | "plan_step_completed" | "plan_step_failed" | "plan_step_cancelled";
+        TimelineEventKind: "session" | "agent_step" | "delegation" | "delegation_queued" | "delegation_dequeued" | "delegation_started" | "delegation_completed" | "tool_call" | "hook_decision" | "compaction_triggered" | "alaya_tool_invoked" | "memory_recall_context" | "chat_delta" | "ward_entered" | "ward_created" | "post_created" | "follow_granted" | "post_reposted" | "post_pinned" | "post_closed" | "execution_telemetry" | "surface_published" | "artifact_published" | "goal_progress" | "plan_created" | "plan_updated" | "plan_step_started" | "plan_step_completed" | "plan_step_failed" | "plan_step_cancelled";
         TimelineEvent: {
             id: components["schemas"]["Id"];
             session_id: components["schemas"]["Id"];
@@ -2197,6 +4381,9 @@ export interface components {
             /** Format: date-time */
             timestamp: string;
             text?: string;
+            artifact?: components["schemas"]["ArtifactReceipt"];
+            /** @description Final assistant message that owns the committed result card. */
+            surface_message_id?: string;
             tool_call?: components["schemas"]["ToolCallPayload"];
             delegation?: components["schemas"]["DelegationPayload"];
             hook?: components["schemas"]["HookDecision"];
@@ -2204,6 +4391,7 @@ export interface components {
             /** @description Carries the metadata for the five post_* and follow_granted kinds. Never a post body: a private feed's content is readable only through the feed's visibility rules. */
             session_state?: components["schemas"]["SessionStatePayload"];
             alaya_tool_invoked?: components["schemas"]["AlayaToolInvokedPayload"];
+            memory_recall_context?: components["schemas"]["MemoryRecallContext"];
             ward?: components["schemas"]["WardEventPayload"];
             execution_telemetry?: components["schemas"]["ExecutionTelemetry"];
             goal_plan?: components["schemas"]["GoalPlanEvent"];
@@ -2211,14 +4399,25 @@ export interface components {
             evidence_review?: components["schemas"]["EvidenceReview"];
             steering?: components["schemas"]["SteeringEvent"];
         };
+        /** @description Daemon-owned summary of automatic Alaya context. Carries neither the query nor retrieved contents. */
+        MemoryRecallContext: {
+            /** @description The user message that started the turn. */
+            goal_message_id: string;
+            /** @enum {string} */
+            status: "added" | "empty" | "disabled" | "unavailable" | "omitted" | "failed";
+            memory_count: number;
+            knowledge_count: number;
+        };
         /** @description One user steering submission. The ID correlates lifecycle events; queued means accepted but does not claim model delivery. Text is present on the queued event so an undelivered instruction is recoverable. */
         SteeringEvent: {
             submission_id: components["schemas"]["Id"];
+            /** @description The queued submission includes files recoverable through the attachment submission endpoint. */
+            has_attachments?: boolean;
             /**
-             * @description dispatched means the exact instruction was included in a request handed to the model; no response has been observed yet. confirmed means a successful non-streaming response or the first real stream chunk was observed for a request containing the exact instruction; it does not prove that the model followed it. unknown includes ambiguous provider failures. undelivered means the instruction remained queued when the run ended, or preparation failed before model invocation. Events recorded before confirmed existed carry dispatched only after a response was observed, so a dispatched event with no later outcome in an ended run is a delivered instruction.
+             * @description dispatched means the exact instruction was included in a request handed to the model; no response has been observed yet. confirmed means a successful non-streaming response or the first real stream chunk was observed for a request containing the exact instruction; it does not prove that the model followed it. unknown includes ambiguous provider failures. withdrawn means the operator removed it from the live queue before delivery. undelivered means the instruction remained queued when the run ended, or preparation failed before model invocation. Events recorded before confirmed existed carry dispatched only after a response was observed, so a dispatched event with no later outcome in an ended run is a delivered instruction.
              * @enum {string}
              */
-            status: "queued" | "dispatched" | "confirmed" | "undelivered" | "unknown";
+            status: "queued" | "dispatched" | "confirmed" | "undelivered" | "unknown" | "withdrawn";
             text?: string;
         };
         ReplayDone: {
@@ -2420,6 +4619,18 @@ export interface components {
             /** Format: date-time */
             last_outcome_at?: string;
         };
+        SchedulePreviewRequest: {
+            /** @description A supported cron expression or descriptor. */
+            schedule: string;
+        };
+        SchedulePreview: {
+            /** Format: date-time */
+            next_fire: string;
+            /** @description Next fire formatted by the daemon in its local time. */
+            local_time: string;
+            /** @description Daemon timezone abbreviation with UTC offset at next fire. */
+            timezone: string;
+        };
         ScheduleCreate: {
             name: string;
             schedule: string;
@@ -2480,6 +4691,8 @@ export interface components {
         /** @enum {string} */
         AgentSetupAction: "create" | "recreate" | "reconnect" | "relink" | "initialize" | "keep" | "replace";
         AgentSetupInspection: {
+            /** @description Read-only persona from the selected prompt kind, when available locally. */
+            inherited_soul?: string;
             path: string;
             fingerprint: string;
             actions: components["schemas"]["AgentSetupAction"][];
@@ -2500,6 +4713,11 @@ export interface components {
             agent: components["schemas"]["AgentCreate"];
         };
         AgentDraftRequest: {
+            /**
+             * @description Request one wizard section instead of the legacy three-section draft.
+             * @enum {string}
+             */
+            section?: "name" | "identity" | "goal" | "procedure" | "workflow" | "tools_and_memory" | "guardrails" | "soul" | "verification";
             goal: string;
             notes?: string;
             /** @description Existing ward whose local-model policy applies to this draft. */
@@ -2510,11 +4728,57 @@ export interface components {
             setup_fingerprint?: string;
         };
         AgentDraft: {
+            /** @description The generated text for a single requested wizard section. */
+            section_text?: string;
             procedures: string;
             workflow: string;
             error_handling: string;
         };
+        AgentPromptPatch: {
+            prompt_kind?: string;
+            operating_instructions?: components["schemas"]["AgentOperatingInstructions"];
+            system_prompt?: string;
+            legacy_source_revision?: string;
+        };
+        AgentPromptPreviewRequest: {
+            /** @enum {string} */
+            mode: "create" | "configure";
+            name?: string;
+            revision?: string;
+            draft: components["schemas"]["AgentPromptPatch"];
+        };
+        AgentPromptPreview: {
+            compiled_prompt: string;
+            /** @enum {string} */
+            scope: "authored";
+            /** @enum {string} */
+            soul_source: "inline" | "legacy_file" | "inherited" | "absent";
+            /** @enum {string} */
+            legacy_source?: "inline" | "dedicated" | "shared";
+        };
+        /** @description Agent-authored sections. Guided ward setup requires a goal, workflow, and guardrails. */
+        AgentOperatingInstructions: {
+            /** @description Custom Soul Markdown. An explicit empty value selects inheritance on update. */
+            soul?: string;
+            identity?: string;
+            procedure?: string;
+            tools_and_memory?: string;
+            goal?: string;
+            workflow?: string;
+            guardrails?: string;
+            verification?: string;
+        };
         AgentDetail: {
+            /** @enum {string} */
+            legacy_source?: "inline" | "dedicated" | "shared";
+            legacy_source_revision?: string;
+            /** @description Read-only persona from the selected prompt kind, when available locally. */
+            inherited_soul?: string;
+            /** @description Authored SOUL.md text. Empty means inherit the prompt kind persona. */
+            soul?: string;
+            operating_instructions?: components["schemas"]["AgentOperatingInstructions"];
+            /** @description Revision of the saved configuration and custom Soul. */
+            revision?: string;
             name: string;
             /** @description Effective agent type. Untyped definitions are companions. */
             type: components["schemas"]["AgentType"];
@@ -2531,6 +4795,8 @@ export interface components {
             tools?: string[];
             /** @description MCP server allowlist (empty array = zero MCP servers; absent = all configured servers). */
             mcps?: string[];
+            /** @description Enable generated result cards on eligible ward-agent turns. */
+            generative_ui?: boolean;
             /** @description Whether `karta skill list/search` are offered. */
             skills: boolean;
             /** @description Enable Alaya tools, automatic recall, and distillation. Defaults to true. */
@@ -2547,6 +4813,9 @@ export interface components {
             source?: string;
         };
         AgentCreate: {
+            /** @description Authored SOUL.md text. Empty means inherit the prompt kind persona. */
+            soul?: string;
+            operating_instructions?: components["schemas"]["AgentOperatingInstructions"];
             name: string;
             /** @description Omit to create a companion. Ward agents require an existing ward. */
             type?: components["schemas"]["AgentType"];
@@ -2561,6 +4830,8 @@ export interface components {
             prompt_kind?: string;
             tools?: string[];
             mcps?: string[];
+            /** @description Enable generated result cards on eligible ward-agent turns. */
+            generative_ui?: boolean;
             skills?: boolean;
             /** @description Enable Alaya tools, automatic recall, and distillation. Defaults to true. */
             alaya_enabled?: boolean;
@@ -2574,6 +4845,13 @@ export interface components {
             allowed_subagents?: string[];
         };
         AgentUpdate: {
+            prompt_patch?: components["schemas"]["AgentPromptPatch"];
+            /** @description Authored SOUL.md text. Empty means inherit the prompt kind persona. */
+            soul?: string;
+            /** @description Omitted sections keep their saved values. Send an empty string to clear a section. */
+            operating_instructions?: components["schemas"]["AgentOperatingInstructions"];
+            /** @description If supplied, reject the edit when the saved agent changed. */
+            revision?: string;
             /** @description Omit to retain the stored agent type. */
             type?: components["schemas"]["AgentType"];
             /** @description Set or clear the ward default. Omit to retain it while the type stays ward. */
@@ -2587,6 +4865,8 @@ export interface components {
             prompt_kind?: string;
             tools?: string[];
             mcps?: string[];
+            /** @description Enable generated result cards on eligible ward-agent turns. */
+            generative_ui?: boolean;
             skills?: boolean;
             /** @description Enable Alaya tools, automatic recall, and distillation. Defaults to true. */
             alaya_enabled?: boolean;
@@ -2867,6 +5147,8 @@ export interface components {
             code: string;
             message: string;
             session_id?: components["schemas"]["Id"];
+            /** @description Safe field or package JSON pointer when applicable. */
+            path?: string;
         };
         /** @enum {string} */
         MemoryKind: "fact" | "preference" | "correction" | "observation" | "procedure" | "resource_skill" | "resource_agent" | "resource_mcp_tool";
@@ -3005,6 +5287,16 @@ export interface components {
         };
     };
     responses: {
+        /** @description unauthenticated — a valid, current worker credential is required. */
+        ConnectorWorkerUnauthenticated: {
+            headers: {
+                "WWW-Authenticate": "Bearer realm=\"karta-connectors\"";
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+            };
+        };
         /** @description Invalid request body or parameters. */
         BadRequest: {
             headers: {
@@ -3118,6 +5410,670 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    getConnectorSelf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authenticated connection, negotiated capabilities, and configured limits. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorWorkerSelf"];
+                };
+            };
+            401: components["responses"]["ConnectorWorkerUnauthenticated"];
+            /** @description unavailable — current registration authority cannot be loaded. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+        };
+    };
+    putConnectorManifest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectorWorkerManifest"];
+            };
+        };
+        responses: {
+            /** @description Capabilities declared by the worker and granted by the operator. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorWorkerCapabilities"];
+                };
+            };
+            /** @description invalid_input — malformed or invalid manifest. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+            401: components["responses"]["ConnectorWorkerUnauthenticated"];
+            /** @description unsupported_version — the requested worker protocol major is unsupported. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+            /** @description payload_too_large — the manifest exceeds its byte limit. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+            /** @description unsupported_media_type — use UTF-8 application/json. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+            /** @description unavailable — current registration authority cannot be loaded. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+        };
+    };
+    getConnectorEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: components["schemas"]["ConnectorWorkerId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current receipt. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorWorkerReceipt"];
+                };
+            };
+            /** @description invalid_input for an invalid event identifier. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+            401: components["responses"]["ConnectorWorkerUnauthenticated"];
+            /** @description not_found for a missing or out-of-scope event. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+            /** @description unavailable for temporary authority or ledger failures. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+        };
+    };
+    putConnectorEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: components["schemas"]["ConnectorWorkerId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectorWorkerEvent"];
+            };
+        };
+        responses: {
+            /** @description Receipt for an identical existing event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorWorkerReceipt"];
+                };
+            };
+            /** @description First durable acceptance with a queued dispatch obligation. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorWorkerReceipt"];
+                };
+            };
+            /** @description invalid_input for malformed or invalid input. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+            401: components["responses"]["ConnectorWorkerUnauthenticated"];
+            /** @description forbidden or route_not_allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+            /** @description idempotency_conflict or ambiguous_route. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+            /** @description payload_too_large for an event exceeding its byte limit. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+            /** @description unsupported_media_type for input outside the JSON profile. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+            /** @description backpressure for exhausted intake or reply capacity. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+            /** @description unavailable for temporary authority or ledger failures. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+        };
+    };
+    claimConnectorJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectorWorkerClaim"];
+            };
+        };
+        responses: {
+            /** @description A job and its durable lease. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorWorkerClaimedJob"];
+                };
+            };
+            /** @description No eligible work. No claim ID reserved. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description invalid_input for malformed JSON, invalid schema, or invalid route discriminator. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+            401: components["responses"]["ConnectorWorkerUnauthenticated"];
+            /** @description forbidden for a valid credential missing a required active grant or lease mode. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+            /** @description claim_expired or idempotency_conflict. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+            /** @description payload_too_large for a request exceeding its admitted byte limit. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+            /** @description unsupported_media_type for a request body outside the JSON profile. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+            /** @description backpressure for transient intake, claim, or queue pressure. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+            /** @description unavailable for a temporary failure to serve the operation. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+        };
+    };
+    getConnectorJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: components["schemas"]["ConnectorWorkerId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current job disposition. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorWorkerJobStatus"];
+                };
+            };
+            /** @description invalid_input for malformed JSON, invalid schema, or invalid route discriminator. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+            401: components["responses"]["ConnectorWorkerUnauthenticated"];
+            /** @description not_found for a missing resource or a resource owned by another connection. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+            /** @description unavailable for a temporary failure to serve the operation. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+        };
+    };
+    beginConnectorJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: components["schemas"]["ConnectorWorkerId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectorWorkerLeaseProof"];
+            };
+        };
+        responses: {
+            /** @description Execution attempt began or a current valid begin acknowledgement was replayed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorWorkerBeginAck"];
+                };
+            };
+            /** @description invalid_input for malformed JSON, invalid schema, or invalid route discriminator. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+            401: components["responses"]["ConnectorWorkerUnauthenticated"];
+            /** @description forbidden for a valid credential missing a required active grant or lease mode. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+            /** @description not_found for a missing resource or a resource owned by another connection. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+            /** @description stale_lease for a lease that is unrecognized, expired, superseded, or outside the current attempt. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+            /** @description payload_too_large for a request exceeding its admitted byte limit. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+            /** @description unsupported_media_type for a request body outside the JSON profile. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+            /** @description unavailable for a temporary failure to serve the operation. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+        };
+    };
+    putConnectorJobResult: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: components["schemas"]["ConnectorWorkerId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectorWorkerResult"];
+            };
+        };
+        responses: {
+            /** @description Disposition recorded at commit, including on replay. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorWorkerJobStatus"];
+                };
+            };
+            /** @description invalid_input for malformed JSON, invalid schema, or invalid route discriminator. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+            401: components["responses"]["ConnectorWorkerUnauthenticated"];
+            /** @description forbidden for a valid credential missing a required active grant or lease mode. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+            /** @description not_found for a missing resource or a resource owned by another connection. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+            /** @description stale_lease or idempotency_conflict. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+            /** @description payload_too_large for a request exceeding its admitted byte limit. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+            /** @description unsupported_media_type for a request body outside the JSON profile. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+            /** @description unavailable for a temporary failure to serve the operation. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+        };
+    };
+    putConnectorJobReconciliation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: components["schemas"]["ConnectorWorkerId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectorWorkerReconciliation"];
+            };
+        };
+        responses: {
+            /** @description Disposition recorded at commit, including on replay. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorWorkerJobStatus"];
+                };
+            };
+            /** @description invalid_input for malformed JSON, invalid schema, or invalid route discriminator. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+            401: components["responses"]["ConnectorWorkerUnauthenticated"];
+            /** @description forbidden for a valid credential missing a required active grant or lease mode. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+            /** @description not_found for a missing resource or a resource owned by another connection. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+            /** @description stale_lease or idempotency_conflict. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+            /** @description payload_too_large for a request exceeding its admitted byte limit. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+            /** @description unsupported_media_type for a request body outside the JSON profile. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+            /** @description unavailable for a temporary failure to serve the operation. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ConnectorWorkerProblem"];
+                };
+            };
+        };
+    };
     getHealth: {
         parameters: {
             query?: never;
@@ -3130,6 +6086,8 @@ export interface operations {
             /** @description The daemon is up. */
             200: {
                 headers: {
+                    /** @description SHA-256 proof that this daemon was started by the owning desktop session. */
+                    "X-Karta-Desktop-Proof"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3614,6 +6572,2432 @@ export interface operations {
             };
         };
     };
+    previewConnectorLifecycle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectorLifecycleInput"];
+            };
+        };
+        responses: {
+            /** @description Scope, revision, and current blockers for the requested action. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorLifecyclePreview"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getConnectorLifecycle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                operation_id: components["schemas"]["ConnectorWorkerId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recorded local and provider dispositions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorLifecycleOperation"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    applyConnectorLifecycle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                operation_id: components["schemas"]["ConnectorWorkerId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectorLifecycleApply"];
+            };
+        };
+        responses: {
+            /** @description Recorded local cutoff and current cleanup disposition. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorLifecycleOperation"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    settleConnectorLifecycleOutcome: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                operation_id: components["schemas"]["ConnectorWorkerId"];
+                job_id: components["schemas"]["ConnectorWorkerId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectorLifecycleEvidence"];
+            };
+        };
+        responses: {
+            /** @description The recorded operation with a refreshed outcome assessment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorLifecycleOperation"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listConnectorSummaries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read-only connector summaries. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorSummaryList"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getConnectorMobileAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current mobile approval state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorMobileView"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    requestConnectorMobileAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pending approval with a browser-only credential and matching public request code. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorMobileRequest"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    activateConnectorFromMobile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: components["schemas"]["ConnectorWorkerId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectorActivation"];
+            };
+        };
+        responses: {
+            /** @description Worker announced its approved actions. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getConnectorMobileApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Public request code and state, without the mobile credential. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorMobileApproval"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    decideConnectorMobileApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectorMobileDecision"];
+            };
+        };
+        responses: {
+            /** @description Updated approval status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorMobileApproval"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listConnectorInventory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Connector registrations and last observed operator and worker status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorInventory"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    openConnectorDesktopSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectorDesktopBootstrap"];
+            };
+        };
+        responses: {
+            /** @description Connector-scoped local desktop session opened. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorDesktopSession"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    reviewConnectorPackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectorPackageSource"];
+            };
+        };
+        responses: {
+            /** @description Connector manifest and the pinned commit available for approval. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorPackageReview"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    reviewConnectorArchive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/zip": string;
+            };
+        };
+        responses: {
+            /** @description Connector manifest and ZIP SHA-256 digest available for approval. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorPackageReview"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    installConnectorPackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: components["schemas"]["ConnectorWorkerId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectorPackageApproval"];
+            };
+        };
+        responses: {
+            /** @description The connector package was installed and registered. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorPackageReview"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    activateConnector: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: components["schemas"]["ConnectorWorkerId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectorActivation"];
+            };
+        };
+        responses: {
+            /** @description Worker announced its approved actions. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setConnectorStartupPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: components["schemas"]["ConnectorWorkerId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectorStartupPolicy"];
+            };
+        };
+        responses: {
+            /** @description Startup policy saved. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    retryConnectorStartup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: components["schemas"]["ConnectorWorkerId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectorResumeRevision"];
+            };
+        };
+        responses: {
+            /** @description Startup requested. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listConnectorVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                app_id: components["schemas"]["ConnectorWorkerId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Version maintenance state and current revision for confirmation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorVersions"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    reviewInstalledConnectorVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                app_id: components["schemas"]["ConnectorWorkerId"];
+                package_revision: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectorVersionConfirmation"];
+            };
+        };
+        responses: {
+            /** @description Reviewed retained package; replacement still requires confirmation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorPackageReview"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    removeInactiveConnectorVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                app_id: components["schemas"]["ConnectorWorkerId"];
+                package_revision: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectorVersionConfirmation"];
+            };
+        };
+        responses: {
+            /** @description Current retained version list after the removal. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorVersions"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getConnectorAppAssociation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                app_id: components["schemas"]["ConnectorWorkerId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description App association state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorAppAssociation"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createConnectorConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                app_id: components["schemas"]["ConnectorWorkerId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectorConnectionRegistration"];
+            };
+        };
+        responses: {
+            /** @description Updated app association state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorAppAssociation"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getConnectorAssociation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: components["schemas"]["ConnectorWorkerId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Connection association state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorAssociationView"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    applyConnectorAssociation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: components["schemas"]["ConnectorWorkerId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectorAssociationEdit"];
+            };
+        };
+        responses: {
+            /** @description Updated connection association state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorAssociationView"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    previewConnectorAssociation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: components["schemas"]["ConnectorWorkerId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectorAssociationEdit"];
+            };
+        };
+        responses: {
+            /** @description Exact validated proposal with a revision for apply. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorAssociationEdit"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getConnectorSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scope: components["schemas"]["ConnectorWorkerId"];
+                setup_id: components["schemas"]["ConnectorWorkerId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Scoped operator setup result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorSetupView"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    putConnectorSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scope: components["schemas"]["ConnectorWorkerId"];
+                setup_id: components["schemas"]["ConnectorWorkerId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectorSetupSettings"];
+            };
+        };
+        responses: {
+            /** @description Scoped operator setup result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorSetupView"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    putConnectorSetupSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scope: components["schemas"]["ConnectorWorkerId"];
+                setup_id: components["schemas"]["ConnectorWorkerId"];
+                field: components["schemas"]["ConnectorWorkerId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectorSetupSecretInput"];
+            };
+        };
+        responses: {
+            /** @description Scoped operator setup result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorSetupView"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    startConnectorOAuth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                setup_id: components["schemas"]["ConnectorWorkerId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectorOAuthOptions"];
+            };
+        };
+        responses: {
+            /** @description Scoped operator setup result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorOAuthStart"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    completeConnectorOAuth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                setup_id: components["schemas"]["ConnectorWorkerId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectorOAuthCompletion"];
+            };
+        };
+        responses: {
+            /** @description Scoped operator setup result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorSetupView"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    refreshConnectorOAuth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                setup_id: components["schemas"]["ConnectorWorkerId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectorOAuthOptions"];
+            };
+        };
+        responses: {
+            /** @description Scoped operator setup result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorSetupView"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    revokeConnectorOAuth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                setup_id: components["schemas"]["ConnectorWorkerId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectorOAuthOptions"];
+            };
+        };
+        responses: {
+            /** @description Scoped operator setup result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorSetupView"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     shutdownDaemon: {
         parameters: {
             query?: never;
@@ -3889,6 +9273,31 @@ export interface operations {
             400: components["responses"]["BadRequest"];
         };
     };
+    previewSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SchedulePreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Next run computed by the daemon scheduler in its local time. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchedulePreview"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+        };
+    };
     getSchedule: {
         parameters: {
             query?: never;
@@ -3959,6 +9368,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScheduleDeleted"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+        };
+    };
+    listComponentLayouts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Local catalog */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComponentCatalog"];
+                };
+            };
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    mutateComponentLayout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComponentMutation"];
+            };
+        };
+        responses: {
+            /** @description Updated catalog entry */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComponentLayoutEntry"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    previewComponentLayout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComponentPreview"];
+            };
+        };
+        responses: {
+            /** @description Renderable preview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentSurface"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -4105,6 +9587,33 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+        };
+    };
+    previewAgentPrompt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentPromptPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Authored prompt and local source labels */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentPromptPreview"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     getAgent: {
@@ -5002,6 +10511,147 @@ export interface operations {
             502: components["responses"]["ProviderFailure"];
         };
     };
+    getSurfaceImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                messageId: string;
+                blockId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Normalized PNG or JPEG saved with the reply */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                    "image/jpeg": string;
+                };
+            };
+            /** @description The saved image does not exist */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getChatAttachmentLimits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Effective attachment limits in bytes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatAttachmentLimits"];
+                };
+            };
+        };
+    };
+    stageChatAttachment: {
+        parameters: {
+            query: {
+                name: string;
+            };
+            header?: never;
+            path: {
+                sessionId: components["parameters"]["SessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Temporary attachment reference scoped to this conversation. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatAttachment"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            /** @description The file or pending upload quota exceeded the effective limit. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    downloadChatAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: components["parameters"]["SessionId"];
+                attachmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Saved attachment bytes served as a download. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getAttachmentSubmission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: components["parameters"]["SessionId"];
+                submissionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current outcome and files associated with the submission. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentSubmission"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
     syncChatMessages: {
         parameters: {
             query?: {
@@ -5066,6 +10716,15 @@ export interface operations {
             404: components["responses"]["NotFound"];
             /** @description A research run is already live in this session (session_busy) — extend it with continue instead. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The attachments exceed the effective size limits. */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5278,6 +10937,100 @@ export interface operations {
             };
         };
     };
+    getGoalSubmission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: components["parameters"]["SessionId"];
+                /** @description Client-generated identifier scoped to the research session. */
+                submissionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Persisted admission and current outcome. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalSubmission"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description The connection peer is outside loopback. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    submitSessionGoal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: components["parameters"]["SessionId"];
+                /** @description Client-generated identifier scoped to the research session. */
+                submissionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoalSubmissionInput"];
+            };
+        };
+        responses: {
+            /** @description Persisted admission and current outcome. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalSubmission"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description The connection peer is outside loopback. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            /** @description The session is busy or the submission ID identifies different input. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The engine refused the submission before admission. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
     listSessions: {
         parameters: {
             query?: {
@@ -5469,7 +11222,10 @@ export interface operations {
     };
     cancelSession: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description If supplied, cancel only this current run attempt. */
+                run_id?: string;
+            };
             header?: never;
             path: {
                 sessionId: components["parameters"]["SessionId"];
@@ -5489,6 +11245,15 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
+            /** @description The supplied run attempt is no longer cancellable. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     steerSession: {
@@ -5518,6 +11283,15 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            /** @description The attachments exceed the effective size limits. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     retrySynthesis: {
@@ -5548,6 +11322,1053 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getSessionDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: components["parameters"]["SessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current draft (revision zero if no draft exists). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionDraft"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    putSessionDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: components["parameters"]["SessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionDraft"];
+            };
+        };
+        responses: {
+            /** @description Saved draft and new revision. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionDraft"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    withdrawSteering: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: components["parameters"]["SessionId"];
+                submissionId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Instruction withdrawn. The terminal withdrawal is on the Timeline. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: components["responses"]["Conflict"];
+            /** @description The engine could not record the withdrawal. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getArtifactSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Artifact feature policy */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtifactSettings"];
+                };
+            };
+            /** @description Artifact feature disabled or operator authorization required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    putArtifactSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArtifactSettings"];
+            };
+        };
+        responses: {
+            /** @description Updated policy */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtifactSettings"];
+                };
+            };
+            /** @description Local operator required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listArtifacts: {
+        parameters: {
+            query?: {
+                session_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Published artifact catalog */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Artifact"][];
+                };
+            };
+            /** @description Artifacts disabled */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getArtifact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                artifactId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Artifact metadata */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Artifact"];
+                };
+            };
+            /** @description Artifact feature disabled or operator authorization required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Artifact unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    deleteArtifact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                artifactId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Artifact removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Artifact feature disabled or operator authorization required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Artifact unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    setArtifactPublication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                artifactId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    published: boolean;
+                    revision_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Updated artifact */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Artifact"];
+                };
+            };
+            /** @description Artifact feature disabled or operator authorization required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Artifact unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getCurrentArtifactContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                artifactId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirect to immutable revision content */
+            307: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Artifact feature disabled or operator authorization required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Artifact unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    headCurrentArtifactContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                artifactId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirect to immutable content */
+            307: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Artifact feature disabled or operator authorization required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Artifact unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getArtifactContent: {
+        parameters: {
+            query?: {
+                preview?: boolean;
+            };
+            header?: never;
+            path: {
+                artifactId: string;
+                revisionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Original artifact bytes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description Partial content */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Artifact feature disabled or operator authorization required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Artifact unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    headArtifactContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                artifactId: string;
+                revisionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Original artifact headers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Artifact feature disabled or operator authorization required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Artifact unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getArtifactOfficePreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                artifactId: string;
+                revisionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description PDF preview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description Preview disabled */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Artifact unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Converter unavailable or busy */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    startArtifactInteractive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                artifactId: string;
+                revisionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArtifactViewport"];
+            };
+        };
+        responses: {
+            /** @description Interactive preview session */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtifactInteractiveSession"];
+                };
+            };
+            /** @description Feature disabled */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Artifact unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Renderer unavailable or busy */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getArtifactInteractiveFrame: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Artifact-Token": string;
+            };
+            path: {
+                interactiveId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description PNG frame */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                };
+            };
+            /** @description Preview unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    closeArtifactInteractive: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Artifact-Token": string;
+            };
+            path: {
+                interactiveId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Preview closed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Preview unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    inputArtifactInteractive: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Artifact-Token": string;
+            };
+            path: {
+                interactiveId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArtifactInteractiveInput"];
+            };
+        };
+        responses: {
+            /** @description Updated PNG frame */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                };
+            };
+            /** @description Preview unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listArtifactShares: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                artifactId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Issued links, without their secret tokens */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtifactShare"][];
+                };
+            };
+            /** @description Local operator required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    createArtifactShare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                artifactId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    revision_id: string;
+                    hours: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Created guest link */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtifactShareReceipt"];
+                };
+            };
+            /** @description Local operator or enabled sharing required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Artifact unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    revokeArtifactShare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                artifactId: string;
+                shareId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Link revoked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Local operator required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Link unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getSpeechStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Local speech readiness */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpeechStatus"];
+                };
+            };
+        };
+    };
+    registerSpeechProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpeechProfileRegistration"];
+            };
+        };
+        responses: {
+            /** @description Updated profile catalog */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpeechStatus"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description Loopback operator required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: components["responses"]["Conflict"];
+        };
+    };
+    setSpeechDefault: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpeechSelection"];
+            };
+        };
+        responses: {
+            /** @description Updated speech selection */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpeechStatus"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description Loopback operator required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    previewSpeech: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpeechSelection"];
+            };
+        };
+        responses: {
+            /** @description Preview job admitted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpeechJob"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description Loopback operator required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Speech worker busy */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Speech unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    startMessageSpeech: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: components["parameters"]["SessionId"];
+                messageId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SpeechSelection"];
+            };
+        };
+        responses: {
+            /** @description Speech job admitted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpeechJob"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            /** @description Speech worker busy */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Speech unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getSpeechJob: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Speech-Token": string;
+            };
+            path: {
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Speech job state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpeechJob"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    cancelSpeechJob: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Speech-Token": string;
+            };
+            path: {
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Job released */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getSpeechSegment: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Speech-Token": string;
+            };
+            path: {
+                jobId: string;
+                segment: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Local WAV audio */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "audio/wav": string;
+                };
+            };
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    saveSessionOutput: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: components["parameters"]["SessionId"];
+                messageId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Saved ward-relative file path */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        path: string;
+                    };
+                };
+            };
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Ward storage unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     resumeSession: {

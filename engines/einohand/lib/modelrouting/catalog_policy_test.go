@@ -7,6 +7,7 @@ import (
 
 	"zbot/engine/einohand/lib/config"
 	"zbot/engine/einohand/lib/providers"
+	modelstore "zbot/engine/einohand/lib/store"
 	"zbot/zh/domain"
 )
 
@@ -99,5 +100,32 @@ func TestDeclaredProviderLocalityOnlyFillsUnknownModelMetadata(t *testing.T) {
 	changed.Locality = "unknown"
 	if got := ResolvedModelTier(catalog, changed, "known-local"); got != "unknown" {
 		t.Fatalf("stale metadata reused: %q", got)
+	}
+}
+
+func TestRestoredCatalogRetainsChatEligibility(t *testing.T) {
+	path := t.TempDir() + "/catalog.db"
+	db, err := modelstore.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	provider := providers.Provider{Name: "custom", Type: "openai-compatible", BaseURL: "http://localhost:8080/v1"}
+	catalog := RestoreCatalog(db)
+	catalog.Set(provider.Name, []providers.Model{{ID: "classifier", ChatCapability: providers.NonChatModel, ChatCapabilityFingerprint: providers.Fingerprint(provider)}})
+	if err = db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	db, err = modelstore.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	restored := RestoreCatalog(db).Snapshot().Models
+	if len(restored) != 1 || restored[0].ChatEligibility(provider) != providers.NonChatModel || restored[0].ProviderFingerprint != "" {
+		t.Fatalf("restored chat fact %+v", restored)
+	}
+	provider.BaseURL = "http://localhost:9090/v1"
+	if capability := restored[0].ChatEligibility(provider); capability != providers.UnknownChatModel {
+		t.Fatalf("stale metadata %q", capability)
 	}
 }

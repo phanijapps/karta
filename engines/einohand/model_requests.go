@@ -24,7 +24,7 @@ func usageOf(m *schema.Message) *schemaUsage {
 func rowToMessage(r store.Message) *schema.Message {
 	switch r.Role {
 	case "user":
-		return schema.UserMessage(r.Content)
+		return schema.UserMessage(r.ModelText())
 	case "assistant":
 		m := &schema.Message{Role: schema.Assistant, Content: r.Content}
 		if r.ToolCalls != "" {

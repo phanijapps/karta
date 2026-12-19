@@ -38,8 +38,9 @@ const (
 // bridgeCall is what the shim sends: the words after `karta`, and the
 // script's working directory (for the record).
 type bridgeCall struct {
-	Argv []string `json:"argv"`
-	Cwd  string   `json:"cwd"`
+	Argv   []string `json:"argv"`
+	Cwd    string   `json:"cwd"`
+	StepID string   `json:"step_id,omitempty"`
 }
 
 // bridgeReply is what the engine answers.
@@ -62,10 +63,17 @@ type bridge struct {
 	stepID   string
 	calls    int
 	closed   bool
-	engine   *Engine
-	rc       runScope
-	inv      []domain.Tool
-	hooks    domain.HookRunner
+
+	// Script publication is serialized and scoped to the active shell step.
+	publicationMu     sync.Mutex
+	publicationCtx    context.Context
+	publicationStep   string
+	publicationResult string
+	publicationCommit func() (string, error)
+	engine            *Engine
+	rc                runScope
+	inv               []domain.Tool
+	hooks             domain.HookRunner
 }
 
 // bridgeFor returns the run's bridge, opening it on first use. The caller's
@@ -162,14 +170,40 @@ func (e *Engine) closeBridge(execID string) {
 }
 
 // setStep records the shell step the next inner calls belong to.
-func (b *bridge) setStep(id string) {
+func (b *bridge) setStep(id string, publicationCtx context.Context) {
+	b.publicationMu.Lock()
+	defer b.publicationMu.Unlock()
 	b.mu.Lock()
 	b.stepID = id
 	b.mu.Unlock()
+	b.publicationCtx, b.publicationStep = publicationCtx, id
+	b.publicationResult, b.publicationCommit = "", nil
 }
 
-// serve accepts connections until the listener closes; each is answered
-// in its own goroutine (a script may fan out).
+// finishStep waits for any admitted publication and closes the step's authority.
+func (b *bridge) finishStep(ctx context.Context, approved bool) string {
+	b.publicationMu.Lock()
+	defer b.publicationMu.Unlock()
+	b.mu.Lock()
+	b.stepID = ""
+	b.mu.Unlock()
+	result := b.publicationResult
+	if b.publicationCommit != nil {
+		if approved && ctx.Err() == nil {
+			var err error
+			result, err = b.publicationCommit()
+			if err != nil {
+				result = "Could not stage the result card. Try again."
+			}
+		} else {
+			result = "Result card was not staged because the shell step was not approved."
+		}
+	}
+	b.publicationCtx, b.publicationStep = nil, ""
+	b.publicationResult, b.publicationCommit = "", nil
+	return result
+}
+
 func (b *bridge) serve() {
 	for {
 		c, err := b.ln.Accept()
@@ -207,34 +241,66 @@ func (b *bridge) answer(c net.Conn) {
 	ctx, cancel := context.WithTimeout(b.ctx, bridgeCallTimeout)
 	defer cancel()
 	rc := b.rc
+	rc.actionInvocation = newEventID()
+	inventory := b.inv
 	rc.events = nil        // persisted + published only: a closed run channel must never be sent to
 	rc.losses = &lossLog{} // a lost write here is logged, never fails the run
 	var res toolResult
+	publicationLocked := false
 	cmd, err := Parse(strings.Join(words, " "))
 	if err != nil {
 		res = refusalResult(ToolName, CodeInvalidInput, err.Error())
+	} else if cmd.Verb == "artifact publish" && !cmd.Help {
+		res = refusalResult(artifactToolName, CodeNotOffered, "publish using a separate direct karta artifact publish command after the file is written")
+	} else if cmd.Verb == "ui publish" && !cmd.Help {
+		b.publicationMu.Lock()
+		publicationLocked = true
+		if b.publicationCtx == nil || b.publicationStep != step || call.StepID != step || b.publicationCtx.Err() != nil {
+			res = refusalResult(surfaceToolName, CodeNotOffered, "include a literal `karta ui publish` invocation in the active Bash command, or publish directly")
+		} else if b.publicationCommit != nil {
+			res = refusalResult(surfaceToolName, CodeNotOffered, "a result card is already prepared for this shell step")
+		} else {
+			// Defer the approved inner candidate until the outer shell hook
+			// also approves the step. No background call can commit it late.
+			pubCtx, cancelPublication := context.WithTimeout(b.publicationCtx, bridgeCallTimeout)
+			defer cancelPublication()
+			pubCtx = context.WithValue(pubCtx, scriptSurfaceApprovalKey{}, func(commit func() (string, error)) { b.publicationCommit = commit })
+			rc.losses = b.rc.losses
+			res = b.engine.dispatch(pubCtx, rc, inventory, b.hooks, cmd, time.Now())
+			b.publicationResult = res.output
+		}
 	} else {
-		res = b.engine.dispatch(ctx, rc, b.inv, b.hooks, cmd, time.Now())
+		res = b.engine.dispatch(ctx, rc, inventory, b.hooks, cmd, time.Now())
 	}
 	// the record: one row and one frame per inner call, nested under the
 	// shell step; the model never replays these rows (they are the person's).
 	// The re-check and the writes sit under the bridge's lock: closeBridge
 	// takes it too, so nothing lands after the run's bridge closed — the
 	// script reads exit 4 and the call is not recorded.
-	res.eventID = newEventID()
+	res.eventID = rc.actionInvocation
+	record := res
+	if res.inner == connectorActionTool && res.err == "" {
+		record.output = "Connector action result returned to the calling execution."
+	}
 	b.mu.Lock()
 	if b.closed {
 		b.mu.Unlock()
+		if publicationLocked {
+			b.publicationMu.Unlock()
+		}
 		_ = json.NewEncoder(c).Encode(bridgeReply{Stderr: "[run_ended] the run has ended", Code: bridgeExitEnded})
 		return
 	}
 	if b.engine.deps.Store != nil {
-		if _, err := b.engine.appendToolRow(rc, fmt.Sprintf("script:%d", n), res.inner, res.output); err != nil {
+		if _, err := b.engine.appendToolRow(rc, fmt.Sprintf("script:%d", n), record.inner, record.output); err != nil {
 			rc.losses.add("script row", err)
 		}
 	}
-	b.engine.emitScriptCall(ctx, rc, res, step, call.Cwd)
+	b.engine.emitScriptCall(ctx, rc, record, step, call.Cwd)
 	b.mu.Unlock() // the reply goes to the script outside the lock: a stalled reader never holds the run's exit
+	if publicationLocked {
+		b.publicationMu.Unlock()
+	}
 	if n := rc.losses.count(); n > 0 {
 		log.Printf("einohand: bridge: %d durable write(s) failed; first: %s", n, rc.losses.first())
 	}

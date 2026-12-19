@@ -22,6 +22,16 @@ vars:
   DESKTOP_TAGS: gtk3
 
 tasks:
+  brand:apply:
+    desc: Apply a display brand to web, desktop, and CLI resources
+    cmds:
+      - python3 scripts/brand.py {{.CLI_ARGS}}
+
+  brand:check:
+    desc: Check that generated display branding matches the committed manifest
+    cmds:
+      - python3 scripts/brand.py --check
+
   build:
     desc: Build every module of the one tree — zh, each shard, each engine, the daemon, the product, the window (standalone, GOWORK=off)
     cmds:
@@ -101,9 +111,9 @@ tasks:
     desc: Backend-only PRODUCT binary — agent-jk (one engine, einohand) with the ward vault bound and NO UI build (ui_none.go), plus the karta bridge client beside it
     cmds:
       - cd agent-jk && CGO_ENABLED=1 GOWORK=off go build -o bin/agent-jk .
-      - cd agent-jk && CGO_ENABLED=1 GOWORK=off go build -o bin/karta ./cmd/karta
+      - cd agent-jk && CGO_ENABLED=1 GOWORK=off go build -o bin/karta-bridge ./cmd/karta
       - |
-        test "$(strings agent-jk/bin/karta | grep -c 'KARTA_SOCKET')" -gt 0
+        test "$(strings agent-jk/bin/karta-bridge | grep -c 'KARTA_SOCKET')" -gt 0
         test "$(strings agent-jk/bin/agent-jk | grep -c 'einohand: ')" -gt 0
 
   build:agent-jk:
@@ -112,10 +122,10 @@ tasks:
       - task: build:ui
       - cd agent-jk && CGO_ENABLED=1 GOWORK=off go build -tags embedui -o bin/agent-jk .
       # the run bridge's client beside the product (20): a script's `karta` call runs this, never the daemon
-      - cd agent-jk && CGO_ENABLED=1 GOWORK=off go build -o bin/karta ./cmd/karta
+      - cd agent-jk && CGO_ENABLED=1 GOWORK=off go build -o bin/karta-bridge ./cmd/karta
       # the client carries the bridge's socket variable; the product carries the engine
       - |
-        test "$(strings agent-jk/bin/karta | grep -c 'KARTA_SOCKET')" -gt 0
+        test "$(strings agent-jk/bin/karta-bridge | grep -c 'KARTA_SOCKET')" -gt 0
         test "$(strings agent-jk/bin/agent-jk | grep -c 'einohand: ')" -gt 0
 
   test:conformance:
@@ -207,7 +217,10 @@ tasks:
     deps: [build:agent-jk]
     cmds:
       - cd desktop && {{.CGO}} GOWORK=off go build -tags {{.DESKTOP_TAGS}} -o bin/karta .
+      - install -m 644 desktop/karta.desktop desktop/bin/karta.desktop
+      - install -m 644 desktop/icon-512.png desktop/bin/karta.png
       - cp agent-jk/bin/agent-jk desktop/bin/agent-jk.tmp && mv -f desktop/bin/agent-jk.tmp desktop/bin/agent-jk # rename over a running product: cp into it fails with "Text file busy" when a window is open
+      - cp agent-jk/bin/karta-bridge desktop/bin/karta-bridge.tmp && mv -f desktop/bin/karta-bridge.tmp desktop/bin/karta-bridge
 
   test:desktop:
     desc: The window's process manager, headless — the sidecar's tests against a fake product (-tags nogui, -race), then the REAL product started through it in a throwaway home (KARTA_DESKTOP_CONFORMANCE=1), then the real webview engine on Xvfb driving the product's UI (TestWindowParity, -tags webkit)
@@ -219,8 +232,14 @@ tasks:
       # One WebKitGTK session per process: a second New() after the first session quit aborts inside GTK (measured in 16) — each parity test is its own test process.
       # race-exempt: ThreadSanitizer and WebKitGTK's signal-based GC abort each other in one process (measured in 13 and 15: 2 of 3 race runs died inside WebKit's own main loop — SIGABRT on the GTK thread; the probe's Go side is a mutex and channels).
       - cd desktop && DISPLAY= WAYLAND_DISPLAY= {{.CGO}} GOWORK=off go test -count=1 -timeout 180s -v -tags webkit,nogui -run TestWindowParity ./...
+      # race-exempt: WebKitGTK uses its own signal-based garbage collector, which conflicts with ThreadSanitizer.
+      - cd desktop && DISPLAY= WAYLAND_DISPLAY= {{.CGO}} GOWORK=off go test -count=1 -timeout 180s -v -tags webkit,nogui -run TestWindowConnectorSources ./...
       # race-exempt: ThreadSanitizer and WebKitGTK's signal-based GC abort each other in one process (same as the command above).
       - cd desktop && DISPLAY= WAYLAND_DISPLAY= {{.CGO}} GOWORK=off go test -count=1 -timeout 180s -v -tags webkit,nogui -run TestWindowModelMetadata ./...
+      # race-exempt: WebKitGTK uses a signal-based garbage collector that conflicts with ThreadSanitizer.
+      - cd desktop && DISPLAY= WAYLAND_DISPLAY= {{.CGO}} GOWORK=off go test -count=1 -timeout 180s -v -tags webkit,nogui -run TestWindowResultCards ./...
+      # race-exempt: the native drag-and-drop probe uses WebKitGTK's signal-based garbage collector.
+      - cd desktop && DISPLAY= WAYLAND_DISPLAY= {{.CGO}} GOWORK=off go test -count=1 -timeout 180s -v -tags webkit,nogui -run TestWindowChatAttachments ./...
 
   lint:desktop:
     desc: golangci-lint over the window (module zbot/desktop) with the repo's config and the production + parity tags, so the GUI file and the WebKitGTK probe are checked too (standalone, GOWORK=off)
@@ -297,6 +316,10 @@ tasks:
         cd daemon && GOWORK=off go tool oapi-codegen \
           --config server/apigen/oapi-codegen.yaml \
           ../{{.CONTRACT}}
+      - |
+        cd daemon && GOWORK=off go tool oapi-codegen \
+          --config server/apigen/worker/oapi-codegen.yaml \
+          ../{{.CONTRACT}}
       # Go CLIENT (client-conformance D-C1): the typed Client, into
       # daemon/apiclient — apiconformance drives both binaries through it,
       # and the product's CLI (agent-jk/cmd/zbot) is its consumer. Pinned
@@ -345,6 +368,9 @@ tasks:
   verify:backend:
     desc: Pure backend verification — gates, codegen (+ drift), gofmt + backend lint, every backend Go module's -race tests (incl. real LadybugDB), CLI + CLI conformance, backend binaries, hygiene, and both daemon & product conformance suites (UI/desktop excluded while UI is deferred)
     cmds:
+      - task: brand:check
+      - python3 scripts/test_brand.py
+      - python3 -B scripts/connectors/test_telegram_worker.py
       - test -z "$(gofmt -l zh shards engines daemon agent-jk)" || { gofmt -l zh shards engines daemon agent-jk; echo 'gofmt needed - run task fmt'; exit 1; }
       - task: gates
       - task: codegen

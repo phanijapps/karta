@@ -54,11 +54,15 @@ func TestKartaClient(t *testing.T) {
 					return
 				}
 				var call struct {
-					Argv []string `json:"argv"`
-					Cwd  string   `json:"cwd"`
+					Argv   []string `json:"argv"`
+					Cwd    string   `json:"cwd"`
+					StepID string   `json:"step_id"`
 				}
 				_ = json.NewDecoder(c).Decode(&call)
 				code := 0
+				if call.StepID != "fixture-step" {
+					code = 1
+				}
 				if strings.Contains(strings.Join(call.Argv, " "), "blocked") {
 					code = 3
 				}
@@ -67,6 +71,7 @@ func TestKartaClient(t *testing.T) {
 			}
 		}()
 		t.Setenv("KARTA_SOCKET", sock)
+		t.Setenv("KARTA_STEP", "fixture-step")
 		stdin, w, err := os.Pipe()
 		if err != nil {
 			t.Fatal(err)

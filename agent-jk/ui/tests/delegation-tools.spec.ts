@@ -107,6 +107,7 @@ test('replayed handoff keeps provenance and details after later work fills the T
   // the collapsed-turn lookup below never races the dock.
   const toggle = page.getByRole('button', { name: 'Toggle right sidebar' });
   if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+  await page.getByRole('tab', { name: 'Log' }).click();
   // The handoff arrives by SSE replay AFTER the panel's first render (the
   // replay-built card carries no provenance). Wait for the event-built card
   // — the one with the task text — before locating its turn.
@@ -158,7 +159,8 @@ test('per-agent delegation tools render as pills and slideouts with the agent fr
 test('the Work tab nests each agent\'s steps under the shared delegation step and starts a new turn for the next user row; Context lists both agents', async ({ page }) => {
   await mockDaemon(page);
   await openSession(page);
-  const work = page.getByRole('tabpanel', { name: 'Work' });
+  await page.getByRole('tab', { name: 'Log' }).click();
+  const work = page.getByRole('tabpanel', { name: 'Log' });
   await expect(work).toBeVisible();
   // Turns fold: the delegation's turn is an EARLIER one, collapsed (the
   // latest is the open one). The turns are a native EXCLUSIVE accordion
@@ -201,7 +203,7 @@ test('the Work tab nests each agent\'s steps under the shared delegation step an
   await expect(work.locator('details.work-turn')).toHaveCount(2);
   await expect(work).toContainText('Which driver is largest?');
   // The Context tab's Agents roster derives both agents from the tool names.
-  await page.getByRole('tab', { name: 'Context' }).click();
+  await page.getByRole('tab', { name: 'Log' }).click();
   const agents = page.getByRole('region', { name: 'Agents' });
   await expect(agents).toContainText('research-agent');
   await expect(agents).toContainText('builder-agent');

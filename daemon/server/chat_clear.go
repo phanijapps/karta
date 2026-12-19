@@ -38,10 +38,17 @@ func (s *Server) ClearChat(w http.ResponseWriter, _ *http.Request, params apigen
 			return
 		}
 	}
+	s.speechAdmission.Lock()
+	defer s.speechAdmission.Unlock()
 	if err := s.db.ClearSession(sessionID); err != nil {
 		writeError(w, http.StatusInternalServerError, "internal", err.Error())
 		return
 	}
 	cleared = true
+	if s.speech != nil {
+		s.speech.CancelSession(sessionID)
+	}
+	s.clearAttachmentCopies(sessionID)
+	s.detachArtifactSource(sessionID, "")
 	w.WriteHeader(http.StatusNoContent)
 }

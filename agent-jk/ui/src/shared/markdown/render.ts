@@ -24,7 +24,7 @@ export function renderMarkdown(src: string): string {
   return DOMPurify.sanitize(html, {
     ALLOWED_TAGS,
     ALLOWED_ATTR,
-    ALLOWED_URI_REGEXP: /^(?:https?|mailto):/i,
+    ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto):|\/a\/[a-z0-9]+(?:\/v\/[a-z0-9]+)?\/?$)/i,
     FORBID_TAGS: ["style", "iframe", "img", "form", "input", "button", "video", "audio"],
     FORBID_ATTR: ["style", "onerror", "onload", "onclick"],
   });

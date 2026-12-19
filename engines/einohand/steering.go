@@ -26,7 +26,11 @@ type steerQueue struct {
 	closed  bool
 }
 
-type steerEntry struct{ id, text string }
+type steerEntry struct {
+	id, text   string
+	files      store.AttachmentSend
+	dispatched bool
+}
 
 func newSteerQueue() *steerQueue { return &steerQueue{} }
 
@@ -42,9 +46,9 @@ func (q *steerQueue) reserve(fn func() error) error {
 	return fn()
 }
 
-func (q *steerQueue) pushLocked(id, text string) int {
+func (q *steerQueue) pushLocked(entry steerEntry) int {
 	q.next++
-	q.entries = append(q.entries, steerEntry{id: id, text: text})
+	q.entries = append(q.entries, entry)
 	return len(q.entries)
 }
 
@@ -73,7 +77,8 @@ func (q *steerQueue) closeAndDrain() []steerEntry {
 // through the store write to the push under ONE lock, so a steer can never
 // land between the exit's close and its drain.
 func (e *Engine) Steer(ctx context.Context, sessionID, text string) (int, error) {
-	if sessionID == "" || strings.TrimSpace(text) == "" || !utf8.ValidString(text) || utf8.RuneCountInString(text) > 65536 {
+	send := store.AttachmentSendFrom(ctx)
+	if sessionID == "" || (strings.TrimSpace(text) == "" && send.ID == "") || !utf8.ValidString(text) || utf8.RuneCountInString(text) > 65536 {
 		return 0, fmt.Errorf("einohand: steer requires a session and valid text of at most 65536 characters")
 	}
 	e.mu.Lock()
@@ -85,7 +90,7 @@ func (e *Engine) Steer(ctx context.Context, sessionID, text string) (int, error)
 	id := newEventID()
 	evt := domain.TimelineEvent{ID: id, SessionID: sessionID, ExecutionID: run.execID, Agent: run.agent, Kind: domain.EventAgentStep,
 		Timestamp: time.Now().UTC(), Text: "User steering queued for the next model turn",
-		Steering: &domain.SteeringEvent{SubmissionID: id, Status: "queued", Text: text}}
+		Steering: &domain.SteeringEvent{SubmissionID: id, Status: "queued", Text: text, HasAttachments: send.ID != ""}}
 	depth := 0
 	err := run.steers.reserve(func() error {
 		if e.deps.Store != nil {
@@ -93,7 +98,7 @@ func (e *Engine) Steer(ctx context.Context, sessionID, text string) (int, error)
 				return fmt.Errorf("einohand: record queued steering: %w", err)
 			}
 		}
-		depth = run.steers.pushLocked(id, text)
+		depth = run.steers.pushLocked(steerEntry{id: id, text: text, files: send})
 		return nil
 	})
 	if err != nil {
@@ -103,10 +108,62 @@ func (e *Engine) Steer(ctx context.Context, sessionID, text string) (int, error)
 	return depth, nil
 }
 
+// WithdrawSteering removes only an instruction which is still in the live
+// queue. The terminal receipt is committed before the entry can disappear.
+func (e *Engine) WithdrawSteering(ctx context.Context, sessionID, submissionID string) (bool, error) {
+	e.mu.Lock()
+	run := e.runs[sessionID]
+	e.mu.Unlock()
+	if run == nil {
+		return false, nil
+	}
+	q := run.steers
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if q.closed {
+		return false, nil
+	}
+	for i, entry := range q.entries {
+		if entry.id != submissionID || entry.files.ID != "" {
+			continue
+		}
+		evt := domain.TimelineEvent{ID: newEventID(), SessionID: sessionID, ExecutionID: run.execID, Agent: run.agent, Kind: domain.EventSession,
+			Timestamp: time.Now().UTC(), Text: "User withdrew queued steering", Steering: &domain.SteeringEvent{SubmissionID: entry.id, Status: "withdrawn"}}
+		if e.deps.Store != nil {
+			if err := e.deps.Store.AppendSteeringOutcome(ctx, store.Event{ID: evt.ID, SessionID: sessionID, ExecutionID: run.execID, Kind: string(evt.Kind), Payload: string(mustJSON(evt))}); err != nil {
+				return false, err
+			}
+		}
+		q.entries = append(q.entries[:i], q.entries[i+1:]...)
+		run.losses.add("publish withdrawn steering", e.publish(context.WithoutCancel(ctx), evt))
+		return true, nil
+	}
+	return false, nil
+}
+
 var steeringText = map[string]string{
 	"dispatched":  "User steering was included in a request sent to the model; no response observed yet",
 	"confirmed":   "A model responded to a request containing the user steering",
 	"undelivered": "User steering was not delivered before the run ended",
+	"unknown":     "The provider may have received the user steering, but delivery could not be confirmed",
+}
+
+func (e *Engine) dispatchSteering(ctx context.Context, rc runScope, entries []steerEntry, attachmentsOnly bool) {
+	for i := range entries {
+		entry := &entries[i]
+		if entry.dispatched || (attachmentsOnly && entry.files.ID == "") {
+			continue
+		}
+		entry.dispatched = true
+		e.steeringOutcome(ctx, rc, *entry, "dispatched")
+	}
+}
+
+func (entry steerEntry) interruptedStatus() string {
+	if entry.files.ID != "" && entry.dispatched {
+		return "unknown"
+	}
+	return "undelivered"
 }
 
 // steeringOutcome records one delivery transition: the store row and its

@@ -98,3 +98,5 @@ starter (copied under the ward's name on creation).
   hosting digest fingerprints it so any external edit is detectable.
 
 `setup_inspection.go` checks destinations without writing. `setup_transaction.go` stages runtime changes, journals them under the daemon home, and rolls back interrupted setup before legacy registration. The daemon holds the ward mutation gate through setup and manifest publication.
+
+Explicit result saves use the product vault writer in `result_files.go`: only a stored card may be exported to its registered ward, under `outputs/<message-id>.json`. The writer contains the path, publishes atomically and refuses different existing contents.

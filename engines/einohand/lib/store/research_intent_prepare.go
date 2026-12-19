@@ -47,7 +47,7 @@ func (s *Store) PrepareResearchIntent(sessionID, goal string) (out PreparedResea
 		return out, err
 	}
 	if session == nil {
-		if _, err = s.EnsureSession(sessionID, string(domain.SessionTypeResearch)); err != nil {
+		if err = s.EnsureSessionShell(sessionID, string(domain.SessionTypeResearch)); err != nil {
 			return out, err
 		}
 		created = true

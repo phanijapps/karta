@@ -15,7 +15,7 @@ import (
 // submission and commits its event and independent receipt atomically.
 func (s *Store) AppendSteeringOutcome(ctx context.Context, event Event) error {
 	var payload domain.TimelineEvent
-	if event.ID == "" || len(event.ID) > 512 || event.SessionID == "" || event.ExecutionID == "" || !utf8.ValidString(event.Payload) || json.Unmarshal([]byte(event.Payload), &payload) != nil || payload.ID != event.ID || payload.SessionID != event.SessionID || payload.ExecutionID != event.ExecutionID || payload.Steering == nil || payload.Steering.SubmissionID == "" || len(payload.Steering.SubmissionID) > 512 || payload.Steering.Text != "" || (payload.Steering.Status != "dispatched" && payload.Steering.Status != "confirmed" && payload.Steering.Status != "undelivered" && payload.Steering.Status != "unknown") {
+	if event.ID == "" || len(event.ID) > 512 || event.SessionID == "" || event.ExecutionID == "" || !utf8.ValidString(event.Payload) || json.Unmarshal([]byte(event.Payload), &payload) != nil || payload.ID != event.ID || payload.SessionID != event.SessionID || payload.ExecutionID != event.ExecutionID || payload.Steering == nil || payload.Steering.SubmissionID == "" || len(payload.Steering.SubmissionID) > 512 || payload.Steering.Text != "" || (payload.Steering.Status != "dispatched" && payload.Steering.Status != "confirmed" && payload.Steering.Status != "undelivered" && payload.Steering.Status != "unknown" && payload.Steering.Status != "withdrawn") {
 		return fmt.Errorf("store: invalid steering outcome")
 	}
 	if event.CreatedAt == "" {

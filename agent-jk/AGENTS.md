@@ -43,7 +43,7 @@ no face — still a complete product.
 
 ## The product's extras (20)
 
-- `cmd/karta`: the run bridge's client binary, built beside the product
+- `cmd/karta`: the run bridge's `karta-bridge` client binary, built beside the product
   (built by `task build:agent-jk`); a script's `karta` call runs it — nothing
   of the daemon's or an engine's.
 - `wardtools`: each session gets a run directory under the home

@@ -35,10 +35,10 @@ test('offline shell, composer basics, no persistence', async ({ page, context })
     return route.continue();
   });
   await page.goto('/');
-  await page.getByRole('combobox', { name: 'Header model' }).click();
-  await page.getByRole('listbox', { name: 'Header model' }).getByRole('option', { name: 'glm-4.7' }).click();
+  await page.getByRole('combobox', { name: 'Chat model' }).click();
+  await page.getByRole('listbox', { name: 'Chat model' }).getByRole('option', { name: 'glm-4.7' }).click();
   // Composer basics: blank Send disabled, text enables it.
-  const input = page.getByRole('textbox', { name: 'Message Karta' });
+  const input = page.getByRole('textbox', { name: 'Message Botworks' });
   await input.fill('  ');
   await expect(page.getByRole('button', { name: 'Send message' })).toBeDisabled();
   await input.fill('hello');
@@ -84,7 +84,6 @@ test('sidebars, placeholders, responsive transitions and keyboard dismissal', as
   );
   await mockChat(page);
   await page.goto('/');
-  await page.getByRole('button', { name: 'Toggle right sidebar' }).click();
   await expect(page.getByRole('complementary', { name: 'Session context' })).toBeVisible();
   await page.getByRole('button', { name: 'Toggle left sidebar' }).click();
   await expect(page.getByRole('button', { name: 'Toggle left sidebar' })).toHaveAttribute('aria-expanded', 'false');
@@ -94,6 +93,14 @@ test('sidebars, placeholders, responsive transitions and keyboard dismissal', as
     await page.setViewportSize({ width, height: 812 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
+  await page.setViewportSize({ width: 1200, height: 400 });
+  const compactToggle = page.getByRole('button', { name: 'Toggle left sidebar' });
+  await compactToggle.scrollIntoViewIfNeeded();
+  await expect(compactToggle).toBeInViewport();
+  await compactToggle.click();
+  await expect(compactToggle).toHaveAttribute('aria-expanded', 'false');
+  await compactToggle.click();
+  await expect(compactToggle).toHaveAttribute('aria-expanded', 'true');
   await page.setViewportSize({ width: 375, height: 812 });
   await page.getByRole('button', { name: 'Toggle left sidebar' }).click();
   await expect(page.getByRole('dialog', { name: 'Workspace navigation' })).toBeVisible();
@@ -137,7 +144,7 @@ test('PWA surface: manifest link, icons, and worker registration script', async 
     const res = await fetch('/manifest.webmanifest');
     return res.ok ? await res.json() : null;
   });
-  if (!manifest || manifest.name !== 'Karta' || manifest.display !== 'standalone') {
+  if (!manifest || manifest.name !== 'Botworks' || manifest.display !== 'standalone') {
     throw new Error(`manifest wrong: ${JSON.stringify(manifest)}`);
   }
   // Icons resolve.

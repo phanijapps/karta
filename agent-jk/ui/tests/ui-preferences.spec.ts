@@ -96,33 +96,33 @@ test('reload restores the preferred layout and appearance from the daemon @scena
   await page.keyboard.press('Escape'); // leave the separator
   await page.getByRole('button', { name: 'Toggle left sidebar' }).click(); // → rail
   await page.getByRole('button', { name: 'Toggle right sidebar' }).click();
-  await page.getByRole('complementary', { name: 'Session context' }).getByRole('tab', { name: 'Context' }).click();
+  await page.getByRole('complementary', { name: 'Session context' }).getByRole('tab', { name: 'Outputs' }).click();
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Settings', exact: true });
   await dialog.getByRole('radio', { name: /Violet/ }).click();
   await dialog.getByRole('radio', { name: 'Dark', exact: true }).click();
   await page.keyboard.press('Escape');
   // Debounced: the last PUT carries the whole preferred document (not the
-  // measured 48px rail, not the viewport). The layout changes may have
+  // measured 67px rail, not the viewport). The layout changes may have
   // been sent in an earlier PUT if Settings took longer than the debounce.
   await expect.poll(() => prefs.state.puts.at(-1)?.appearance?.theme).toBe('violet');
   const body = lastPut(prefs.state);
   expect(body).toMatchObject({ epoch: 1, seq: expect.any(Number), appearance: { theme: 'violet', scheme: 'dark' } });
   expect(body.layout).toBeUndefined();
   await expect.poll(() => prefs.state.stored?.layout).toEqual({
-    left_mode: 'rail', left_width: 480, left_last_shown: 'rail', right_mode: 'docked', right_width: 320, right_tab: 'context',
+    left_mode: 'rail', left_width: 480, left_last_shown: 'rail', right_mode: 'docked', right_width: 255, right_tab: 'outputs',
   });
   expect(Number(body.seq)).toBeGreaterThanOrEqual(1);
   expect(JSON.stringify(body)).not.toMatch(/viewport|effective|right_range|saved_at/i);
   // Reload with the daemon answering: everything comes back.
   await page.emulateMedia({ colorScheme: 'light' });
   await page.reload();
-  await expect(page.locator('#left-sidebar')).toHaveCSS('width', '48px');
+  await expect(page.locator('#left-sidebar')).toHaveCSS('width', '67px');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'violet');
   await expect(page.locator('html')).toHaveAttribute('data-scheme', 'dark'); // explicit, although the OS is light
   const panel = page.getByRole('complementary', { name: 'Session context' });
   await expect(panel).toBeVisible();
-  await expect(panel.getByRole('tab', { name: 'Context' })).toHaveAttribute('aria-selected', 'true');
+  await expect(panel.getByRole('tab', { name: 'Outputs' })).toHaveAttribute('aria-selected', 'true');
   // The stored width is the PREFERENCE: expanding shows 480 again.
   await page.getByRole('button', { name: 'Toggle left sidebar' }).click();
   await expect(page.locator('#left-sidebar')).toHaveCSS('width', '480px');
@@ -147,7 +147,7 @@ test('hidden is remembered, and showing it restores the last shown mode', async 
   await page.reload();
   await expect(page.locator('#left-sidebar')).toHaveCount(0);
   await page.keyboard.press('Meta+b'); // from hidden → last shown (rail)
-  await expect(page.locator('#left-sidebar')).toHaveCSS('width', '48px');
+  await expect(page.locator('#left-sidebar')).toHaveCSS('width', '67px');
 });
 
 test('offline: defaults, no saves, no browser storage', async ({ page, context }) => {
@@ -162,7 +162,7 @@ test('offline: defaults, no saves, no browser storage', async ({ page, context }
   await page.getByRole('button', { name: 'Toggle right sidebar' }).click();
   await page.waitForTimeout(800); // past the debounce
   expect(puts).toBe(0); // offline: the load failed, so nothing is attempted
-  await expect(page.locator('#left-sidebar')).toHaveCSS('width', '48px'); // the in-memory change still applies
+  await expect(page.locator('#left-sidebar')).toHaveCSS('width', '67px'); // the in-memory change still applies
   expect(await page.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0]);
   expect(await page.evaluate(() => indexedDB.databases())).toEqual([]);
   expect(await context.cookies()).toEqual([]);
@@ -184,12 +184,12 @@ test('an action that races the load is kept — even one returned to the default
   await page.keyboard.press('Escape');
   prefs.release();
   await page.waitForTimeout(600);
-  await expect(page.locator('#left-sidebar')).toHaveCSS('width', '48px'); // the rail (non-default) stays
+  await expect(page.locator('#left-sidebar')).toHaveCSS('width', '67px'); // the rail (non-default) stays
   await expect(page.getByRole('complementary', { name: 'Session context' })).toHaveCount(0); // closed stays closed: "at default" ≠ "untouched"
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'graphite'); // the reset stays a reset
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'signature'); // the reset stays a reset
   await expect.poll(() => prefs.state.puts.length).toBeGreaterThanOrEqual(1);
   expect(prefs.state.puts.find((put) => put.layout)?.layout).toMatchObject({ left_mode: 'rail', right_mode: 'closed' });
-  expect(prefs.state.puts.find((put) => put.appearance)?.appearance).toMatchObject({ theme: 'graphite' });
+  expect(prefs.state.puts.find((put) => put.appearance)?.appearance).toMatchObject({ theme: 'signature' });
 });
 
 test('a change undone before the debounce fires is never sent; the debounce trails the LAST change', async ({ page }) => {
@@ -224,7 +224,7 @@ test('a reversal while a PUT is in flight is sent after it: the daemon ends on t
   prefs.state.holdPuts = true;
   await toggle.click(); // → rail; its PUT is held (in flight)
   await expect.poll(() => prefs.state.puts.length).toBe(1);
-  await expect(page.locator('#left-sidebar')).toHaveCSS('width', '48px');
+  await expect(page.locator('#left-sidebar')).toHaveCSS('width', '67px');
   prefs.state.holdPuts = false;
   await toggle.click(); // back to expanded — equal to the CONFIRMED document, but not to the in-flight one
   await page.waitForTimeout(600); // past the debounce: the reversal waits behind the held PUT
@@ -309,7 +309,7 @@ test('a drag saves the clamped preference at most twice per gesture and never a 
   await page.setViewportSize({ width: 768, height: 800 });
   await page.goto('/');
   const sep = page.getByRole('separator', { name: 'Resize left sidebar' });
-  await expect(sep).toHaveAttribute('aria-valuenow', '260');
+  await expect(sep).toHaveAttribute('aria-valuenow', '214');
   const box = (await sep.boundingBox())!;
   await page.mouse.move(box.x + 3, box.y + 200);
   await page.mouse.down();
@@ -370,7 +370,7 @@ test('a pending save is flushed when the page goes away — as keepalive, even b
   await page.waitForTimeout(600); // … and handled (500) silently
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(page.getByText(/disk full|io_error/)).toHaveCount(0);
-  await expect(page.locator('#left-sidebar')).toHaveCSS('width', '260px');
+  await expect(page.locator('#left-sidebar')).toHaveCSS('width', '214px');
 });
 
 test('an unknown theme slug falls back to the default; a null tab clears', async ({ page }) => {
@@ -381,7 +381,7 @@ test('an unknown theme slug falls back to the default; a null tab clears', async
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'graphite');
   await expect(page.locator('html')).toHaveAttribute('data-scheme', 'dark'); // the scheme is known and applies
   const panel = page.getByRole('complementary', { name: 'Session context' });
-  await expect(panel.getByRole('tab', { name: 'Context' })).toHaveAttribute('aria-selected', 'true'); // null tab → the session default (Context for the quick chat)
+  await expect(panel.getByRole('tab', { name: 'Outputs' })).toHaveAttribute('aria-selected', 'true'); // null tab → the session default (Context for the quick chat)
 });
 
 test('unrelated preferences preserve an unavailable theme until the user replaces it', async ({ page }) => {
@@ -438,14 +438,15 @@ test('font and size save through Appearance without changing Layout', async ({ p
     route.fulfill({ json: { path: '/work/wards/demo', actions: ['create'], fingerprint: 'a'.repeat(64),
       has_instructions: false, local_only: false, locality_unknown: false } }));
   await page.getByRole('button', { name: 'Create agent', exact: true }).click();
-  const creator = page.getByRole('dialog', { name: 'New agent' });
+  const creator = page.getByRole('form', { name: 'Create agent' });
+  await creator.getByRole('button', { name: 'Detailed authoring' }).click();
   await expect(creator.getByRole('radio', { name: 'Default location' })).toBeChecked();
   await creator.getByRole('textbox', { name: 'Ward name' }).fill('release');
   await creator.getByRole('button', { name: 'Continue' }).click();
-  await creator.getByRole('button', { name: 'Advanced', exact: true }).click();
-  await creator.getByRole('button', { name: 'Create agent', exact: true }).click({ trial: true });
+  await creator.getByRole('button', { name: 'Continue', exact: true }).click({ trial: true });
   await expect.poll(() => creator.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
   await creator.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.getByRole('button', { name: 'Discard changes', exact: true }).click();
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await settings.getByRole('button', { name: 'Reset appearance' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-font-family', 'inter');

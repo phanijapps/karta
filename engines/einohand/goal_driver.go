@@ -25,6 +25,7 @@ type driveInput struct {
 	chatFree model.ToolCallingChatModel // the same model with no tool bound (33: the checkpoint and the final answer)
 	provider providers.Provider
 	tools    []domain.Tool
+	recall   domain.MemoryRecallContext
 }
 
 // historyTail bounds the earlier rows sent with the goal (the request guard
@@ -49,17 +50,26 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 	status, errText, terminal := "failed", "", ""
 	calls := 0
 	totals := &schemaUsage{}
+	var pending []steerEntry
 	defer func() {
-		leftover := run.steers.closeAndDrain()
+		if err := e.beginFinishing(run); err != nil {
+			status, terminal = deadlineOrCancel(ctx)
+		}
+		leftover := append(pending, run.steers.closeAndDrain()...)
 		run.grants.mu.Lock()
 		run.grants.closed = true
 		leftGrants := run.grants.entries
 		run.grants.entries = nil
 		run.grants.mu.Unlock()
-		e.release(rc.sessionID, run)
 		// the run's `karta` bridge closes before the terminal frame: a
 		// script still holding a `karta` call gets exit 4, nothing runs late
 		e.closeBridge(rc.execID)
+		if rc.files != nil {
+			rc.files.close()
+		}
+		if run.surfaceAnswer == nil && rc.submissionRunID == "" {
+			e.release(rc.sessionID, run)
+		}
 		// the children go first (40): admission closes, what still runs is
 		// cancelled and joined, and every completion precedes the terminal
 		// frame — nothing of this run outlives it
@@ -79,7 +89,7 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 			e.emit(termCtx, rc, domain.EventAgentStep, fmt.Sprintf("budget: %d granted step(s) arrived after the run's last step — unused", sumInts(leftGrants)))
 		}
 		for _, en := range leftover {
-			e.steeringOutcome(termCtx, quiet, en, "undelivered")
+			e.steeringOutcome(termCtx, quiet, en, en.interruptedStatus())
 		}
 		if n := rc.losses.count(); n > 0 {
 			status, terminal = "failed", ""
@@ -90,15 +100,41 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 			e.sessionEnd(termCtx, rc, status) // a child's end is its `delegation_completed`, never the session's (40)
 		}
 		if e.deps.Store != nil {
-			if err := e.deps.Store.FinishExecution(rc.execID, status, errText, totals.prompt, totals.completion); err != nil {
+			finish := func() error {
+				if rc.submissionRunID != "" {
+					return e.deps.Store.FinishSubmittedExecution(termCtx, rc.execID, run.attemptID, status, errText, totals.prompt, totals.completion)
+				}
+				return e.deps.Store.FinishExecution(rc.execID, status, errText, totals.prompt, totals.completion)
+			}
+			var finishErr error
+			if status == "completed" && run.surfaceAnswer != nil && rc.losses.count() == 0 {
+				finishErr = e.commitSurface(termCtx, rc, run, totals)
+				if finishErr != nil {
+					status, terminal, errText = "failed", "run failed", "could not publish result card"
+					if storeErr := finish(); storeErr != nil {
+						e.emit(termCtx, rc, domain.EventAgentStep, "engine: could not record result card failure: "+boundTo(storeErr.Error(), 512))
+					}
+				}
+			} else {
+				if status == "completed" && run.surfaceAnswer != nil {
+					status, terminal, errText = "failed", "run failed", "run finalization was incomplete"
+				}
+				finishErr = finish()
+			}
+			if err := finishErr; err != nil {
 				// the execution row would stay "running" forever: say so, last
-				terminal = ""
+				if run.surfaceAnswer == nil {
+					terminal = ""
+				}
 				e.emit(termCtx, rc, domain.EventAgentStep, "engine: finish execution failed: "+boundTo(err.Error(), 512))
 			} else if !in.req.child && e.deps.WardRunCompleted != nil {
 				if err := e.deps.WardRunCompleted(rc.sessionID, status, time.Now()); err != nil {
 					e.emit(termCtx, rc, domain.EventAgentStep, "engine: could not update ward history: "+boundTo(err.Error(), 512))
 				}
 			}
+		}
+		if run.surfaceAnswer != nil || rc.submissionRunID != "" {
+			e.release(rc.sessionID, run)
 		}
 		if terminal != "" && !in.req.child {
 			e.emit(termCtx, rc, domain.EventSession, terminal)
@@ -112,9 +148,12 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 		errText = "goal could not be persisted"
 		return
 	}
+	e.emitMemoryRecall(ctx, rc, goalRow.ID, in.recall)
+	if len(goalRow.Attachments) != 0 {
+		in.req.goal = goalRow.ModelText()
+	}
 	history := historyMessages(e.history(rc, goalRow.Seq)) // once per run: stubs stick (39)
 	var live []*schema.Message
-	var pending []steerEntry
 	began := time.Now()
 	maxSteps := in.req.maxSteps
 	for step := 1; ; step++ {
@@ -127,12 +166,13 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 		// judged, so a steer queued before the bound reaches the checkpoint
 		// and the final answer too
 		for _, en := range run.steers.drain() {
-			if _, err := e.appendUserRow(rc, en.text); err != nil {
+			row, err := e.appendUserRow(ctx, rc, en.text, en.files, en.id)
+			if err != nil {
 				rc.losses.add("steering user row", err)
 				e.steeringOutcome(ctx, rc, en, "undelivered")
 				continue
 			}
-			live = append(live, schema.UserMessage(en.text))
+			live = append(live, schema.UserMessage(row.ModelText()))
 			pending = append(pending, en)
 		}
 		for _, n := range run.grants.drain() {
@@ -141,15 +181,17 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 			run.grants.setBound(maxSteps)
 			e.emit(ctx, rc, domain.EventAgentStep, fmt.Sprintf("budget: the person granted %d more steps (%d of %d)", granted, maxSteps, budgetCeiling))
 		}
-		if step > maxSteps {
-			for _, en := range pending { // the closing requests are the turn these steers reach
-				e.steeringOutcome(ctx, rc, en, "dispatched")
-			}
+		cardStaged := run.surface != nil && run.surface.snapshot != nil
+		if (cardStaged || step <= maxSteps) && in.req.maxCalls > 0 && calls >= in.req.maxCalls {
+			errText, terminal = "model call limit reached", "run stopped: model call limit reached"
+			return
+		}
+		if cardStaged || step > maxSteps {
 			// the model decides (33): at the bound a tool-free checkpoint asks
 			// finish or continue; the ceiling and a malformed reply end it
 			// with a tool-free answer — never a silent stop
-			if maxSteps < budgetCeiling && !in.req.child {
-				asked, reason, ok := e.checkpoint(ctx, in, rc, history, live, maxSteps, began, &calls, totals)
+			if !cardStaged && maxSteps < budgetCeiling && !in.req.child {
+				asked, reason, ok := e.checkpoint(ctx, in, rc, history, live, &pending, maxSteps, began, &calls, totals)
 				run.calls.Store(int64(calls))
 				if ctx.Err() != nil {
 					status, terminal = deadlineOrCancel(ctx)
@@ -166,23 +208,23 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 				e.emit(ctx, rc, domain.EventAgentStep, "budget: the model did not ask for more steps — answering now")
 			} else if in.req.child {
 				e.emit(ctx, rc, domain.EventAgentStep, fmt.Sprintf("budget: the step budget (%d) is spent — answering now", maxSteps)) // a child asks no one for more (40)
-			} else {
+			} else if !cardStaged {
 				e.emit(ctx, rc, domain.EventAgentStep, fmt.Sprintf("budget: the ceiling (%d) is reached — answering now", budgetCeiling))
 			}
-			if !e.finishNow(ctx, in, rc, history, live, maxSteps, began, &calls, totals) {
-				run.calls.Store(int64(calls))
+			finished := e.finishNow(ctx, in, rc, run, history, live, &pending, maxSteps, began, &calls, totals)
+			run.calls.Store(int64(calls))
+			if !finished {
 				if ctx.Err() != nil {
 					status, terminal = deadlineOrCancel(ctx)
 					return
 				}
 				errText, terminal = "no answer at the step bound", "run stopped: no answer at the step bound"
+				if cardStaged {
+					errText, terminal = "no final answer for the staged card", "run stopped: no final answer for the staged card"
+				}
 			} else {
 				status, terminal = "completed", "run completed"
 			}
-			return
-		}
-		if in.req.maxCalls > 0 && calls >= in.req.maxCalls {
-			errText, terminal = "model call limit reached", "run stopped: model call limit reached"
 			return
 		}
 		system := in.req.system
@@ -213,10 +255,9 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 			e.emit(ctx, rc, domain.EventAgentStep, "engine: "+err.Error())
 			return
 		}
+		e.emitContextEstimate(ctx, rc, in.provider.Name, in.req.modelID, limit, msgs, []*schema.ToolInfo{tools})
 		callCtx, stop := e.callContext(ctx, in.req.modelTimeout)
-		for _, en := range pending {
-			e.steeringOutcome(callCtx, rc, en, "dispatched")
-		}
+		e.dispatchSteering(callCtx, rc, pending, false)
 		resp, err := in.chat.Generate(callCtx, msgs)
 		calls++
 		run.calls.Store(int64(calls))
@@ -241,20 +282,30 @@ func (e *Engine) drive(ctx context.Context, in driveInput, run *liveRun) {
 		stop()
 		pending = nil
 		addUsage(totals, usageOf(resp))
+		if len(resp.ToolCalls) == 0 {
+			if err := e.beginFinishing(run); err != nil {
+				status, terminal = deadlineOrCancel(ctx)
+				return
+			}
+		}
+		historyReply := surfaceHistoryMessage(resp)
 		callsJSON := ""
-		if len(resp.ToolCalls) > 0 {
-			b, _ := json.Marshal(resp.ToolCalls)
+		if len(historyReply.ToolCalls) > 0 {
+			b, _ := json.Marshal(historyReply.ToolCalls)
 			callsJSON = string(b)
 		}
-		if _, err := e.appendAssistant(rc, resp.Content, callsJSON, in.provider.Name, in.req.modelID, usageOf(resp)); err != nil {
-			errText = "persist assistant row: " + err.Error()
-			e.emit(ctx, rc, domain.EventAgentStep, "engine: "+errText)
-			return
+		staged := len(resp.ToolCalls) == 0 && run.stageSurfaceAnswer(rc, in, resp)
+		if !staged {
+			if _, err := e.appendAssistant(rc, resp.Content, callsJSON, in.provider.Name, in.req.modelID, usageOf(resp)); err != nil {
+				errText = "persist assistant row: " + err.Error()
+				e.emit(ctx, rc, domain.EventAgentStep, "engine: "+errText)
+				return
+			}
 		}
-		if strings.TrimSpace(resp.Content) != "" {
+		if !staged && strings.TrimSpace(resp.Content) != "" {
 			e.emit(ctx, rc, domain.EventAgentStep, resp.Content)
 		}
-		live = append(live, resp)
+		live = append(live, historyReply)
 		if len(resp.ToolCalls) == 0 {
 			status, terminal = "completed", "run completed"
 			return
@@ -304,7 +355,11 @@ func (e *Engine) executeCall(ctx context.Context, rc runScope, in driveInput, tc
 			return err
 		}())
 	}
-	e.emitToolCall(ctx, rc, res)
+	record := res
+	if res.inner == connectorActionTool && res.err == "" {
+		record.output = "Connector action result returned to the calling execution."
+	}
+	e.emitToolCall(ctx, rc, record)
 	return res
 }
 
@@ -337,36 +392,14 @@ func (e *Engine) resolveBash(ctx context.Context, rc runScope, inv []domain.Tool
 		ctx, cancel = context.WithTimeout(ctx, time.Duration(*args.TimeoutS)*time.Second)
 		defer cancel()
 	}
-	return e.dispatch(ctx, rc, inv, hooks, cmd, started)
-}
-
-// startRun opens the run: the session-start hook, the local-only notice,
-// the session event, the goal row, the execution's agent.
-func (e *Engine) startRun(ctx context.Context, rc runScope, req resolvedRequest) (store.Message, bool) {
-	if e.deps.Store != nil {
-		rc.losses.add("execution agent", e.deps.Store.SetExecutionAgent(rc.execID, rc.agent))
+	if cmd.Verb == "connector call" && !cmd.Help {
+		rc.actionInvocation = newEventID()
 	}
-	if e.deps.Hooks != nil && !req.child { // a child opens no session (40): its tools' hooks still run
-		d, err := e.deps.Hooks.Run(ctx, domain.HookEvent{Event: domain.HookSessionStart, SessionID: rc.sessionID, Payload: map[string]any{"goal": firstLine(req.goal)}})
-		if err != nil {
-			d = domain.HookDecision{Action: domain.HookWarn, Reason: "hook runner error: " + boundTo(err.Error(), 512)}
-		}
-		e.emitHookDecision(ctx, rc, domain.HookEvent{Event: domain.HookSessionStart}, d)
+	result := e.dispatch(ctx, rc, inv, hooks, cmd, started)
+	if rc.actionInvocation != "" {
+		result.eventID = rc.actionInvocation
 	}
-	if req.localOnly {
-		e.emit(ctx, rc, domain.EventAgentStep, "engine: local-only policy disables shared memory writes")
-	}
-	if req.child {
-		e.emit(ctx, rc, domain.EventAgentStep, "delegated task: "+firstLine(req.goal)) // the parent's stream already opened this session (40)
-	} else {
-		e.emit(ctx, rc, domain.EventSession, "goal: "+firstLine(req.goal))
-	}
-	row, err := e.appendUserRow(rc, req.goal)
-	if err != nil {
-		e.emit(ctx, rc, domain.EventAgentStep, "engine: failed to persist goal: "+err.Error())
-		return row, false
-	}
-	return row, true
+	return result
 }
 
 // sessionEnd runs the session-end hook; its decision frames precede the

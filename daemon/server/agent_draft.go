@@ -6,12 +6,63 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"zbot/daemon/server/apigen"
 	"zbot/engine/einohand/lib/modelrouting"
 	"zbot/engine/einohand/lib/providers"
 	"zbot/zh/domain"
 )
+
+type agentDraftRule struct {
+	direction string
+	maxWords  int
+	maxLines  int
+}
+
+var agentDraftRules = map[string]agentDraftRule{
+	"name":             {"Give a distinctive display name in 2–4 words on one line.", 8, 1},
+	"identity":         {"Use one sentence naming the role and its remit.", 35, 1},
+	"goal":             {"Use one sentence stating the outcome and what success looks like.", 40, 1},
+	"soul":             {"Use at most two sentences about voice, values, and judgment.", 55, 3},
+	"procedure":        {"Give up to three short bullets for standing practices.", 85, 5},
+	"workflow":         {"Give up to four short numbered steps, each starting with a verb.", 95, 6},
+	"tools_and_memory": {"Give up to two short bullets on when to use applicable tools or memory.", 60, 4},
+	"guardrails":       {"Give up to three short bullets for when to ask, stop, or escalate.", 75, 5},
+	"verification":     {"Give up to three brief checks that can be performed before finishing.", 70, 5},
+}
+
+const legacyAgentDraftPrompt = `Draft brief instructions from the goal and notes. Return JSON with three nonempty strings:
+- procedures: up to three standing rules
+- workflow: up to four short ordered steps
+- error_handling: up to two recovery or escalation rules
+Use only relevant details and avoid repetition. Use only the supplied tools and permissions.`
+
+func (rule agentDraftRule) accepts(body string) bool {
+	// Leave room for longer words and languages that do not separate words
+	// with spaces. Reject the whole draft instead of cutting instructions.
+	if body == "" || len(strings.Fields(body)) > rule.maxWords || utf8.RuneCountInString(body) > rule.maxWords*8 {
+		return false
+	}
+	lines := 0
+	for _, line := range strings.FieldsFunc(body, func(r rune) bool {
+		return strings.ContainsRune("\r\n\u0085\u2028\u2029", r)
+	}) {
+		if strings.TrimSpace(line) != "" {
+			lines++
+		}
+	}
+	return lines <= rule.maxLines
+}
+
+func completeAgentDraft(reason string) bool {
+	switch reason {
+	case "length", "content_filter", "tool_calls", "function_call":
+		return false
+	default:
+		return true
+	}
+}
 
 // DraftAgentInstructions asks the default model for editable sections, without saving anything.
 func (s *Server) DraftAgentInstructions(w http.ResponseWriter, r *http.Request) {
@@ -20,6 +71,12 @@ func (s *Server) DraftAgentInstructions(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	req.Goal = strings.TrimSpace(req.Goal)
+	section := derefStr((*string)(req.Section))
+	rule, knownSection := agentDraftRules[section]
+	if req.Section != nil && !knownSection {
+		writeError(w, http.StatusBadRequest, "invalid_draft_input", "Choose a valid agent section.")
+		return
+	}
 	if req.Goal == "" || len(req.Goal) > 2048 || len(derefStr(req.Notes)) > 8192 {
 		writeError(w, http.StatusBadRequest, "invalid_draft_input", "Enter a goal of up to 2,048 bytes and notes of up to 8,192 bytes.")
 		return
@@ -84,8 +141,13 @@ func (s *Server) DraftAgentInstructions(w http.ResponseWriter, r *http.Request) 
 		Goal  string `json:"goal"`
 		Notes string `json:"notes"`
 	}{req.Goal, derefStr(req.Notes)})
+	prompt := legacyAgentDraftPrompt
+	if knownSection {
+		prompt = "Draft only the agent's " + section + ". " + rule.direction +
+			" Output the draft alone. Keep each point specific. Avoid repeating other sections or inventing tools or permissions."
+	}
 	msgs := []providers.ChatMessage{
-		{Role: "system", Content: "Draft concise, editable instructions for a local work agent based on the supplied goal and notes. Return a JSON object with three nonempty strings: procedures (standing rules), workflow (ordered steps), and error_handling (recovery and escalation). Use Markdown inside each string. Do not make assumptions about available tools or permissions."},
+		{Role: "system", Content: prompt},
 		{Role: "user", Content: string(input)},
 	}
 	client := providers.NewChatClient()
@@ -93,8 +155,17 @@ func (s *Server) DraftAgentInstructions(w http.ResponseWriter, r *http.Request) 
 		client.HTTP.CheckRedirect = func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }
 	}
 	res, err := client.ChatCompletion(ctx, cfg, model, token, msgs, nil)
+	if err == nil && knownSection {
+		body := strings.TrimSpace(res.Message.Content)
+		if completeAgentDraft(res.FinishReason) && rule.accepts(body) {
+			writeJSON(w, http.StatusOK, apigen.AgentDraft{SectionText: &body})
+			return
+		}
+		writeError(w, http.StatusBadGateway, "draft_unavailable", "The model did not return a complete, concise draft. Retry or continue writing manually.")
+		return
+	}
 	var draft apigen.AgentDraft
-	if err != nil || !parseAgentDraft(res.Message.Content, &draft) {
+	if err != nil || !completeAgentDraft(res.FinishReason) || !parseAgentDraft(res.Message.Content, &draft) {
 		writeError(w, http.StatusBadGateway, "draft_unavailable", "The model did not return a usable draft. Retry or continue writing manually.")
 		return
 	}
@@ -114,9 +185,16 @@ func parseAgentDraft(content string, draft *apigen.AgentDraft) bool {
 	if json.Unmarshal([]byte(content), draft) != nil {
 		return false
 	}
-	for _, section := range []*string{&draft.Procedures, &draft.Workflow, &draft.ErrorHandling} {
-		*section = strings.TrimSpace(*section)
-		if *section == "" || len(*section) > 8192 {
+	for _, section := range []struct {
+		body *string
+		rule agentDraftRule
+	}{
+		{&draft.Procedures, agentDraftRules["procedure"]},
+		{&draft.Workflow, agentDraftRules["workflow"]},
+		{&draft.ErrorHandling, agentDraftRules["guardrails"]},
+	} {
+		*section.body = strings.TrimSpace(*section.body)
+		if !section.rule.accepts(*section.body) {
 			return false
 		}
 	}

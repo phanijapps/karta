@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { brand } from '../../shared/brand.generated';
   import { Server } from '@lucide/svelte';
   import Modal from '../../shared/ui/Modal.svelte';
   import {
@@ -371,7 +372,7 @@
           <div class="actions">
             <button class="secondary" disabled={refreshingCatalog} onclick={() => void refreshCatalog()}>{refreshingCatalog ? 'Refreshing…' : 'Refresh catalog'}</button>
           </div>
-          <small class="muted">One request to the catalog, on your click. Karta never fetches it on its own.</small>
+          <small class="muted">One request to the catalog, on your click. {brand.name} never fetches it on its own.</small>
         {:else}
           <small class="muted">Refresh is off: no catalog URL is configured (<code>model_catalog.url</code> in config.yaml).</small>
         {/if}

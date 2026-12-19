@@ -2,6 +2,8 @@ package boot
 
 import (
 	"context"
+	"zbot/daemon/chat"
+	"zbot/engine/einohand/lib/surface"
 
 	"zbot/engine/einohand/lib/compaction"
 	"zbot/engine/einohand/lib/config"
@@ -23,15 +25,20 @@ import (
 
 // engineMountInputs is what the recipe hands the engine's wiring.
 type engineMountInputs struct {
-	cfg          config.Config
-	reg          *registry.Registry
-	provStore    *providers.Store
-	db           *store.Store
-	bus          *eventbus.Bus
-	alayaSys     *alaya.System
-	caps         *domain.CapabilityRegistry
-	wardProvider domain.WardProvider // nil: no wards in this daemon
-	renderKind   func(kind string, inputs sysprompt.Inputs, dynamicOnly bool) (string, error)
+	artifacts        domain.ArtifactPublisher
+	connectorAction  domain.ConnectorActionRunner
+	connectorCatalog domain.ConnectorActionCatalog
+	components       *surface.Catalog
+	cfg              config.Config
+	reg              *registry.Registry
+	provStore        *providers.Store
+	db               *store.Store
+	bus              *eventbus.Bus
+	alayaSys         *alaya.System
+	caps             *domain.CapabilityRegistry
+	wardProvider     domain.WardProvider // nil: no wards in this daemon
+	renderKind       func(kind string, inputs sysprompt.Inputs, dynamicOnly bool) (string, error)
+	pinKind          func(string) (sysprompt.RenderPinned, error)
 	// skillRows is the session's skills (34): the engine's `karta skill list`.
 	skillRows func(sessionID string) []registry.SkillEntry
 	// contextPolicies is the context policy per model (37); nil = the
@@ -60,12 +67,14 @@ type engineKit struct {
 
 	// chatTools (24): the chat exchange's tools — the engine's one command
 	// tool over the guarded set the chat plane computes.
-	chatTools func(typed []domain.Tool, sessionID string) []domain.Tool
+	chatTools func(typed []domain.Tool, sessionID string, host domain.WardHost) []domain.Tool
+	chatCard  func(host domain.WardHost, sessionID string) (domain.Tool, chat.ExchangeCard)
 
 	// dropWard: the session's host forgets its ward on LeaveWard; evictWard:
 	// every host in a ward leaves it on DeleteWard (30 — the session hosts
 	// answer the two routes the eino engine's droppers used to).
-	dropWard, evictWard func(name string)
+	dropWard, evictWard   func(name string)
+	clearAttachmentCopies func(sessionID string)
 
 	// defaultSteps is the step budget a run gets (28): the engine's
 	// default, told to the model.

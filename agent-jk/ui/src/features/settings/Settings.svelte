@@ -1,7 +1,9 @@
 <script lang="ts">
-  import { X, Palette, Server, Plug, ScrollText, SlidersHorizontal } from '@lucide/svelte';
+  import { X, Palette, Server, Volume2, Files, Plug, Shapes, ScrollText, SlidersHorizontal } from '@lucide/svelte';
   import Modal from '../../shared/ui/Modal.svelte';
   import Providers from './Providers.svelte';
+  import Speech from './Speech.svelte';
+ import Artifacts from './Artifacts.svelte';
   import McpServers from './McpServers.svelte';
   import { sections, type Section } from './fixtures';
   import Advanced from './advanced/Advanced.svelte';
@@ -12,7 +14,7 @@
   let { appearance, onclose, initialSection = 'Appearance' }: { appearance: { theme: ThemeId; scheme: SchemeChoice; resolved: Scheme; fontFamily: FontFamily; fontSize: FontSize; reset: () => void }; onclose: () => void; initialSection?: Section } = $props();
   let section = $state<Section>('Appearance');
   $effect(() => { section = initialSection; }); // the app may open Settings on a given section
-  const icons = [Palette, Server, Plug, ScrollText, SlidersHorizontal];
+  const icons = [Palette, Server, Volume2, Files, Plug, Shapes, ScrollText, SlidersHorizontal];
 
 </script>
 
@@ -28,13 +30,23 @@
       </div>
     </nav>
     <section class="settings-content" aria-label={`${section} settings`}>
-      <header><div><h2>{section}</h2><p class="muted">{section === 'Appearance' ? 'Font, text size, theme and color scheme.' : section === 'Providers' ? 'The model providers your workspace is configured to use.' : section === 'MCP' ? 'Give your agents a way to work with your tools.' : section === 'Logging' ? 'Understand what’s happening in your workspace.' : 'Fine-tune the foundations of your workspace.'}</p></div><button class="icon-button" onclick={onclose} aria-label="Close Settings"><X size={20} /></button></header>
+      <header><div><h2>{section}</h2><p class="muted">{section === 'Appearance' ? 'Font, text size, theme and color scheme.' : section === 'Providers' ? 'The model providers your workspace is configured to use.' : section === 'Speech' ? 'Choose a local voice and model for read aloud.' : section === 'Artifacts' ? 'Control artifact publishing and optional previews.' : section === 'MCP' ? 'Give your agents a way to work with your tools.' : section === 'Components' ? 'Browse component types and create reusable agent layouts.' : section === 'Logging' ? 'Understand what’s happening in your workspace.' : 'Fine-tune the foundations of your workspace.'}</p></div><button class="icon-button" onclick={onclose} aria-label="Close Settings"><X size={20} /></button></header>
       {#if section === 'Appearance'}
         <Appearance theme={appearance.theme} scheme={appearance.scheme} resolved={appearance.resolved} fontFamily={appearance.fontFamily} fontSize={appearance.fontSize} onfont={(value) => (appearance.fontFamily = value)} onfontsize={(value) => (appearance.fontSize = value)} ontheme={(t) => (appearance.theme = t)} onscheme={(s) => (appearance.scheme = s)} onreset={appearance.reset} />
       {:else if section === 'Providers'}
         <Providers />
-      {:else if section === 'MCP'}
+      {:else if section === 'Speech'}
+        <Speech />
+      {:else if section === 'Artifacts'}
+ <Artifacts />
+ {:else if section === 'MCP'}
         <McpServers />
+      {:else if section === 'Components'}
+        {#await import('./Components.svelte') then { default: Components }}
+          <Components />
+        {:catch}
+          <p class="muted">The component library could not be displayed.</p>
+        {/await}
       {:else if section === 'Logging'}
         <p class="muted">Logging controls and log export are unavailable in this version.</p>
       {:else if section === 'Advanced'}

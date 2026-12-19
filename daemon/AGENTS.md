@@ -36,6 +36,7 @@ in two phases.
 
 | package | responsibility |
 |---|---|
+| `artifacts` | local publication catalog, immutable revisions, bounded storage, and feature settings |
 | `server` | every contract operation; `apigen` (generated, pinned generator); `Routes`/`tree` with the ward gate |
 | `chat` | the quick-chat conversation over the engine |
 | `scheduler` | cron-scheduled runs |

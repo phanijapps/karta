@@ -66,6 +66,9 @@ func scenarioSessionWardenMarker(ctx context.Context, d *Driver) error {
 	markers := map[string]bool{}
 	for _, s := range list.JSON200.Sessions {
 		markers[s.Id] = s.IsWarden
+		if s.Id == shell.JSON201.Id && (s.Run != nil || s.Status != "created") {
+			return fmt.Errorf("the empty session is not idle: %+v", s)
+		}
 	}
 	if !markers[ward.JSON201.Id] || markers[shell.JSON201.Id] {
 		return fmt.Errorf("the list's markers: warden %v, shell %v", markers[ward.JSON201.Id], markers[shell.JSON201.Id])
@@ -78,13 +81,21 @@ func scenarioSessionWardenMarker(ctx context.Context, d *Driver) error {
 	if err != nil || state.JSON200 == nil || state.JSON200.Session.IsWarden {
 		return fmt.Errorf("state (shell): %w (status %s)", err, status(state.HTTPResponse))
 	}
+	if state.JSON200.CancellableRunId != nil || state.JSON200.Executions != nil {
+		return errors.New("the empty session already has work")
+	}
+	oldRun := "finished-attempt"
+	stale, err := d.Client.CancelSessionWithResponse(ctx, shell.JSON201.Id, &c.CancelSessionParams{RunId: &oldRun}, jsonContentType)
+	if err != nil || stale.JSON409 == nil {
+		return fmt.Errorf("guarded cancel of idle shell: %w (status %s)", err, status(stale.HTTPResponse))
+	}
 	wstate, err := d.Client.GetSessionStateWithResponse(ctx, ward.JSON201.Id)
 	if err != nil || wstate.JSON200 == nil || !wstate.JSON200.Session.IsWarden {
 		return fmt.Errorf("state (warden): %w (status %s)", err, status(wstate.HTTPResponse))
 	}
 	// CancelSession builds its view by hand — the keyed-literal site D-G4
 	// singled out; the real daemon has an engine, so cancel the warden.
-	cancel, err := d.Client.CancelSessionWithResponse(ctx, ward.JSON201.Id, jsonContentType)
+	cancel, err := d.Client.CancelSessionWithResponse(ctx, ward.JSON201.Id, nil, jsonContentType)
 	if err != nil || cancel.JSON200 == nil || !cancel.JSON200.IsWarden {
 		return fmt.Errorf("cancel (warden): %w (status %s, view %+v)", err, status(cancel.HTTPResponse), cancel.JSON200)
 	}

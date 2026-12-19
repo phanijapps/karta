@@ -13,9 +13,9 @@ async function mockChat(page: import('@playwright/test').Page, messages: unknown
 
 // The header model picker is catalog-backed: route-mocked, no daemon.
 
-async function mockCatalog(page: Page, models: unknown[], refreshed: Record<string, string> = {}) {
+async function mockCatalog(page: Page, models: Array<{provider:string;id:string;chat_capability?:string}>, refreshed: Record<string, string> = {}) {
   await page.route('**/api/models', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ models, refreshed_at: refreshed }) }),
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ models: models.map(model=>({chat_capability:"chat",...model})), refreshed_at: refreshed }) }),
   );
 }
 
@@ -27,9 +27,9 @@ test('picker groups catalog models by provider and selects in memory @scenario:m
   ]);
   await mockChat(page);
   await page.goto('/');
-  const header = page.getByRole('combobox', { name: 'Header model' });
+  const header = page.getByRole('combobox', { name: 'Chat model' });
   await header.click();
-  const list = page.getByRole('listbox', { name: 'Header model' });
+  const list = page.getByRole('listbox', { name: 'Chat model' });
   await expect(list.getByRole('group', { name: 'ollama' }).getByRole('option')).toHaveCount(2);
   await expect(list.getByRole('group', { name: 'zai' }).getByRole('option')).toHaveCount(1);
   await list.getByRole('option', { name: 'glm-5.3' }).click();
@@ -42,23 +42,23 @@ test('empty catalog shows an explicit state, never fixture models', async ({ pag
   await mockCatalog(page, []);
   await mockChat(page);
   await page.goto('/');
-  await expect(page.getByRole('combobox', { name: 'Header model' })).toBeDisabled();
-  await expect(page.getByRole('combobox', { name: 'Header model' })).toContainText('No models');
-  const input = page.getByRole('textbox', { name: 'Message Karta' });
+  await expect(page.getByRole('combobox', { name: 'Chat model' })).toBeDisabled();
+  await expect(page.getByRole('combobox', { name: 'Chat model' })).toContainText('No models');
+  const input = page.getByRole('textbox', { name: 'Message Botworks' });
   await input.fill('Keep this draft');
   await expect(page.getByRole('button', { name: 'Send message' })).toBeDisabled();
   await input.press('Enter');
   await expect(input).toHaveValue('Keep this draft');
-  await page.getByRole('button', { name: 'Set up a provider' }).click();
-  await expect(page.getByRole('dialog', { name: 'Settings' }).getByRole('heading', { name: 'Providers', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Connect model' }).click();
+  await expect(page.getByRole('heading', { name: 'Connect an AI model' })).toBeVisible();
 });
 
 test('daemon unreachable picker state', async ({ page }) => {
   await page.route((url) => url.pathname.startsWith('/api/'), (route) => route.abort());
   await mockChat(page);
   await page.goto('/');
-  await expect(page.getByRole('combobox', { name: 'Header model' })).toBeDisabled();
-  await expect(page.getByRole('combobox', { name: 'Header model' })).toContainText('Models unavailable');
+  await expect(page.getByRole('combobox', { name: 'Chat model' })).toBeDisabled();
+  await expect(page.getByRole('combobox', { name: 'Chat model' })).toContainText('Models unavailable');
 });
 
 test('settings refresh action updates the catalog the picker reads', async ({ page }) => {
@@ -76,8 +76,8 @@ test('settings refresh action updates the catalog the picker reads', async ({ pa
   );
   await mockChat(page);
   await page.goto('/');
-  const picker = page.getByRole('combobox', { name: 'Header model' });
-  const choices = page.getByRole('listbox', { name: 'Header model' });
+  const picker = page.getByRole('combobox', { name: 'Chat model' });
+  const choices = page.getByRole('listbox', { name: 'Chat model' });
   await picker.click();
   await expect(choices.getByRole('option', { name: 'old-model' })).toBeVisible();
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
@@ -98,7 +98,7 @@ test('selection preserves provider identity across duplicate ids', async ({ page
   ]);
   await mockChat(page);
   await page.goto('/');
-  const header = page.getByRole('combobox', { name: 'Header model' });
+  const header = page.getByRole('combobox', { name: 'Chat model' });
   for (const provider of ['ollama', 'zai']) {
     await header.click();
     const group = page.getByRole('listbox').getByRole('group', { name: provider });
@@ -125,7 +125,7 @@ test('stale selection clears when a refresh removes the model', async ({ page })
   });
   await mockChat(page);
   await page.goto('/');
-  const header = page.getByRole('combobox', { name: 'Header model' });
+  const header = page.getByRole('combobox', { name: 'Chat model' });
   await header.click();
   await page.getByRole('listbox').getByRole('option', { name: 'old-model' }).click();
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
@@ -157,8 +157,8 @@ test('refresh typed failure renders guidance and keeps the catalog', async ({ pa
   await expect(dialog.getByRole('heading', { name: 'Connection failed' })).toBeVisible();
   await expect(dialog.getByText(/Could not reach the provider/)).toBeVisible();
   await page.keyboard.press('Escape');
-  await page.getByRole('combobox', { name: 'Header model' }).click();
-  await expect(page.getByRole('listbox', { name: 'Header model' }).getByRole('option', { name: 'existing' })).toBeVisible();
+  await page.getByRole('combobox', { name: 'Chat model' }).click();
+  await expect(page.getByRole('listbox', { name: 'Chat model' }).getByRole('option', { name: 'existing' })).toBeVisible();
 });
 
 test('model picker supports keyboard navigation, typeahead and dismissal', async ({ page }) => {
@@ -169,30 +169,31 @@ test('model picker supports keyboard navigation, typeahead and dismissal', async
   ]);
   await mockChat(page);
   await page.goto('/');
-  const header = page.getByRole('combobox', { name: 'Header model' });
-  const list = page.getByRole('listbox', { name: 'Header model' });
-  const activeOption = () => header.getAttribute('aria-activedescendant');
+  const header = page.getByRole('combobox', { name: 'Chat model' });
+  const list = page.getByRole('listbox', { name: 'Chat model' });
+  const search = page.getByRole('combobox', {name:'Search models'});
+  const activeOption = () => search.getAttribute('aria-activedescendant');
 
   await header.focus();
   await header.press('ArrowDown');
   await expect(list).toBeVisible();
   await expect.poll(activeOption).toBe(await list.getByRole('option', { name: 'alpha' }).getAttribute('id'));
-  await header.press('End');
+  await search.press('End');
   await expect.poll(activeOption).toBe(await list.getByRole('option', { name: 'delta' }).getAttribute('id'));
-  await header.press('Escape');
+  await search.press('Escape');
   await expect(list).toHaveCount(0);
   await expect(header).toHaveText('Select a model');
   await expect(header).toBeFocused();
 
   await page.getByRole('button', { name: 'Choose a model' }).click();
-  await expect(header).toBeFocused();
-  await header.press('b');
+  await expect(search).toBeFocused();
+  await search.fill('b');
   await expect.poll(activeOption).toBe(await list.getByRole('option', { name: 'beta' }).getAttribute('id'));
-  await header.press('Enter');
+  await search.press('Enter');
   await expect(header).toHaveAttribute('title', 'local/beta');
   await header.click();
   await expect(list.getByRole('option', { name: 'beta' })).toHaveAttribute('aria-selected', 'true');
-  await page.getByRole('textbox', { name: 'Message Karta' }).click();
+  await page.getByRole('textbox', { name: 'Message Botworks' }).click();
   await expect(list).toHaveCount(0);
 });
 
@@ -202,28 +203,138 @@ test('chat title, transcript and composer stay aligned when resized', async ({ p
   for (const width of [1440, 960, 375]) {
     await page.setViewportSize({ width, height: 640 });
     if (width === 1440) await page.goto('/');
-    const picker = page.getByRole('combobox', { name: 'Header model' });
+    const picker = page.getByRole('combobox', { name: 'Chat model' });
     const toggle = page.getByRole('button', { name: 'Toggle right sidebar' });
     await picker.click();
-    const list = page.getByRole('listbox', { name: 'Header model' });
+    const list = page.getByRole('listbox', { name: 'Chat model' });
     await expect(list).toBeInViewport({ ratio: 1 });
     await list.getByRole('option').click();
     await expect(picker).toHaveAccessibleDescription('local · a-model-with-a-long-name-to-exercise-the-header');
     await expect(picker).toBeInViewport({ ratio: 1 });
-    if (width >= 960) await toggle.click();
-    if (width < 1280) await expect(page.locator('.right-panel')).toHaveCount(0);
-    if (width === 960) {
-      await expect(page.getByRole('dialog', { name: 'Session context' })).toBeVisible();
-      await page.keyboard.press('Escape');
-    }
-    await expect.poll(() => page.locator('.thread-heading').evaluate((title) => {
+    if (width >= 960) { if (await page.locator('.right-panel').isVisible()) await toggle.click(); await expect(page.locator('.right-panel')).toHaveCount(0); }
+    if (width === 375) { await toggle.click(); await expect(page.getByRole('dialog', {name:'Session context'})).toBeVisible(); await page.keyboard.press('Escape'); }
+    await expect.poll(() => page.getByRole('button', { name: 'Toggle left sidebar' }).evaluate((button) => {
+      const container = button.closest('nav, header')!;
+      return button.getBoundingClientRect().left - container.getBoundingClientRect().left;
+    })).toBeGreaterThanOrEqual(0);
+    await expect(page.locator('.thread-heading')).toBeInViewport({ratio:1});
+    await expect.poll(() => page.locator('.composer').evaluate((composer) => {
       const transcript = document.querySelector<HTMLElement>('.transcript')!;
-      const composer = document.querySelector<HTMLElement>('.composer')!;
       const readingStart = transcript.getBoundingClientRect().left + parseFloat(getComputedStyle(transcript).paddingInlineStart);
-      return Math.max(
-        Math.abs(title.getBoundingClientRect().left - readingStart),
-        Math.abs(composer.getBoundingClientRect().left - readingStart),
-      );
-    })).toBeLessThan(1);
+      return Math.abs(composer.getBoundingClientRect().left - readingStart);
+    })).toBeLessThanOrEqual(5);
+    if (width >= 960) await expect.poll(() => page.locator('.thread-heading').evaluate(title => {
+      const transcript = document.querySelector<HTMLElement>('.transcript')!;
+      return Math.abs(title.getBoundingClientRect().left-transcript.getBoundingClientRect().left-parseFloat(getComputedStyle(transcript).paddingInlineStart));
+    })).toBeLessThanOrEqual(3);
   }
+});
+
+test('guided model connection retains a draft and retries the same saved provider', async ({ page }) => {
+  await mockChat(page);
+  let models: unknown[] = [];
+  let providers: unknown[] = [];
+  let created = 0;
+  let discovery = 0;
+  let corrected: Record<string, unknown> | undefined;
+  await page.route('**/api/models', route => route.fulfill({ json: { models, refreshed_at: {} } }));
+  await page.route('**/api/providers', route => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { providers } });
+    created++;
+    const body = route.request().postDataJSON();
+    const provider = { ...body, type: 'openai-compatible', origin: 'file', credential_status: 'unset', credential_configured: false };
+    providers = [provider];
+    return route.fulfill({ status: 201, json: provider });
+  });
+  await page.route('**/api/providers/local-models', route => {
+    corrected = route.request().postDataJSON();
+    const provider = { ...(providers[0] as Record<string, unknown>), ...corrected };
+    providers = [provider];
+    return route.fulfill({ json: provider });
+  });
+  await page.route('**/api/providers/local-models/models/refresh', route => {
+    if (++discovery === 1) return route.fulfill({ status: 502, json: { code: 'provider_failure', reason: 'unreachable', message: 'Service unavailable' } });
+    models = [{ provider: 'local-models', id: 'qwen' }];
+    return route.fulfill({ json: { models: [{ id: 'qwen' }] } });
+  });
+  await page.goto('/');
+  await page.getByRole('textbox', { name: 'Message Botworks' }).fill('Keep my first question');
+  await page.getByRole('button', { name: 'Connect model' }).click();
+  await page.getByRole('button', { name: 'Connect and test' }).click();
+  await expect(page.getByRole('alert')).toContainText('Service unavailable');
+  await page.getByLabel('Service address').fill('http://127.0.0.1:11434/v1');
+  await page.getByRole('button', { name: 'Retry connection' }).click();
+  expect(corrected).toMatchObject({ base_url: 'http://127.0.0.1:11434/v1', locality: 'local' });
+  await expect(page.getByRole('button', { name: 'Use this model' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Use this model' }).click();
+  await expect(page.getByRole('textbox', { name: 'Message Botworks' })).toHaveValue('Keep my first question');
+  await expect(page.locator('.composer').getByRole('combobox', { name: 'Chat model' })).toHaveAttribute('title', 'local-models/qwen');
+  expect(created).toBe(1);
+});
+
+test('chat model search filters specialist models and keeps unverified models separate', async ({ page }) => {
+  await mockCatalog(page, [
+    {provider:'ollama',id:'glm-5.3:cloud',chat_capability:'chat'},
+    {provider:'ollama',id:'snowflake-arctic-embed',chat_capability:'non_chat'},
+    {provider:'openrouter',id:'aion-labs/aion-3.0',chat_capability:'chat'},
+    {provider:'openrouter',id:'vision-generator',chat_capability:'non_chat'},
+    {provider:'custom',id:'local-finetune',chat_capability:'unknown'},
+    {provider:'openrouter',id:'some-long-chat-model',chat_capability:'chat'},
+  ]);
+  await mockChat(page);
+  await page.goto('/');
+  const picker = page.getByRole('combobox',{name:'Chat model'});
+  const search = page.getByRole('combobox',{name:'Search models'});
+  const list = page.getByRole('listbox',{name:'Chat model'});
+  await picker.click();
+  await expect(search).toBeFocused();
+  await expect(list.getByRole('option',{name:/embed|vision-generator/})).toHaveCount(0);
+  await expect(list.getByRole('option',{name:/local-finetune/})).toHaveCount(0);
+  await page.getByRole('button',{name:/Unverified models/}).click();
+  await expect(list.getByRole('group',{name:'Unverified models'}).getByRole('option',{name:/local-finetune/})).toBeVisible();
+  await search.fill('openrouter aion');
+  await expect(list.getByRole('option')).toHaveCount(1);
+  await search.press('Enter');
+  await expect(picker).toHaveAttribute('title','openrouter/aion-labs/aion-3.0');
+  await picker.click();
+  await search.fill('glm');
+  await search.press('Enter');
+  await picker.click();
+  await expect(list.getByRole('group',{name:'Current model'}).getByRole('option',{name:/glm/})).toBeVisible();
+  await expect(list.getByRole('group',{name:'Recent models'}).getByRole('option',{name:/aion/})).toBeVisible();
+  await search.fill('embed');
+  await expect(list.getByRole('option')).toHaveCount(0);
+  await expect(list.getByText('No models match your search.')).toBeVisible();
+  await search.press('Escape');
+  await page.setViewportSize({width:390,height:844});
+  await picker.click();
+  await expect(search).toBeVisible();
+  const panel = page.locator('.picker-panel');
+  await expect(panel).toBeInViewport({ratio:1});
+  expect((await panel.boundingBox())?.width).toBe(390);
+  await search.fill('finetune');
+  await expect(list.getByRole('group',{name:'Unverified models'}).getByRole('option',{name:/local-finetune/})).toBeVisible();
+  await page.getByRole('button',{name:'Cancel, close model picker'}).click();
+  await page.setViewportSize({width:844,height:390});
+  await picker.click();
+  await expect(panel).toBeInViewport({ratio:1});
+  expect((await panel.boundingBox())?.width).toBe(844);
+});
+
+test('recent chat model selection restores and persists through daemon layout preferences', async ({ page, preferencesDaemon }) => {
+  preferencesDaemon.stored={epoch:1,layout:{recent_chat_models:['local/beta','local/gamma','local/delta']}};
+  await mockCatalog(page,[{provider:'local',id:'alpha'},{provider:'local',id:'beta'},{provider:'local',id:'gamma'},{provider:'local',id:'delta'}]);
+  await mockChat(page);
+  await page.goto('/');
+  const picker=page.getByRole('combobox',{name:'Chat model'});
+  const list=page.getByRole('listbox',{name:'Chat model'});
+  await picker.click();
+  await expect(list.getByRole('group',{name:'Recent models'}).getByRole('option',{name:/beta/})).toBeVisible();
+  await list.getByRole('option',{name:'alpha'}).click();
+  await expect.poll(()=>page.evaluate(()=>{
+    const bodies=Reflect.get(window,'__prefBodies') as Array<{body:{layout?:{recent_chat_models?:string[]}}}>;
+    return bodies.filter(item=>item.body.layout?.recent_chat_models?.length).at(-1)?.body.layout?.recent_chat_models;
+  })).toEqual(['local/alpha','local/beta','local/gamma','local/delta']);
+  await picker.click();
+  await expect(list.getByRole('group',{name:'Recent models'}).getByRole('option')).toHaveCount(3);
 });

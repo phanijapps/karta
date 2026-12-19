@@ -91,21 +91,27 @@ func ParseArgs(argsJSON string) (Args, error) {
 }
 
 // DefaultDescription describes the single model-facing `bash` tool.
-const DefaultDescription = "Run a bash command (bash -lc) in the working directory — the active ward's, the agent's folder, or the run's own " +
-	"directory when no ward is entered (`karta ward list` / `karta ward use NAME` to work inside one). Output is " +
-	"bounded and the full text is kept: print what you need (wc -l, head -c 300, a summary), never a whole file. " +
-	"A command may be a script; inside it `karta …` reaches Karta's own capabilities (every call recorded; only " +
-	"what the script prints returns), and `karta help` lists them, `karta help VERB` (or `karta VERB --help`) a verb's arguments. " +
-	"`karta` is Karta's only when it is the FIRST word — `ls | karta …`, `sudo karta`, `$(karta …)` are plain shell. " +
-	"Returns combined " +
-	"stdout+stderr (or the command's result) and an exit status; the process group is killed after timeout_s " +
-	"seconds (default 120). Detached jobs are not supported: a command ends when its process group ends."
+const DefaultDescription = `Run a Bash command or multiline script (bash -lc).
+Combine related operations in one call when the script can make the intermediate decisions.
+Use a separate call when you need to inspect a result before deciding what to do.
+Keep routine output compact. Read a matching SKILL.md in full before following its procedure.
+
+Bash runs in the active ward, the agent's folder, or the run directory.
+When offered, use "karta ward list" to find wards and "karta ward use NAME" to enter one.
+A command starting with the literal word "karta" is handled directly by Karta.
+To call several Karta capabilities together, start with a shell statement such as "set -e" and
+invoke karta inside the script. Each capability call is recorded.
+Use "karta help" for available commands and "karta help VERB" or "karta VERB --help" for arguments.
+When offered, use "karta connector list" to discover the agent’s granted connector actions.
+
+Returns bounded combined stdout and stderr (or the direct command's result) and an exit status.
+The process group is killed after timeout_s seconds (default 120). Detached jobs are unsupported.`
 
 // SchemaJSON is the wire JSON Schema for the `bash` tool.
 const SchemaJSON = `{
   "type": "object",
   "properties": {
-    "command":     {"type": "string", "description": "the command line"},
+    "command":     {"type": "string", "description": "a Bash command or multiline Bash script"},
     "timeout_s":   {"type": "integer", "description": "seconds before the process group is killed (1-300)"},
     "description": {"type": "string", "description": "required: a one-line label for the person, in their language, never the command text"}
   },

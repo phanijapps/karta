@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"zbot/engine/einohand/lib/registry"
+	"zbot/engine/einohand/lib/store"
 	"zbot/engine/einohand/lib/sysprompt"
 	"zbot/zh/domain"
 )
@@ -29,21 +30,18 @@ type RootPrep struct {
 	EnsureWard            func(ctx context.Context, sessionID, ward string) error
 	WardFiles             domain.WardRuntimeFiles
 	RenderKind            func(kind string, inputs sysprompt.Inputs, dynamicOnly bool) (string, error)
-	Recall                func(ctx context.Context, goal string, limit int) (memory, knowledge []string)
+	PinKind               func(string) (sysprompt.RenderPinned, error)
+	Recall                func(ctx context.Context, goal string, limit int) (memory, knowledge []string, err error)
 	MCPServers            func() []sysprompt.MCPServer
 	TitleSession          func(sessionID, title string)
 	PrepareResearchIntent func(sessionID, goal string) (research, owner bool, original string, analysis *domain.IntentAnalysisPayload, err error)
 	AbortResearchStart    func(sessionID, goal string, owner bool)
 }
 
-// retiredPromptInputs are supplied as empty so existing homes whose research
-// kind still mentions retired analyst sections render without error.
-var retiredPromptInputs = []string{"task_analysis", "ward_step"}
-
 // prepareRoot runs optional root-level preparation before resolve/launch,
 // using the single pinned AgentSpec resolved at RunGoal entry so a concurrent
 // hot-reload can never mix old and new agent fields mid-startup.
-func (e *Engine) prepareRoot(ctx context.Context, req *domain.GoalRequest, pinned *registry.AgentSpec) (abort func(), err error) {
+func (e *Engine) prepareRoot(ctx context.Context, req *domain.GoalRequest, pinned *registry.AgentSpec, recall *domain.MemoryRecallContext) (abort func(), err error) {
 	p := e.deps.RunPrep
 	if p == nil {
 		return func() {}, nil
@@ -79,7 +77,13 @@ func (e *Engine) prepareRoot(ctx context.Context, req *domain.GoalRequest, pinne
 		kind = agentSpec.PromptKind
 		dynamicOnly = false
 	}
-	if _, err := p.RenderKind(kind, emptyPromptInputs(), dynamicOnly); err != nil {
+	render, err := p.pinKind(kind)
+	if err != nil {
+		return func() {}, fmt.Errorf("einohand: %w", err)
+	}
+	check := sysprompt.EmptyAgentInputs()
+	sysprompt.AgentInputs(check, agentSpec)
+	if _, err := render(check, dynamicOnly); err != nil {
 		return func() {}, fmt.Errorf("einohand: %w", err)
 	}
 	if err := ctx.Err(); err != nil {
@@ -118,10 +122,8 @@ func (e *Engine) prepareRoot(ctx context.Context, req *domain.GoalRequest, pinne
 			req.ResearchOriginalGoal, req.ResearchOriginalAnalysis = original, analysis
 		}
 	}
-	if p.TitleSession != nil && req.SessionID != "" {
-		if title := slugTitle(firstLine(req.Goal)); title != "" {
-			p.TitleSession(req.SessionID, title)
-		}
+	if !store.HasGuardedGoalSubmission(ctx) {
+		e.titleRoot(*req)
 	}
 	steps := req.MaxSteps
 	if steps <= 0 && hasAgent && agentSpec.MaxSteps > 0 {
@@ -134,8 +136,9 @@ func (e *Engine) prepareRoot(ctx context.Context, req *domain.GoalRequest, pinne
 		steps = DefaultMaxSteps
 	}
 	req.MaxSteps = steps
-	inputs := e.rootPromptInputs(ctx, p, req.SessionID, req.Goal, steps, hasAgent, agentSpec)
-	systemPrompt, err := p.RenderKind(kind, inputs, dynamicOnly)
+	inputs := e.rootPromptInputs(ctx, p, req.SessionID, req.Goal, steps, hasAgent, agentSpec, recall)
+	sysprompt.AgentInputs(inputs, agentSpec)
+	systemPrompt, err := render(inputs, dynamicOnly)
 	if err != nil {
 		abortFn()
 		return func() {}, fmt.Errorf("einohand: %w", err)
@@ -168,8 +171,45 @@ func (e *Engine) prepareRoot(ctx context.Context, req *domain.GoalRequest, pinne
 			}
 		}
 	}
+	if err := sysprompt.ResolveAgentSoul(pinned, render); err != nil {
+		abortFn()
+		return func() {}, err
+	}
 	req.SystemPrompt = systemPrompt
 	return abortFn, nil
+}
+
+func (e *Engine) titleRoot(req domain.GoalRequest) {
+	p := e.deps.RunPrep
+	if p != nil && p.TitleSession != nil && req.SessionID != "" {
+		if title := slugTitle(firstLine(req.Goal)); title != "" {
+			p.TitleSession(req.SessionID, title)
+		}
+	}
+}
+
+func (p *RootPrep) pinKind(kind string) (sysprompt.RenderPinned, error) {
+	if p.PinKind != nil {
+		return p.PinKind(kind)
+	}
+	return func(inputs sysprompt.Inputs, dynamicOnly bool) (string, error) {
+		return p.RenderKind(kind, inputs, dynamicOnly)
+	}, nil
+}
+
+func (e *Engine) inheritAgentSoul(spec *registry.AgentSpec) error {
+	if spec.OperatingInstructions == nil || spec.Soul != "" || e.deps.RunPrep == nil || e.deps.RunPrep.RenderKind == nil {
+		return nil
+	}
+	kind := spec.PromptKind
+	if kind == "" {
+		kind = sysprompt.KindResearch
+	}
+	render, err := e.deps.RunPrep.pinKind(kind)
+	if err != nil {
+		return err
+	}
+	return sysprompt.ResolveAgentSoul(spec, render)
 }
 
 func (e *Engine) bindRootModel(ctx context.Context, p *RootPrep, req *domain.GoalRequest, targetWard string, pinned *registry.AgentSpec) error {
@@ -221,15 +261,38 @@ func (e *Engine) bindRootModel(ctx context.Context, p *RootPrep, req *domain.Goa
 	return nil
 }
 
-func (e *Engine) rootPromptInputs(ctx context.Context, p *RootPrep, sessionID, goal string, steps int, hasAgent bool, spec registry.AgentSpec) sysprompt.Inputs {
-	inputs := emptyPromptInputs()
-	if p.Recall != nil && (!hasAgent || spec.WantMemoryRecall()) {
+func (e *Engine) rootPromptInputs(ctx context.Context, p *RootPrep, sessionID, goal string, steps int, hasAgent bool, spec registry.AgentSpec, recall *domain.MemoryRecallContext) sysprompt.Inputs {
+	inputs := sysprompt.EmptyAgentInputs()
+	switch {
+	case hasAgent && !spec.WantMemoryRecall():
+		recall.Status = "disabled"
+	case p.Recall == nil:
+		recall.Status = "unavailable"
+	default:
+		recall.Status = "omitted"
 		limit := 8
 		if hasAgent {
 			limit = spec.EffectiveMemoryRecallLimit()
 		}
-		mem, kg := p.Recall(ctx, goal, limit)
-		inputs["recall"] = func() (string, error) { return sysprompt.Context(mem, kg), nil }
+		var loaded bool
+		var contextBody string
+		inputs["recall"] = func() (string, error) {
+			if !loaded {
+				loaded = true
+				memory, knowledge, err := p.Recall(ctx, goal, limit)
+				switch {
+				case err != nil:
+					recall.Status = "failed"
+				case len(memory)+len(knowledge) == 0:
+					recall.Status = "empty"
+				default:
+					contextBody = sysprompt.Context(memory, knowledge)
+					recall.Status = "added"
+					recall.MemoryCount, recall.KnowledgeCount = len(memory), len(knowledge)
+				}
+			}
+			return contextBody, nil
+		}
 	}
 	if e.deps.SkillsForSession != nil && (!hasAgent || spec.WantSkills()) {
 		entries := e.deps.SkillsForSession(sessionID)
@@ -252,15 +315,6 @@ func (e *Engine) rootPromptInputs(ctx context.Context, p *RootPrep, sessionID, g
 	}
 	if steps > 0 {
 		inputs["budget"] = func() (string, error) { return fmt.Sprintf("Step budget: %d steps.", steps), nil }
-	}
-	return inputs
-}
-
-func emptyPromptInputs() sysprompt.Inputs {
-	empty := func() (string, error) { return "", nil }
-	inputs := sysprompt.Inputs{"recall": empty, "skills": empty, "mcp": empty, "budget": empty}
-	for _, name := range retiredPromptInputs {
-		inputs[name] = empty
 	}
 	return inputs
 }

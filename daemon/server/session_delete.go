@@ -20,6 +20,8 @@ func (s *Server) DeleteWardSession(w http.ResponseWriter, _ *http.Request, id ap
 		return
 	}
 	defer release()
+	s.speechAdmission.Lock()
+	defer s.speechAdmission.Unlock()
 	err := s.db.DeleteWardSession(id)
 	switch {
 	case errors.Is(err, store.ErrSessionMissing):
@@ -29,6 +31,11 @@ func (s *Server) DeleteWardSession(w http.ResponseWriter, _ *http.Request, id ap
 	case err != nil:
 		writeError(w, http.StatusInternalServerError, "internal", "could not delete session")
 	default:
+		s.clearAttachmentCopies(id)
+		s.detachArtifactSource(id, "")
+		if s.speech != nil {
+			s.speech.CancelSession(id)
+		}
 		if s.wardDropper != nil {
 			s.wardDropper(id)
 		}

@@ -8,6 +8,45 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 /* Hover styling only on hover-capable pointers (a tap would latch it). */
 @media (hover: hover) { button:hover:not(:disabled) { background-color: var(--ds-color-hover); } }
 button, input, select { border-radius: var(--ds-radius-control); }
+/* Workspace tabs use a text label and underline across all themes. */
+[role="tablist"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--ds-space-6);
+}
+[role="tablist"] > [role="tab"] {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-1);
+  min-height: var(--ds-control-standard);
+  position: relative;
+  padding: var(--ds-space-2) 0 calc(var(--ds-space-3) + 2px);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ds-color-muted);
+  font-weight: var(--ds-weight-semibold);
+  text-align: start;
+  transition: color var(--ds-motion-interactive);
+}
+[role="tablist"] > [role="tab"][aria-selected="true"] {
+  color: var(--ds-color-accent-text);
+}
+/* Paint the active underline alone so forced-colors modes keep the shape. */
+[role="tablist"] > [role="tab"][aria-selected="true"]::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  border-block-end: 2px solid currentColor;
+}
+@media (hover: hover) {
+  [role="tablist"] > [role="tab"]:hover:not(:disabled) {
+    background-color: transparent;
+    color: var(--ds-color-accent-text);
+  }
+}
+
 input, select, textarea { color: inherit; background: transparent; }
 input, select { border: 1px solid var(--ds-color-border-strong); padding: var(--ds-space-2) var(--ds-space-3); min-height: var(--ds-control-standard); width: 100%; }
 select option { background: var(--ds-color-surface); }
@@ -79,7 +118,7 @@ svg { flex-shrink: 0; }
 .studio-btn.primary:hover:not(:disabled), .settings-content .primary:hover:not(:disabled) { background: var(--ds-color-primary-hover); }
 .studio-btn.danger, .settings-content .danger { background: transparent; border: 1px solid var(--ds-color-border-strong); color: var(--ds-color-danger-text); }
 .studio-btn.danger:hover:not(:disabled), .settings-content .danger:hover:not(:disabled) { background: var(--ds-color-danger-soft); border-color: transparent; }
-.settings-content .form-error { color: var(--ds-color-danger-text); font-size: var(--ds-font-nav); }
+.settings-content .form-error, .workspace-page .form-error { color: var(--ds-color-danger-text); font-size: var(--ds-font-nav); }
 
 /* Small toggle switch (Open WebUI-style) — the native checkbox stays
    the labeled control; the track is presentational. */

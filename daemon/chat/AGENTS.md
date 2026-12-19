@@ -20,9 +20,13 @@ engine layer generalizes.
   the pipeline, never the knowledge; no `<roster>` since 31 — the one
   tool is the engine's) + the
   daemon-mounted EXTRA
-  tool plane per exchange (`SetExtraTools` — quick chat's ward + MCP
-  tools) + the `## Active Ward` section when the sticky host carries a
+  tool plane per exchange (`SetExchangeTools` — Quick Chat's guarded
+  capabilities and optional card publisher) + the `## Active Ward` section when the sticky host carries a
   ward (`SetActiveWard`).
+- Once a card is staged, the exchange makes one tool-free call for a
+  standalone written answer. The answer, card, attachments and publication
+  event commit together. Raw publish arguments stay out of replay and later
+  model requests.
 - `Service.SendIn` is serialized per service (sendMu); no database
   transaction spans a provider call.
 - `Completer` is the seam over the providers chat client (tests inject

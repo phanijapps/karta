@@ -21,6 +21,8 @@ import (
 // tool calls in a row keeps asking for a seventh even with no tool
 // offered (glm-5.3 did), and the send used to fail there. It rides the
 // leading system message, where every request carries its instructions.
+const stagedCardNote = "The result card is staged. Write the complete standalone answer now in text, including essential findings or caveats."
+
 const finalRoundNote = "Tool rounds for this message are used up: no tool can run now. Answer the person from what you have, in text."
 
 // noToolNow answers the dropped call in the retry's request: a
@@ -29,13 +31,13 @@ const noToolNow = "No tool can run now — answer in text."
 
 // withNote adds the final round's note to a request: the system prompt's
 // last lines, or a leading system message when the request has none.
-func withNote(request []providers.ChatMessage) []providers.ChatMessage {
+func withNote(request []providers.ChatMessage, note string) []providers.ChatMessage {
 	if len(request) > 0 && request[0].Role == "system" {
 		head := request[0]
-		head.Content = strings.TrimSpace(head.Content + "\n\n" + finalRoundNote)
+		head.Content = strings.TrimSpace(head.Content + "\n\n" + note)
 		return append([]providers.ChatMessage{head}, request[1:]...)
 	}
-	return append([]providers.ChatMessage{{Role: "system", Content: finalRoundNote}}, request...)
+	return append([]providers.ChatMessage{{Role: "system", Content: note}}, request...)
 }
 
 // roundsSpentAnswer is the row the person gets when the model still
@@ -45,13 +47,14 @@ const roundsSpentAnswer = "I used up this message's tool rounds without reaching
 
 // answerRow closes the exchange with the model's text (the usage of
 // every call behind it).
-func (s *Service) answerRow(ctx context.Context, sessionID, root, providerName, model string, res providers.ChatResponse, usage providers.ChatUsage, outcome *SendOutcome, fail func(error) SendOutcome) SendOutcome {
-	assistant, err := s.store.CompleteChatExchange(context.WithoutCancel(ctx), store.Message{
+func (s *Service) answerRow(ctx context.Context, sessionID, root, providerName, model string, res providers.ChatResponse, usage providers.ChatUsage, outcome *SendOutcome, fail func(error) SendOutcome, card ExchangeCard) SendOutcome {
+	answer := store.Message{
 		ID: s.idGen(), SessionID: sessionID, ExecutionID: root, Role: "assistant",
 		Content: res.Message.Content, Reasoning: res.Message.Reasoning,
 		Provider: providerName, Model: model,
 		PromptTokens: nullInt(usage.PromptTokens), CompletionTokens: nullInt(usage.CompletionTokens),
-	})
+	}
+	assistant, err := s.saveAnswer(ctx, answer, card)
 	if err != nil {
 		return fail(err)
 	}

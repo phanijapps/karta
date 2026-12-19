@@ -20,7 +20,379 @@ servers:
 # accordingly (see daemon/server/guard.go).
 security: []
 
+tags:
+  - name: connector-worker
+    description: Worker operations served only by the opt-in connector loopback listener.
+
 paths:
+  /api/connectors/v1/self:
+    get:
+      operationId: getConnectorSelf
+      summary: Read the effective worker connection profile
+      tags: [connector-worker]
+      servers: &connectorWorkerServers
+        - url: http://127.0.0.1:{port}
+          variables:
+            port:
+              default: '18787'
+              description: Illustrative port. The operator provisions the dedicated loopback address.
+      security: [{ connectorWorkerBearer: [] }]
+      responses:
+        '200':
+          description: Authenticated connection, negotiated capabilities, and configured limits.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectorWorkerSelf' }
+        '401': { $ref: '#/components/responses/ConnectorWorkerUnauthenticated' }
+        '503':
+          description: unavailable — current registration authority cannot be loaded.
+          content: &connectorWorkerProblem
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/ConnectorWorkerProblem' }
+
+  /api/connectors/v1/manifest:
+    put:
+      operationId: putConnectorManifest
+      summary: Publish the authenticated worker's capabilities
+      tags: [connector-worker]
+      servers: *connectorWorkerServers
+      security: [{ connectorWorkerBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConnectorWorkerManifest' }
+      responses:
+        '200':
+          description: Capabilities declared by the worker and granted by the operator.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectorWorkerCapabilities' }
+        '400':
+          description: invalid_input — malformed or invalid manifest.
+          content: *connectorWorkerProblem
+        '401': { $ref: '#/components/responses/ConnectorWorkerUnauthenticated' }
+        '409':
+          description: unsupported_version — the requested worker protocol major is unsupported.
+          content: *connectorWorkerProblem
+        '413':
+          description: payload_too_large — the manifest exceeds its byte limit.
+          content: *connectorWorkerProblem
+        '415':
+          description: unsupported_media_type — use UTF-8 application/json.
+          content: *connectorWorkerProblem
+        '503':
+          description: unavailable — current registration authority cannot be loaded.
+          content: *connectorWorkerProblem
+
+  /api/connectors/v1/events/{event_id}:
+    parameters:
+      - name: event_id
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/ConnectorWorkerId' }
+    put:
+      operationId: putConnectorEvent
+      summary: Submit a normalized connector event
+      tags: [connector-worker]
+      servers: *connectorWorkerServers
+      security: [{ connectorWorkerBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConnectorWorkerEvent' }
+      responses:
+        '200':
+          description: Receipt for an identical existing event.
+          content: &connectorWorkerReceipt
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectorWorkerReceipt' }
+        '202':
+          description: First durable acceptance with a queued dispatch obligation.
+          content: *connectorWorkerReceipt
+        '400':
+          description: invalid_input for malformed or invalid input.
+          content: *connectorWorkerProblem
+        '401': { $ref: '#/components/responses/ConnectorWorkerUnauthenticated' }
+        '403':
+          description: forbidden or route_not_allowed.
+          content: *connectorWorkerProblem
+        '409':
+          description: idempotency_conflict or ambiguous_route.
+          content: *connectorWorkerProblem
+        '413':
+          description: payload_too_large for an event exceeding its byte limit.
+          content: *connectorWorkerProblem
+        '415':
+          description: unsupported_media_type for input outside the JSON profile.
+          content: *connectorWorkerProblem
+        '429':
+          description: backpressure for exhausted intake or reply capacity.
+          content: *connectorWorkerProblem
+        '503':
+          description: unavailable for temporary authority or ledger failures.
+          content: *connectorWorkerProblem
+    get:
+      operationId: getConnectorEvent
+      summary: Read a connection-scoped event receipt
+      tags: [connector-worker]
+      servers: *connectorWorkerServers
+      security: [{ connectorWorkerBearer: [] }]
+      responses:
+        '200':
+          description: Current receipt.
+          content: *connectorWorkerReceipt
+        '400':
+          description: invalid_input for an invalid event identifier.
+          content: *connectorWorkerProblem
+        '401': { $ref: '#/components/responses/ConnectorWorkerUnauthenticated' }
+        '404':
+          description: not_found for a missing or out-of-scope event.
+          content: *connectorWorkerProblem
+        '503':
+          description: unavailable for temporary authority or ledger failures.
+          content: *connectorWorkerProblem
+
+  /api/connectors/v1/jobs/claim:
+    post:
+      operationId: claimConnectorJob
+      summary: Claim a reply or negotiated read action for execution, or a reply for reconciliation
+      tags:
+      - connector-worker
+      servers: *connectorWorkerServers
+      security:
+      - connectorWorkerBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConnectorWorkerClaim'
+      responses:
+        '200':
+          description: A job and its durable lease.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectorWorkerClaimedJob'
+        '204':
+          description: No eligible work. No claim ID reserved.
+        '400':
+          description: invalid_input for malformed JSON, invalid schema, or invalid route discriminator.
+          content: *connectorWorkerProblem
+        '401':
+          $ref: '#/components/responses/ConnectorWorkerUnauthenticated'
+        '403':
+          description: forbidden for a valid credential missing a required active grant or lease mode.
+          content: *connectorWorkerProblem
+        '409':
+          description: claim_expired or idempotency_conflict.
+          content: *connectorWorkerProblem
+        '413':
+          description: payload_too_large for a request exceeding its admitted byte limit.
+          content: *connectorWorkerProblem
+        '415':
+          description: unsupported_media_type for a request body outside the JSON profile.
+          content: *connectorWorkerProblem
+        '429':
+          description: backpressure for transient intake, claim, or queue pressure.
+          content: *connectorWorkerProblem
+        '503':
+          description: unavailable for a temporary failure to serve the operation.
+          content: *connectorWorkerProblem
+
+  /api/connectors/v1/jobs/{job_id}:
+    parameters:
+    - name: job_id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/ConnectorWorkerId'
+    get:
+      operationId: getConnectorJob
+      summary: Read the current reply job disposition
+      tags:
+      - connector-worker
+      servers: *connectorWorkerServers
+      security:
+      - connectorWorkerBearer: []
+      responses:
+        '200':
+          description: Current job disposition.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectorWorkerJobStatus'
+        '400':
+          description: invalid_input for malformed JSON, invalid schema, or invalid route discriminator.
+          content: *connectorWorkerProblem
+        '401':
+          $ref: '#/components/responses/ConnectorWorkerUnauthenticated'
+        '404':
+          description: not_found for a missing resource or a resource owned by another connection.
+          content: *connectorWorkerProblem
+        '503':
+          description: unavailable for a temporary failure to serve the operation.
+          content: *connectorWorkerProblem
+
+  /api/connectors/v1/jobs/{job_id}/begin:
+    parameters:
+    - name: job_id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/ConnectorWorkerId'
+    post:
+      operationId: beginConnectorJob
+      summary: Acquire one durable authorization to begin a provider call
+      tags:
+      - connector-worker
+      servers: *connectorWorkerServers
+      security:
+      - connectorWorkerBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConnectorWorkerLeaseProof'
+      responses:
+        '200':
+          description: Execution attempt began or a current valid begin acknowledgement was replayed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectorWorkerBeginAck'
+        '400':
+          description: invalid_input for malformed JSON, invalid schema, or invalid route discriminator.
+          content: *connectorWorkerProblem
+        '401':
+          $ref: '#/components/responses/ConnectorWorkerUnauthenticated'
+        '403':
+          description: forbidden for a valid credential missing a required active grant or lease mode.
+          content: *connectorWorkerProblem
+        '404':
+          description: not_found for a missing resource or a resource owned by another connection.
+          content: *connectorWorkerProblem
+        '409':
+          description: stale_lease for a lease that is unrecognized, expired, superseded, or outside the current
+            attempt.
+          content: *connectorWorkerProblem
+        '413':
+          description: payload_too_large for a request exceeding its admitted byte limit.
+          content: *connectorWorkerProblem
+        '415':
+          description: unsupported_media_type for a request body outside the JSON profile.
+          content: *connectorWorkerProblem
+        '503':
+          description: unavailable for a temporary failure to serve the operation.
+          content: *connectorWorkerProblem
+
+  /api/connectors/v1/jobs/{job_id}/result:
+    parameters:
+    - name: job_id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/ConnectorWorkerId'
+    put:
+      operationId: putConnectorJobResult
+      summary: Commit an execution attempt result
+      tags:
+      - connector-worker
+      servers: *connectorWorkerServers
+      security:
+      - connectorWorkerBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConnectorWorkerResult'
+      responses:
+        '200':
+          description: Disposition recorded at commit, including on replay.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectorWorkerJobStatus'
+        '400':
+          description: invalid_input for malformed JSON, invalid schema, or invalid route discriminator.
+          content: *connectorWorkerProblem
+        '401':
+          $ref: '#/components/responses/ConnectorWorkerUnauthenticated'
+        '403':
+          description: forbidden for a valid credential missing a required active grant or lease mode.
+          content: *connectorWorkerProblem
+        '404':
+          description: not_found for a missing resource or a resource owned by another connection.
+          content: *connectorWorkerProblem
+        '409':
+          description: stale_lease or idempotency_conflict.
+          content: *connectorWorkerProblem
+        '413':
+          description: payload_too_large for a request exceeding its admitted byte limit.
+          content: *connectorWorkerProblem
+        '415':
+          description: unsupported_media_type for a request body outside the JSON profile.
+          content: *connectorWorkerProblem
+        '503':
+          description: unavailable for a temporary failure to serve the operation.
+          content: *connectorWorkerProblem
+
+  /api/connectors/v1/jobs/{job_id}/reconciliation:
+    parameters:
+    - name: job_id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/ConnectorWorkerId'
+    put:
+      operationId: putConnectorJobReconciliation
+      summary: Commit an outcome lookup under a reconciliation lease
+      tags:
+      - connector-worker
+      servers: *connectorWorkerServers
+      security:
+      - connectorWorkerBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConnectorWorkerReconciliation'
+      responses:
+        '200':
+          description: Disposition recorded at commit, including on replay.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectorWorkerJobStatus'
+        '400':
+          description: invalid_input for malformed JSON, invalid schema, or invalid route discriminator.
+          content: *connectorWorkerProblem
+        '401':
+          $ref: '#/components/responses/ConnectorWorkerUnauthenticated'
+        '403':
+          description: forbidden for a valid credential missing a required active grant or lease mode.
+          content: *connectorWorkerProblem
+        '404':
+          description: not_found for a missing resource or a resource owned by another connection.
+          content: *connectorWorkerProblem
+        '409':
+          description: stale_lease or idempotency_conflict.
+          content: *connectorWorkerProblem
+        '413':
+          description: payload_too_large for a request exceeding its admitted byte limit.
+          content: *connectorWorkerProblem
+        '415':
+          description: unsupported_media_type for a request body outside the JSON profile.
+          content: *connectorWorkerProblem
+        '503':
+          description: unavailable for a temporary failure to serve the operation.
+          content: *connectorWorkerProblem
+
   /healthz:
     get:
       operationId: getHealth
@@ -28,6 +400,10 @@ paths:
       responses:
         '200':
           description: The daemon is up.
+          headers:
+            X-Karta-Desktop-Proof:
+              description: SHA-256 proof that this daemon was started by the owning desktop session.
+              schema: { type: string }
           content:
             application/json:
               schema:
@@ -524,6 +900,772 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /api/admin/connectors/lifecycle/preview:
+    post:
+      operationId: previewConnectorLifecycle
+      summary: Preview a scoped connector lifecycle operation
+      security: [{ bearerAuth: [] }, { connectorDesktopSession: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConnectorLifecycleInput' }
+      responses:
+        '200':
+          description: Scope, revision, and current blockers for the requested action.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectorLifecyclePreview' }
+        '400': &connectorLifecycleError
+          description: Invalid request, missing or denied operator authority, missing scope, conflict, or unavailable service.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': *connectorLifecycleError
+        '403': *connectorLifecycleError
+        '404': *connectorLifecycleError
+        '415': *connectorLifecycleError
+        '503': *connectorLifecycleError
+  /api/admin/connectors/lifecycle/operations/{operation_id}:
+    parameters:
+      - name: operation_id
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/ConnectorWorkerId' }
+    put:
+      operationId: applyConnectorLifecycle
+      summary: Apply a connector lifecycle preview or resume an existing operation
+      security: [{ bearerAuth: [] }, { connectorDesktopSession: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConnectorLifecycleApply' }
+      responses:
+        '200':
+          description: Recorded local cutoff and current cleanup disposition.
+          content: &connectorLifecycleOperation
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectorLifecycleOperation' }
+        '400': *connectorLifecycleError
+        '401': *connectorLifecycleError
+        '403': *connectorLifecycleError
+        '404': *connectorLifecycleError
+        '409': *connectorLifecycleError
+        '415': *connectorLifecycleError
+        '503': *connectorLifecycleError
+    get:
+      operationId: getConnectorLifecycle
+      summary: Read a recorded operator action and unsettled job IDs
+      security: [{ bearerAuth: [] }, { connectorDesktopSession: [] }]
+      responses:
+        '200':
+          description: Recorded local and provider dispositions.
+          content: *connectorLifecycleOperation
+        '400': *connectorLifecycleError
+        '401': *connectorLifecycleError
+        '403': *connectorLifecycleError
+        '404': *connectorLifecycleError
+        '503': *connectorLifecycleError
+
+
+  /api/admin/connectors/lifecycle/operations/{operation_id}/outcomes/{job_id}:
+    parameters:
+      - name: operation_id
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/ConnectorWorkerId' }
+      - name: job_id
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/ConnectorWorkerId' }
+    put:
+      operationId: settleConnectorLifecycleOutcome
+      summary: Settle a fenced unknown reply from authoritative evidence
+      security: [{ bearerAuth: [] }, { connectorDesktopSession: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConnectorLifecycleEvidence' }
+      responses:
+        '200':
+          description: The recorded operation with a refreshed outcome assessment.
+          content: *connectorLifecycleOperation
+        '400': *connectorLifecycleError
+        '401': *connectorLifecycleError
+        '403': *connectorLifecycleError
+        '404': *connectorLifecycleError
+        '409': *connectorLifecycleError
+        '415': *connectorLifecycleError
+        '503': *connectorLifecycleError
+
+  /api/connectors:
+    get:
+      operationId: listConnectorSummaries
+      summary: List registered connector names and enabled status
+      description: Available to ordinary daemon clients under the existing daemon bind policy. Contains only app-level identity and enabled status. A connector is enabled when at least one connection is enabled under current lifecycle policy.
+      responses:
+        '200':
+          description: Read-only connector summaries.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectorSummaryList' }
+        '503': *connectorLifecycleError
+
+  /api/connectors/mobile-access:
+    post:
+      operationId: requestConnectorMobileAccess
+      summary: Request desktop approval for mobile connector activation
+      responses:
+        '200':
+          description: Pending approval with a browser-only credential and matching public request code.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectorMobileRequest' }
+        '403': *connectorLifecycleError
+        '409': *connectorLifecycleError
+        '503': *connectorLifecycleError
+    get:
+      operationId: getConnectorMobileAccess
+      summary: Read this browser's approval and available activation offers
+      security: [{ connectorMobileSession: [] }]
+      responses:
+        '200':
+          description: Current mobile approval state.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectorMobileView' }
+        '401': *connectorLifecycleError
+        '403': *connectorLifecycleError
+        '503': *connectorLifecycleError
+
+  /api/connectors/mobile-access/{connection_id}/activate:
+    post:
+      operationId: activateConnectorFromMobile
+      summary: Start an installed managed connector after desktop approval
+      security: [{ connectorMobileSession: [] }]
+      parameters:
+        - name: connection_id
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/ConnectorWorkerId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConnectorActivation' }
+      responses:
+        '204': { description: Worker announced its approved actions. }
+        '400': *connectorLifecycleError
+        '401': *connectorLifecycleError
+        '403': *connectorLifecycleError
+        '404': *connectorLifecycleError
+        '415': *connectorLifecycleError
+        '409': *connectorLifecycleError
+        '503': *connectorLifecycleError
+
+  /api/admin/connectors/mobile-access:
+    get:
+      operationId: getConnectorMobileApproval
+      summary: Read pending or approved mobile access on the host device
+      security: [{ bearerAuth: [] }, { connectorDesktopSession: [] }]
+      responses:
+        '200':
+          description: Public request code and state, without the mobile credential.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectorMobileApproval' }
+        '401': *connectorLifecycleError
+        '403': *connectorLifecycleError
+        '503': *connectorLifecycleError
+    put:
+      operationId: decideConnectorMobileApproval
+      summary: Approve or revoke the matching mobile browser's activation access
+      security: [{ bearerAuth: [] }, { connectorDesktopSession: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConnectorMobileDecision' }
+      responses:
+        '200':
+          description: Updated approval status.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectorMobileApproval' }
+        '400': *connectorLifecycleError
+        '401': *connectorLifecycleError
+        '403': *connectorLifecycleError
+        '409': *connectorLifecycleError
+        '503': *connectorLifecycleError
+
+  /api/admin/connectors:
+    get:
+      operationId: listConnectorInventory
+      summary: List redacted registered connector apps and connections
+      security: [{ bearerAuth: [] }, { connectorDesktopSession: [] }]
+      responses:
+        '200':
+          description: Connector registrations and last observed operator and worker status.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectorInventory' }
+        '401': *connectorLifecycleError
+        '403': *connectorLifecycleError
+        '503': *connectorLifecycleError
+
+  /api/admin/connectors/desktop-session:
+    post:
+      operationId: openConnectorDesktopSession
+      summary: Exchange a one-time desktop bootstrap credential
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConnectorDesktopBootstrap' }
+      responses:
+        '200':
+          description: Connector-scoped local desktop session opened.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectorDesktopSession' }
+        '400': *connectorLifecycleError
+        '403': *connectorLifecycleError
+  /api/admin/connectors/packages/review:
+    post:
+      operationId: reviewConnectorPackage
+      summary: Read and stage a connector manifest from an HTTPS Git URL
+      security: [{ bearerAuth: [] }, { connectorDesktopSession: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConnectorPackageSource' }
+      responses:
+        '200':
+          description: Connector manifest and the pinned commit available for approval.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectorPackageReview' }
+        '400': *connectorLifecycleError
+        '401': *connectorLifecycleError
+        '403': *connectorLifecycleError
+        '502': *connectorLifecycleError
+        '503': *connectorLifecycleError
+  /api/admin/connectors/packages/review-zip:
+    post:
+      operationId: reviewConnectorArchive
+      summary: Stage a connector manifest from a locally selected ZIP file
+      security: [{ bearerAuth: [] }, { connectorDesktopSession: [] }]
+      requestBody:
+        required: true
+        content:
+          application/zip:
+            schema: { type: string, format: binary }
+      responses:
+        '200':
+          description: Connector manifest and ZIP SHA-256 digest available for approval.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectorPackageReview' }
+        '400': *connectorLifecycleError
+        '401': *connectorLifecycleError
+        '403': *connectorLifecycleError
+        '413': *connectorLifecycleError
+        '415': *connectorLifecycleError
+        '503': *connectorLifecycleError
+  /api/admin/connectors/packages/{review_id}:
+    parameters:
+      - name: review_id
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/ConnectorWorkerId' }
+    put:
+      operationId: installConnectorPackage
+      summary: Add the reviewed connector package to the local workspace
+      security: [{ bearerAuth: [] }, { connectorDesktopSession: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConnectorPackageApproval' }
+      responses:
+        '200':
+          description: The connector package was installed and registered.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectorPackageReview' }
+        '400': *connectorLifecycleError
+        '401': *connectorLifecycleError
+        '403': *connectorLifecycleError
+        '409': *connectorLifecycleError
+        '503': *connectorLifecycleError
+
+  /api/admin/connectors/connections/{connection_id}/activate:
+    post:
+      operationId: activateConnector
+      summary: Approve and start a managed local read-action connector
+      security: [{ bearerAuth: [] }, { connectorDesktopSession: [] }]
+      parameters:
+        - name: connection_id
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/ConnectorWorkerId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConnectorActivation' }
+      responses:
+        '204': { description: Worker announced its approved actions. }
+        '400': *connectorLifecycleError
+        '401': *connectorLifecycleError
+        '403': *connectorLifecycleError
+        '409': *connectorLifecycleError
+        '503': *connectorLifecycleError
+
+  /api/admin/connectors/connections/{connection_id}/startup-policy:
+    put:
+      operationId: setConnectorStartupPolicy
+      summary: Change the startup policy of an approved managed connection
+      security: [{ bearerAuth: [] }, { connectorDesktopSession: [] }]
+      parameters:
+        - name: connection_id
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/ConnectorWorkerId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConnectorStartupPolicy' }
+      responses:
+        '204': { description: Startup policy saved. }
+        '400': *connectorLifecycleError
+        '401': *connectorLifecycleError
+        '403': *connectorLifecycleError
+        '409': *connectorLifecycleError
+        '503': *connectorLifecycleError
+
+  /api/admin/connectors/connections/{connection_id}/retry:
+    post:
+      operationId: retryConnectorStartup
+      summary: Retry startup of the exact previously approved managed connection
+      security: [{ bearerAuth: [] }, { connectorDesktopSession: [] }]
+      parameters:
+        - name: connection_id
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/ConnectorWorkerId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConnectorResumeRevision' }
+      responses:
+        '204': { description: Startup requested. }
+        '400': *connectorLifecycleError
+        '401': *connectorLifecycleError
+        '403': *connectorLifecycleError
+        '409': *connectorLifecycleError
+        '503': *connectorLifecycleError
+
+  /api/admin/connectors/apps/{app_id}/versions:
+    get:
+      operationId: listConnectorVersions
+      summary: Read current and retained approved package versions
+      security: [{ bearerAuth: [] }, { connectorDesktopSession: [] }]
+      parameters:
+        - name: app_id
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/ConnectorWorkerId' }
+      responses:
+        '200':
+          description: Version maintenance state and current revision for confirmation.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectorVersions' }
+        '401': *connectorLifecycleError
+        '403': *connectorLifecycleError
+        '404': *connectorLifecycleError
+        '503': *connectorLifecycleError
+  /api/admin/connectors/apps/{app_id}/versions/{package_revision}/review:
+    post:
+      operationId: reviewInstalledConnectorVersion
+      summary: Stage a retained integrity-checked package for rollback approval
+      security: [{ bearerAuth: [] }, { connectorDesktopSession: [] }]
+      parameters:
+        - name: app_id
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/ConnectorWorkerId' }
+        - name: package_revision
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConnectorVersionConfirmation' }
+      responses:
+        '200':
+          description: Reviewed retained package; replacement still requires confirmation.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectorPackageReview' }
+        '400': *connectorLifecycleError
+        '401': *connectorLifecycleError
+        '403': *connectorLifecycleError
+        '404': *connectorLifecycleError
+        '409': *connectorLifecycleError
+        '503': *connectorLifecycleError
+  /api/admin/connectors/apps/{app_id}/versions/{package_revision}/remove:
+    put:
+      operationId: removeInactiveConnectorVersion
+      summary: Remove an explicitly confirmed inactive managed package copy
+      security: [{ bearerAuth: [] }, { connectorDesktopSession: [] }]
+      parameters:
+        - name: app_id
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/ConnectorWorkerId' }
+        - name: package_revision
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConnectorVersionConfirmation' }
+      responses:
+        '200':
+          description: Current retained version list after the removal.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectorVersions' }
+        '400': *connectorLifecycleError
+        '401': *connectorLifecycleError
+        '403': *connectorLifecycleError
+        '404': *connectorLifecycleError
+        '409': *connectorLifecycleError
+        '503': *connectorLifecycleError
+  /api/admin/connectors/apps/{app_id}/association:
+    parameters:
+      - name: app_id
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/ConnectorWorkerId' }
+    get:
+      operationId: getConnectorAppAssociation
+      summary: Read the app's account registration revision and available launches
+      security: [{ bearerAuth: [] }, { connectorDesktopSession: [] }]
+      responses:
+        '200':
+          description: App association state.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectorAppAssociation' }
+        '401': *connectorLifecycleError
+        '403': *connectorLifecycleError
+        '404': *connectorLifecycleError
+        '503': *connectorLifecycleError
+    post:
+      operationId: createConnectorConnection
+      summary: Register a disabled account for an existing app and launch
+      security: [{ bearerAuth: [] }, { connectorDesktopSession: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConnectorConnectionRegistration' }
+      responses:
+        '200':
+          description: Updated app association state.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectorAppAssociation' }
+        '400': *connectorLifecycleError
+        '401': *connectorLifecycleError
+        '403': *connectorLifecycleError
+        '404': *connectorLifecycleError
+        '409': *connectorLifecycleError
+        '503': *connectorLifecycleError
+  /api/admin/connectors/connections/{connection_id}/association:
+    parameters:
+      - name: connection_id
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/ConnectorWorkerId' }
+    get:
+      operationId: getConnectorAssociation
+      summary: Read current routes and action grants with revision and edit blockers
+      security: [{ bearerAuth: [] }, { connectorDesktopSession: [] }]
+      responses:
+        '200':
+          description: Connection association state.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectorAssociationView' }
+        '401': *connectorLifecycleError
+        '403': *connectorLifecycleError
+        '404': *connectorLifecycleError
+        '503': *connectorLifecycleError
+    put:
+      operationId: applyConnectorAssociation
+      summary: Apply a reviewed assignment to a stopped drained connection
+      security: [{ bearerAuth: [] }, { connectorDesktopSession: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConnectorAssociationEdit' }
+      responses:
+        '200':
+          description: Updated connection association state.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectorAssociationView' }
+        '400': *connectorLifecycleError
+        '401': *connectorLifecycleError
+        '403': *connectorLifecycleError
+        '404': *connectorLifecycleError
+        '409': *connectorLifecycleError
+        '503': *connectorLifecycleError
+  /api/admin/connectors/connections/{connection_id}/association/preview:
+    post:
+      operationId: previewConnectorAssociation
+      summary: Validate and bind a proposed assignment to current lifecycle state
+      security: [{ bearerAuth: [] }, { connectorDesktopSession: [] }]
+      parameters:
+        - name: connection_id
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/ConnectorWorkerId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConnectorAssociationEdit' }
+      responses:
+        '200':
+          description: Exact validated proposal with a revision for apply.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectorAssociationEdit' }
+        '400': *connectorLifecycleError
+        '401': *connectorLifecycleError
+        '403': *connectorLifecycleError
+        '404': *connectorLifecycleError
+        '409': *connectorLifecycleError
+        '503': *connectorLifecycleError
+  /api/admin/connectors/setup/{scope}/{setup_id}:
+    parameters:
+      - name: scope
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/ConnectorWorkerId' }
+      - name: setup_id
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/ConnectorWorkerId' }
+    get:
+      operationId: getConnectorSetup
+      summary: Read connector setup descriptor and redacted status
+      security: [{ bearerAuth: [] }, { connectorDesktopSession: [] }]
+      responses:
+        '200':
+          description: Scoped operator setup result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectorSetupView' }
+        '400': *connectorLifecycleError
+        '401': *connectorLifecycleError
+        '403': *connectorLifecycleError
+        '404': *connectorLifecycleError
+        '409': *connectorLifecycleError
+        '415': *connectorLifecycleError
+        '502': *connectorLifecycleError
+        '503': *connectorLifecycleError
+    put:
+      operationId: putConnectorSetup
+      summary: Save declared ordinary connector settings
+      security: [{ bearerAuth: [] }, { connectorDesktopSession: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConnectorSetupSettings' }
+      responses:
+        '200':
+          description: Scoped operator setup result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectorSetupView' }
+        '400': *connectorLifecycleError
+        '401': *connectorLifecycleError
+        '403': *connectorLifecycleError
+        '404': *connectorLifecycleError
+        '409': *connectorLifecycleError
+        '415': *connectorLifecycleError
+        '502': *connectorLifecycleError
+        '503': *connectorLifecycleError
+  /api/admin/connectors/setup/{scope}/{setup_id}/secrets/{field}:
+    parameters:
+      - name: scope
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/ConnectorWorkerId' }
+      - name: setup_id
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/ConnectorWorkerId' }
+      - name: field
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/ConnectorWorkerId' }
+    put:
+      operationId: putConnectorSetupSecret
+      summary: Set or clear a declared write-only secret
+      security: [{ bearerAuth: [] }, { connectorDesktopSession: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConnectorSetupSecretInput' }
+      responses:
+        '200':
+          description: Scoped operator setup result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectorSetupView' }
+        '400': *connectorLifecycleError
+        '401': *connectorLifecycleError
+        '403': *connectorLifecycleError
+        '404': *connectorLifecycleError
+        '409': *connectorLifecycleError
+        '415': *connectorLifecycleError
+        '502': *connectorLifecycleError
+        '503': *connectorLifecycleError
+  /api/admin/connectors/setup/connection/{setup_id}/oauth/start:
+    parameters:
+      - name: setup_id
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/ConnectorWorkerId' }
+    post:
+      operationId: startConnectorOAuth
+      summary: Start a synthetic authorization-code flow
+      security: [{ bearerAuth: [] }, { connectorDesktopSession: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConnectorOAuthOptions' }
+      responses:
+        '200':
+          description: Scoped operator setup result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectorOAuthStart' }
+        '400': *connectorLifecycleError
+        '401': *connectorLifecycleError
+        '403': *connectorLifecycleError
+        '404': *connectorLifecycleError
+        '409': *connectorLifecycleError
+        '415': *connectorLifecycleError
+        '502': *connectorLifecycleError
+        '503': *connectorLifecycleError
+  /api/admin/connectors/setup/connection/{setup_id}/oauth/complete:
+    parameters:
+      - name: setup_id
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/ConnectorWorkerId' }
+    post:
+      operationId: completeConnectorOAuth
+      summary: Complete a bound synthetic OAuth callback
+      security: [{ bearerAuth: [] }, { connectorDesktopSession: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConnectorOAuthCompletion' }
+      responses:
+        '200':
+          description: Scoped operator setup result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectorSetupView' }
+        '400': *connectorLifecycleError
+        '401': *connectorLifecycleError
+        '403': *connectorLifecycleError
+        '404': *connectorLifecycleError
+        '409': *connectorLifecycleError
+        '415': *connectorLifecycleError
+        '502': *connectorLifecycleError
+        '503': *connectorLifecycleError
+  /api/admin/connectors/setup/connection/{setup_id}/oauth/refresh:
+    parameters:
+      - name: setup_id
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/ConnectorWorkerId' }
+    post:
+      operationId: refreshConnectorOAuth
+      summary: Refresh a verified synthetic account
+      security: [{ bearerAuth: [] }, { connectorDesktopSession: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConnectorOAuthOptions' }
+      responses:
+        '200':
+          description: Scoped operator setup result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectorSetupView' }
+        '400': *connectorLifecycleError
+        '401': *connectorLifecycleError
+        '403': *connectorLifecycleError
+        '404': *connectorLifecycleError
+        '409': *connectorLifecycleError
+        '415': *connectorLifecycleError
+        '502': *connectorLifecycleError
+        '503': *connectorLifecycleError
+  /api/admin/connectors/setup/connection/{setup_id}/oauth/revoke:
+    parameters:
+      - name: setup_id
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/ConnectorWorkerId' }
+    post:
+      operationId: revokeConnectorOAuth
+      summary: Revoke the local connector account link
+      security: [{ bearerAuth: [] }, { connectorDesktopSession: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConnectorOAuthOptions' }
+      responses:
+        '200':
+          description: Scoped operator setup result.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectorSetupView' }
+        '400': *connectorLifecycleError
+        '401': *connectorLifecycleError
+        '403': *connectorLifecycleError
+        '404': *connectorLifecycleError
+        '409': *connectorLifecycleError
+        '415': *connectorLifecycleError
+        '502': *connectorLifecycleError
+        '503': *connectorLifecycleError
   /api/admin/shutdown:
     post:
       operationId: shutdownDaemon
@@ -787,6 +1929,26 @@ paths:
         '400':
           $ref: '#/components/responses/BadRequest'
 
+  /api/schedules/preview:
+    post:
+      operationId: previewSchedule
+      summary: Preview the next fire of a schedule expression without saving it
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SchedulePreviewRequest'
+      responses:
+        '200':
+          description: Next run computed by the daemon scheduler in its local time.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SchedulePreview'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
   /api/schedules/{name}:
     get:
       operationId: getSchedule
@@ -855,6 +2017,64 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ScheduleDeleted'
+
+  /api/ui/components:
+    get:
+      operationId: listComponentLayouts
+      summary: List reusable layouts and eligible agents
+      tags: [ui]
+      responses:
+        '200':
+          description: Local catalog
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ComponentCatalog'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    post:
+      operationId: mutateComponentLayout
+      summary: Save, publish or retire a reusable layout
+      tags: [ui]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ComponentMutation'
+      responses:
+        '200':
+          description: Updated catalog entry
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ComponentLayoutEntry'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/ui/components/preview:
+    post:
+      operationId: previewComponentLayout
+      summary: Compile a draft with sample values locally
+      tags: [ui]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ComponentPreview'
+      responses:
+        '200':
+          description: Renderable preview
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentSurface'
+        '400':
+          $ref: '#/components/responses/BadRequest'
 
   /api/agents:
     get:
@@ -981,6 +2201,31 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+
+  /api/agents/prompt/preview:
+    post:
+      operationId: previewAgentPrompt
+      tags: [agents]
+      summary: Compile the authored agent prompt without saving or calling a model
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentPromptPreviewRequest'
+      responses:
+        '200':
+          description: Authored prompt and local source labels
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentPromptPreview'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
 
   /api/agents/{name}:
     parameters:
@@ -1803,6 +3048,132 @@ paths:
         '502':
           $ref: '#/components/responses/ProviderFailure'
 
+  /api/chat/surface-images/{messageId}/{blockId}:
+    get:
+      operationId: getSurfaceImage
+      summary: Read the local raster image owned by a saved result card
+      tags: [chat]
+      parameters:
+        - in: path
+          name: messageId
+          required: true
+          schema:
+            type: string
+            pattern: '^msg-[A-Za-z0-9-]{1,64}$'
+        - in: path
+          name: blockId
+          required: true
+          schema:
+            type: string
+            pattern: '^block-[1-8]$'
+      responses:
+        '200':
+          description: Normalized PNG or JPEG saved with the reply
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        '404':
+          description: The saved image does not exist
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/chat/attachment-limits:
+    get:
+      operationId: getChatAttachmentLimits
+      summary: Read chat attachment limits
+      responses:
+        '200':
+          description: Effective attachment limits in bytes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatAttachmentLimits'
+  /api/sessions/{sessionId}/attachments:
+    post:
+      operationId: stageChatAttachment
+      summary: Stage a file for a chat message
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - name: name
+          in: query
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '201':
+          description: Temporary attachment reference scoped to this conversation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatAttachment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          description: The file or pending upload quota exceeded the effective limit.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/sessions/{sessionId}/attachments/{attachmentId}:
+    get:
+      operationId: downloadChatAttachment
+      summary: Download a saved chat attachment
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - name: attachmentId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Saved attachment bytes served as a download.
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/sessions/{sessionId}/attachment-submissions/{submissionId}:
+    get:
+      operationId: getAttachmentSubmission
+      summary: Reconcile an attachment message or steering submission
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - name: submissionId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Current outcome and files associated with the submission.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentSubmission'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/chat/messages:
     get:
       operationId: syncChatMessages
@@ -1887,6 +3258,12 @@ paths:
         '409':
           description: A research run is already live in this session
             (session_busy) — extend it with continue instead.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: The attachments exceed the effective size limits.
           content:
             application/json:
               schema:
@@ -2094,6 +3471,85 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /api/sessions/{sessionId}/goal-submissions/{submissionId}:
+    parameters:
+      - $ref: '#/components/parameters/SessionId'
+      - name: submissionId
+        in: path
+        required: true
+        description: Client-generated identifier scoped to the research session.
+        schema:
+          type: string
+          pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'
+    put:
+      operationId: submitSessionGoal
+      summary: Submit or recover one identified goal in an existing research session
+      description: |
+        The daemon owns accepted work after the client disconnects. Repeating
+        the same submission returns the original run. A reused identifier with
+        changed input or another active run in the session returns a conflict.
+        Only peers on the daemon host's loopback interface may call this operation.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoalSubmissionInput'
+      responses:
+        '200':
+          description: Persisted admission and current outcome.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoalSubmission'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          description: The connection peer is outside loopback.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The session is busy or the submission ID identifies different input.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: The engine refused the submission before admission.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    get:
+      operationId: getGoalSubmission
+      summary: Read an identified goal admission and its persisted outcome
+      description: Only peers on the daemon host's loopback interface may call this operation.
+      responses:
+        '200':
+          description: Persisted admission and current outcome.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoalSubmission'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          description: The connection peer is outside loopback.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
   /api/sessions:
     post:
       operationId: createSession
@@ -2265,6 +3721,13 @@ paths:
       summary: Cancel a session's active run
       parameters:
         - $ref: '#/components/parameters/SessionId'
+        - name: run_id
+          in: query
+          description: If supplied, cancel only this current run attempt.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
       responses:
         '400':
           $ref: '#/components/responses/BadRequest'
@@ -2276,6 +3739,12 @@ paths:
                 $ref: '#/components/schemas/Session'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: The supplied run attempt is no longer cancellable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 
   /api/sessions/{sessionId}/steer:
     post:
@@ -2312,6 +3781,12 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '413':
+          description: The attachments exceed the effective size limits.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 
   /api/sessions/{sessionId}/synthesis-retries:
     post:
@@ -2341,6 +3816,682 @@ paths:
           $ref: '#/components/responses/Conflict'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/sessions/{sessionId}/draft:
+    get:
+      operationId: getSessionDraft
+      summary: Read the locally saved conversation draft
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      responses:
+        '200':
+          description: Current draft (revision zero if no draft exists).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionDraft'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      operationId: putSessionDraft
+      summary: Replace a conversation draft if its revision still matches
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionDraft'
+      responses:
+        '200':
+          description: Saved draft and new revision.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionDraft'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/sessions/{sessionId}/steer/{submissionId}:
+    delete:
+      operationId: withdrawSteering
+      summary: Withdraw an instruction still queued before its model call
+      description: Only a text instruction still in the live engine queue can be withdrawn. An instruction already taken for delivery cannot be withdrawn.
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - name: submissionId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+      responses:
+        '204':
+          description: Instruction withdrawn. The terminal withdrawal is on the Timeline.
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          description: The engine could not record the withdrawal.
+  /api/artifacts/settings:
+    get:
+      operationId: getArtifactSettings
+      summary: Read artifact feature settings
+      responses:
+        '403':
+          description: Artifact feature disabled or operator authorization required
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '200':
+          description: Artifact feature policy
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ArtifactSettings' }
+    put:
+      operationId: putArtifactSettings
+      summary: Update artifact feature settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ArtifactSettings' }
+      responses:
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '200':
+          description: Updated policy
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ArtifactSettings' }
+        '403':
+          description: Local operator required
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /api/artifacts:
+    get:
+      operationId: listArtifacts
+      summary: List published artifacts
+      parameters:
+        - name: session_id
+          in: query
+          schema: { type: string }
+      responses:
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '200':
+          description: Published artifact catalog
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Artifact' }
+        '403':
+          description: Artifacts disabled
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /api/artifacts/{artifactId}:
+    parameters:
+      - name: artifactId
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      operationId: getArtifact
+      summary: Read artifact metadata
+      responses:
+        '403':
+          description: Artifact feature disabled or operator authorization required
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '200':
+          description: Artifact metadata
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Artifact' }
+        '404':
+          description: Artifact unavailable
+    delete:
+      operationId: deleteArtifact
+      summary: Delete an artifact
+      responses:
+        '403':
+          description: Artifact feature disabled or operator authorization required
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '204':
+          description: Artifact removed
+        '404':
+          description: Artifact unavailable
+  /api/artifacts/{artifactId}/publication:
+    put:
+      operationId: setArtifactPublication
+      summary: Update artifact publication
+      parameters:
+        - name: artifactId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [published, revision_id]
+              properties:
+                published: { type: boolean }
+                revision_id: { type: string }
+      responses:
+        '403':
+          description: Artifact feature disabled or operator authorization required
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '200':
+          description: Updated artifact
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Artifact' }
+        '404':
+          description: Artifact unavailable
+  /api/artifacts/{artifactId}/content:
+    get:
+      operationId: getCurrentArtifactContent
+      summary: Resolve current artifact content
+      parameters:
+        - name: artifactId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '403':
+          description: Artifact feature disabled or operator authorization required
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '307':
+          description: Redirect to immutable revision content
+        '404':
+          description: Artifact unavailable
+    head:
+      operationId: headCurrentArtifactContent
+      summary: Resolve current artifact headers
+      parameters:
+        - name: artifactId
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '403':
+          description: Artifact feature disabled or operator authorization required
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '307': {description: Redirect to immutable content}
+        '404': {description: Artifact unavailable}
+  /api/artifacts/{artifactId}/revisions/{revisionId}/content:
+    get:
+      operationId: getArtifactContent
+      summary: Read immutable artifact content
+      parameters:
+        - name: artifactId
+          in: path
+          required: true
+          schema: { type: string }
+        - name: revisionId
+          in: path
+          required: true
+          schema: { type: string }
+        - name: preview
+          in: query
+          schema: { type: boolean }
+      responses:
+        '403':
+          description: Artifact feature disabled or operator authorization required
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '200':
+          description: Original artifact bytes
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '206':
+          description: Partial content
+        '404':
+          description: Artifact unavailable
+    head:
+      operationId: headArtifactContent
+      summary: Read immutable artifact headers
+      parameters:
+        - name: artifactId
+          in: path
+          required: true
+          schema: {type: string}
+        - name: revisionId
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '403':
+          description: Artifact feature disabled or operator authorization required
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '200': {description: Original artifact headers}
+        '404': {description: Artifact unavailable}
+  /api/artifacts/{artifactId}/revisions/{revisionId}/preview:
+    get:
+      operationId: getArtifactOfficePreview
+      summary: Render a local Office document as PDF
+      parameters:
+        - name: artifactId
+          in: path
+          required: true
+          schema: {type: string}
+        - name: revisionId
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: PDF preview
+          content:
+            application/pdf:
+              schema: {type: string, format: binary}
+        '403': {description: Preview disabled}
+        '404': {description: Artifact unavailable}
+        '503': {description: Converter unavailable or busy}
+  /api/artifacts/{artifactId}/revisions/{revisionId}/interactive:
+    post:
+      operationId: startArtifactInteractive
+      summary: Start a network-isolated interactive HTML preview
+      parameters:
+        - name: artifactId
+          in: path
+          required: true
+          schema: {type: string}
+        - name: revisionId
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ArtifactViewport'}
+      responses:
+        '201':
+          description: Interactive preview session
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ArtifactInteractiveSession'}
+        '403': {description: Feature disabled}
+        '404': {description: Artifact unavailable}
+        '503': {description: Renderer unavailable or busy}
+  /api/artifacts/interactive/{interactiveId}:
+    parameters:
+      - name: interactiveId
+        in: path
+        required: true
+        schema: {type: string}
+    get:
+      operationId: getArtifactInteractiveFrame
+      summary: Return current isolated preview frame
+      parameters:
+        - name: X-Artifact-Token
+          in: header
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: PNG frame
+          content:
+            image/png:
+              schema: {type: string, format: binary}
+        '404': {description: Preview unavailable}
+    delete:
+      operationId: closeArtifactInteractive
+      summary: Close isolated preview session
+      parameters:
+        - name: X-Artifact-Token
+          in: header
+          required: true
+          schema: {type: string}
+      responses:
+        '204': {description: Preview closed}
+        '404': {description: Preview unavailable}
+  /api/artifacts/interactive/{interactiveId}/input:
+    post:
+      operationId: inputArtifactInteractive
+      summary: Send pointer or keyboard input to the isolated preview
+      parameters:
+        - name: interactiveId
+          in: path
+          required: true
+          schema: {type: string}
+        - name: X-Artifact-Token
+          in: header
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ArtifactInteractiveInput'}
+      responses:
+        '200':
+          description: Updated PNG frame
+          content:
+            image/png:
+              schema: {type: string, format: binary}
+        '404': {description: Preview unavailable}
+  /api/artifacts/{artifactId}/shares:
+    parameters:
+      - name: artifactId
+        in: path
+        required: true
+        schema: {type: string}
+    get:
+      operationId: listArtifactShares
+      summary: List issued guest links
+      responses:
+        '200':
+          description: Issued links, without their secret tokens
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/ArtifactShare'}
+        '403': {description: Local operator required}
+    post:
+      operationId: createArtifactShare
+      summary: Create one explicitly authorized guest link
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [revision_id, hours]
+              properties:
+                revision_id: {type: string}
+                hours: {type: integer, minimum: 1, maximum: 168}
+      responses:
+        '201':
+          description: Created guest link
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ArtifactShareReceipt'}
+        '403': {description: Local operator or enabled sharing required}
+        '404': {description: Artifact unavailable}
+  /api/artifacts/{artifactId}/shares/{shareId}:
+    delete:
+      operationId: revokeArtifactShare
+      summary: Revoke one guest link
+      parameters:
+        - name: artifactId
+          in: path
+          required: true
+          schema: {type: string}
+        - name: shareId
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '204': {description: Link revoked}
+        '403': {description: Local operator required}
+        '404': {description: Link unavailable}
+  /api/speech/status:
+    get:
+      operationId: getSpeechStatus
+      summary: List local speech profiles and selected default
+      responses:
+        '200':
+          description: Local speech readiness
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpeechStatus'
+  /api/speech/profiles:
+    post:
+      operationId: registerSpeechProfile
+      summary: Register an operator-provided local model profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SpeechProfileRegistration'
+      responses:
+        '200':
+          description: Updated profile catalog
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpeechStatus'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          description: Loopback operator required
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/speech/default:
+    put:
+      operationId: setSpeechDefault
+      summary: Select the default local speech profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SpeechSelection'
+      responses:
+        '200':
+          description: Updated speech selection
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpeechStatus'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          description: Loopback operator required
+  /api/speech/preview:
+    post:
+      operationId: previewSpeech
+      summary: Generate a fixed local voice sample
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SpeechSelection'
+      responses:
+        '202':
+          description: Preview job admitted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpeechJob'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          description: Loopback operator required
+        '429':
+          description: Speech worker busy
+        '503':
+          description: Speech unavailable
+  /api/sessions/{sessionId}/messages/{messageId}/speech:
+    post:
+      operationId: startMessageSpeech
+      summary: Read a saved assistant response aloud
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - name: messageId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SpeechSelection'
+      responses:
+        '202':
+          description: Speech job admitted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpeechJob'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          description: Speech worker busy
+        '503':
+          description: Speech unavailable
+  /api/speech/jobs/{jobId}:
+    parameters:
+      - name: jobId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Speech-Token
+        in: header
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getSpeechJob
+      summary: Read the current generation state
+      responses:
+        '200':
+          description: Speech job state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpeechJob'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      operationId: cancelSpeechJob
+      summary: Cancel and release a speech job
+      responses:
+        '204':
+          description: Job released
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/speech/jobs/{jobId}/segments/{segment}:
+    get:
+      operationId: getSpeechSegment
+      summary: Read one completed speech audio segment
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: segment
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 0
+        - name: X-Speech-Token
+          in: header
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Local WAV audio
+          content:
+            audio/wav:
+              schema:
+                type: string
+                format: binary
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/sessions/{sessionId}/outputs/{messageId}/save:
+    post:
+      operationId: saveSessionOutput
+      summary: Save a stored result card to its conversation's ward
+      description: Explicit user action. Writes a new, immutable JSON file inside the registered ward. A retry of the same result returns its existing path. Existing unrelated files are never overwritten.
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - name: messageId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: Saved ward-relative file path
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [path]
+                properties:
+                  path:
+                    type: string
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          description: Ward storage unavailable.
 
   /api/sessions/{sessionId}/resume:
     post:
@@ -2674,6 +4825,20 @@ paths:
 
 components:
   securitySchemes:
+    connectorDesktopSession:
+      type: apiKey
+      in: header
+      name: X-Karta-Connector-Session
+      description: Connector-only browser authorization for an authenticated local desktop launch.
+    connectorMobileSession:
+      type: apiKey
+      in: header
+      name: X-Karta-Connector-Mobile-Session
+      description: Browser-specific temporary credential issued for desktop-approved activation only.
+    connectorWorkerBearer:
+      type: http
+      scheme: bearer
+      description: Local worker credential scoped to one registered connection and grant generation.
     bearerAuth:
       type: http
       scheme: bearer
@@ -2750,6 +4915,13 @@ components:
         $ref: '#/components/schemas/Id'
 
   responses:
+    ConnectorWorkerUnauthenticated:
+      description: unauthenticated — a valid, current worker credential is required.
+      headers:
+        WWW-Authenticate:
+          required: true
+          schema: { type: string, const: 'Bearer realm="karta-connectors"' }
+      content: *connectorWorkerProblem
     BadRequest:
       description: Invalid request body or parameters.
       content:
@@ -2820,6 +4992,1400 @@ components:
         type: string
         enum: [no-store]
   schemas:
+    ArtifactViewport:
+      type: object
+      required: [width, height]
+      properties:
+        width: {type: integer, minimum: 320, maximum: 1600}
+        height: {type: integer, minimum: 240, maximum: 1200}
+    ArtifactInteractiveSession:
+      type: object
+      required: [id, token, width, height]
+      properties:
+        id: {type: string}
+        token: {type: string}
+        width: {type: integer}
+        height: {type: integer}
+    ArtifactInteractiveInput:
+      type: object
+      required: [kind]
+      properties:
+        kind: {type: string, enum: [click, scroll, key, text]}
+        x: {type: integer}
+        y: {type: integer}
+        delta: {type: integer}
+        key: {type: string}
+        text: {type: string}
+    ArtifactShare:
+      type: object
+      required: [id, revision_id, expires_at]
+      properties:
+        id: {type: string}
+        revision_id: {type: string}
+        expires_at: {type: string}
+    ArtifactShareReceipt:
+      type: object
+      required: [id, url, revision_id, expires_at]
+      properties:
+        id: {type: string}
+        url: {type: string}
+        revision_id: {type: string}
+        expires_at: {type: string}
+    ArtifactReceipt:
+      type: object
+      required: [id, revision_id, viewer_url, content_url]
+      properties:
+        id: {type: string}
+        revision_id: {type: string}
+        viewer_url: {type: string}
+        content_url: {type: string}
+    ArtifactSettings:
+      type: object
+      required: [enabled, rich_previews, interactive_html, external_sharing]
+      properties:
+        enabled: { type: boolean }
+        rich_previews: { type: boolean }
+        interactive_html: { type: boolean }
+        external_sharing: { type: boolean }
+        share_address: { type: string }
+        share_base_url: { type: string }
+        office_available: { type: boolean }
+        interactive_available: { type: boolean }
+    ArtifactRevision:
+      type: object
+      required: [id, filename, mime, size, digest, created_at]
+      properties:
+        id: { type: string }
+        filename: { type: string }
+        mime: { type: string }
+        size: { type: integer, format: int64 }
+        digest: { type: string }
+        created_at: { type: string }
+        share_allowed: { type: boolean, description: Source policy permits explicit guest sharing }
+    Artifact:
+      type: object
+      required: [id, title, session_id, execution_id, agent, ward, current_revision, published, revisions]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        session_id: { type: string }
+        execution_id: { type: string }
+        agent: { type: string }
+        ward: { type: string }
+        current_revision: { type: string }
+        published: { type: boolean }
+        revisions:
+          type: array
+          items: { $ref: '#/components/schemas/ArtifactRevision' }
+    SpeechVoice:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    SpeechProfile:
+      type: object
+      required: [id, name, engine, model, version, voices, ready]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        engine:
+          type: string
+          enum: [sherpa-onnx, piper, local-http]
+        model:
+          type: string
+        version:
+          type: string
+        voices:
+          type: array
+          items:
+            $ref: '#/components/schemas/SpeechVoice'
+        ready:
+          type: boolean
+    SpeechProfileRegistration:
+      type: object
+      required: [id, name, engine, model, version, voices]
+      properties:
+        id:
+          type: string
+          pattern: '^[a-zA-Z0-9_-]{1,80}$'
+        name:
+          type: string
+        engine:
+          type: string
+          enum: [sherpa-onnx, piper, local-http]
+        model:
+          type: string
+        version:
+          type: string
+        directory:
+          type: string
+          description: Relative directory within the local speech model store
+        endpoint:
+          type: string
+          description: Loopback HTTP speech endpoint for the local HTTP adapter
+        voices:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/SpeechVoice'
+    SpeechSelection:
+      type: object
+      required: [profile_id, voice_id, speed]
+      properties:
+        profile_id:
+          type: string
+        voice_id:
+          type: string
+        speed:
+          type: number
+          format: double
+          minimum: 0.5
+          maximum: 2
+    SpeechStatus:
+      type: object
+      required: [profiles]
+      properties:
+        profiles:
+          type: array
+          items:
+            $ref: '#/components/schemas/SpeechProfile'
+        selected:
+          $ref: '#/components/schemas/SpeechSelection'
+    SpeechJob:
+      type: object
+      required: [id, state, ready_segments, total_segments]
+      properties:
+        id:
+          type: string
+        token:
+          type: string
+          description: Capability returned only on creation
+        state:
+          type: string
+          enum: [preparing, generating, completed, failed]
+        ready_segments:
+          type: integer
+        total_segments:
+          type: integer
+        error:
+          type: string
+    ConnectorDesktopBootstrap:
+      type: object
+      additionalProperties: false
+      required: [ticket]
+      properties:
+        ticket: { type: string, writeOnly: true }
+    ConnectorDesktopSession:
+      type: object
+      additionalProperties: false
+      required: [session]
+      properties:
+        session: { type: string, readOnly: true }
+    ConnectorPackageSource:
+      type: object
+      additionalProperties: false
+      required: [git_url]
+      properties:
+        git_url: { type: string, maxLength: 2048 }
+    ConnectorRetainedVersion:
+      type: object
+      required: [source, available]
+      properties:
+        source: { $ref: '#/components/schemas/ConnectorApprovedSource' }
+        available: { type: boolean, description: Recorded package copy exists and may be reviewed. Integrity is checked at review. }
+    ConnectorVersions:
+      type: object
+      required: [revision, retained, can_replace, blockers]
+      properties:
+        revision: { type: string }
+        current_revision: { type: string }
+        retained: { type: array, items: { $ref: '#/components/schemas/ConnectorRetainedVersion' } }
+        can_replace: { type: boolean }
+        blockers: { type: array, items: { type: string } }
+    ConnectorVersionConfirmation:
+      type: object
+      additionalProperties: false
+      required: [revision]
+      properties:
+        revision: { type: string }
+    ConnectorAssociationLaunch:
+      type: object
+      required: [id, approved, detached]
+      properties:
+        id: { $ref: '#/components/schemas/ConnectorWorkerId' }
+        approved: { type: boolean }
+        detached: { type: boolean }
+        latest_operation_id: { $ref: '#/components/schemas/ConnectorWorkerId' }
+    ConnectorAppAssociation:
+      type: object
+      required: [revision, launches, oauth_supported, connection_ids, editable, blockers]
+      properties:
+        revision: { type: string }
+        launches: { type: array, items: { $ref: '#/components/schemas/ConnectorAssociationLaunch' } }
+        oauth_supported: { type: boolean }
+        connection_ids: { type: array, items: { $ref: '#/components/schemas/ConnectorWorkerId' } }
+        editable: { type: boolean }
+        blockers: { type: array, items: { type: string } }
+        paused: { type: boolean }
+        retired: { type: boolean }
+        latest_operation_id: { $ref: '#/components/schemas/ConnectorWorkerId' }
+    ConnectorConnectionRegistration:
+      type: object
+      additionalProperties: false
+      required: [revision, connection_id, launch_id]
+      properties:
+        revision: { type: string }
+        connection_id: { $ref: '#/components/schemas/ConnectorWorkerId' }
+        launch_id: { $ref: '#/components/schemas/ConnectorWorkerId' }
+        provider_account_id: { type: string, maxLength: 256 }
+    ConnectorRouteDraft:
+      type: object
+      additionalProperties: false
+      required: [id, enabled, agent, event_type, match, session_policy, reply_mode]
+      properties:
+        id: { $ref: '#/components/schemas/ConnectorWorkerId' }
+        enabled: { type: boolean }
+        agent: { $ref: '#/components/schemas/ConnectorWorkerId' }
+        event_type: { $ref: '#/components/schemas/ConnectorWorkerEventType' }
+        match: { type: object, additionalProperties: { type: string } }
+        session_policy: { type: string, description: per_origin or per_sender. }
+        reply_mode: { type: string, description: none or same_origin. }
+    ConnectorActionGrantDraft:
+      type: object
+      additionalProperties: false
+      required: [operation, agent, scope]
+      properties:
+        operation: { $ref: '#/components/schemas/ConnectorWorkerActionVersion' }
+        agent: { $ref: '#/components/schemas/ConnectorWorkerId' }
+        scope: { $ref: '#/components/schemas/ConnectorWorkerId' }
+    ConnectorAssociationEdit:
+      type: object
+      additionalProperties: false
+      required: [revision, routes, action_grants]
+      properties:
+        revision: { type: string }
+        routes: { type: array, maxItems: 64, items: { $ref: '#/components/schemas/ConnectorRouteDraft' } }
+        action_grants: { type: array, maxItems: 128, items: { $ref: '#/components/schemas/ConnectorActionGrantDraft' } }
+    ConnectorAssociationView:
+      type: object
+      required: [revision, routes, action_grants, editable, blockers, catalog]
+      properties:
+        revision: { type: string }
+        routes: { type: array, items: { $ref: '#/components/schemas/ConnectorRouteDraft' } }
+        action_grants: { type: array, items: { $ref: '#/components/schemas/ConnectorActionGrantDraft' } }
+        editable: { type: boolean }
+        blockers: { type: array, items: { type: string } }
+        catalog: { $ref: '#/components/schemas/ConnectorCapabilityCatalog' }
+    ConnectorUxGroup:
+      type: object
+      additionalProperties: false
+      required: [id, label, scope]
+      properties:
+        id: { $ref: '#/components/schemas/ConnectorWorkerId' }
+        label: { type: string, maxLength: 120 }
+        scope: { type: string, description: App or connection scope. }
+        description: { type: string, maxLength: 500 }
+    ConnectorUxField:
+      type: object
+      additionalProperties: false
+      properties:
+        description: { type: string, maxLength: 500 }
+        placeholder: { type: string, maxLength: 120 }
+        group_id: { $ref: '#/components/schemas/ConnectorWorkerId' }
+    ConnectorUxStep:
+      type: object
+      additionalProperties: false
+      required: [description]
+      properties:
+        description: { type: string, maxLength: 500 }
+    ConnectorUxExample:
+      type: object
+      additionalProperties: false
+      required: [prompt]
+      properties:
+        prompt: { type: string, maxLength: 500 }
+        input: { type: object, additionalProperties: true }
+    ConnectorUxAction:
+      type: object
+      additionalProperties: false
+      required: [operation, label, description]
+      properties:
+        operation: { $ref: '#/components/schemas/ConnectorWorkerActionVersion' }
+        label: { type: string, maxLength: 120 }
+        description: { type: string, maxLength: 500 }
+        example: { $ref: '#/components/schemas/ConnectorUxExample' }
+    ConnectorUxEvent:
+      type: object
+      additionalProperties: false
+      required: [label, description]
+      properties:
+        label: { type: string, maxLength: 120 }
+        description: { type: string, maxLength: 500 }
+    ConnectorUxMetadata:
+      type: object
+      additionalProperties: false
+      required: [schema_version, summary]
+      properties:
+        schema_version: { type: integer, const: 1 }
+        summary: { type: string, minLength: 1, maxLength: 240 }
+        category: { type: string, enum: [communication, productivity, data, activity, automation, other] }
+        icon: { type: string, enum: [connector, mail, message, calendar, document, database, activity, webhook] }
+        groups: { type: array, maxItems: 16, items: { $ref: '#/components/schemas/ConnectorUxGroup' } }
+        fields: { type: object, maxProperties: 64, additionalProperties: { $ref: '#/components/schemas/ConnectorUxField' } }
+        steps: { type: object, maxProperties: 64, additionalProperties: { $ref: '#/components/schemas/ConnectorUxStep' } }
+        actions: { type: array, maxItems: 32, items: { $ref: '#/components/schemas/ConnectorUxAction' } }
+        events: { type: object, maxProperties: 2, additionalProperties: { $ref: '#/components/schemas/ConnectorUxEvent' } }
+        scope_purposes: { type: object, maxProperties: 32, additionalProperties: { type: string, maxLength: 500 } }
+    ConnectorSetupPresentation:
+      type: object
+      required: [groups, fields, steps, scope_purposes]
+      properties:
+        groups: { type: array, items: { $ref: '#/components/schemas/ConnectorUxGroup' } }
+        fields: { type: object, additionalProperties: { $ref: '#/components/schemas/ConnectorUxField' } }
+        steps: { type: object, additionalProperties: { $ref: '#/components/schemas/ConnectorUxStep' } }
+        scope_purposes: { type: object, additionalProperties: { type: string } }
+    ConnectorDeclaredAction:
+      type: object
+      required: [operation, effect, input_bytes, result_bytes]
+      properties:
+        operation: { $ref: '#/components/schemas/ConnectorWorkerActionVersion' }
+        effect: { type: string, enum: [read, write] }
+        input_bytes: { type: integer }
+        result_bytes: { type: integer }
+    ConnectorCapabilityCatalog:
+      type: object
+      required: [source, actions, event_types, job_kinds]
+      properties:
+        source: { type: string, enum: [reviewed_package, registration] }
+        actions: { type: array, items: { $ref: '#/components/schemas/ConnectorDeclaredAction' } }
+        event_types: { type: array, items: { $ref: '#/components/schemas/ConnectorWorkerEventType' } }
+        job_kinds: { type: array, items: { $ref: '#/components/schemas/ConnectorWorkerJobKind' } }
+    ConnectorApprovedSource:
+      type: object
+      required: [kind, revision]
+      properties:
+        kind: { type: string, enum: [git, zip] }
+        revision: { type: string, pattern: '^(?:[a-f0-9]{40}|[a-f0-9]{64})$' }
+        git_url: { type: string }
+    ConnectorConfigurationStatus:
+      type: string
+      enum: [not_required, complete, incomplete, unknown]
+    ConnectorAvailabilityStatus:
+      type: string
+      enum: [configured, eligible, blocked, unknown]
+    ConnectorAvailabilityReason:
+      type: string
+      enum: [connection_disabled, connection_retired, app_paused, listener_off, worker_unannounced, capability_unnegotiated, authorization_required, scope_not_granted, route_disabled, unknown]
+    ConnectorActivationBlocker:
+      type: string
+      enum: [setup_required, operator_managed, platform_unsupported, listener_unavailable, runtime_unavailable]
+    ConnectorActivationErrorCode:
+      type: string
+      enum: [connector_integrity_failed, connector_activation_blocked, connector_activation_failed, connector_resume_identity_required, invalid_request, unavailable]
+    ConnectorSetupChoice:
+      type: object
+      additionalProperties: false
+      required: [label]
+      description: Exactly one typed value matching the declared field kind is required.
+      properties:
+        label: { type: string, maxLength: 120 }
+        text_value: { type: string, maxLength: 4096 }
+        integer_value: { type: integer, format: int64, minimum: -9007199254740991, maximum: 9007199254740991 }
+    ConnectorFieldValidation:
+      type: object
+      additionalProperties: false
+      properties:
+        min_length: { type: integer, minimum: 1, maximum: 4096 }
+        max_length: { type: integer, minimum: 1, maximum: 4096 }
+        minimum: { type: integer, format: int64, minimum: -9007199254740991, maximum: 9007199254740991 }
+        maximum: { type: integer, format: int64, minimum: -9007199254740991, maximum: 9007199254740991 }
+        choices: { type: array, minItems: 1, maxItems: 64, items: { $ref: '#/components/schemas/ConnectorSetupChoice' } }
+    ConnectorPackageApproval:
+      type: object
+      additionalProperties: false
+      required: [commit]
+      properties:
+        commit:
+          description: The reviewed Git commit or ZIP SHA-256 digest.
+          type: string
+          pattern: '^(?:[a-f0-9]{40}|[a-f0-9]{64})$'
+        activation: { $ref: '#/components/schemas/ConnectorActivation', description: Explicit approval to start an eligible installed worker after registration. }
+        replace_revision: { type: string, description: Explicit expected installed revision for a compatible stopped-package replacement. }
+    ConnectorPackageReview:
+      type: object
+      required: [review_id, id, label, version, commit, runtime, entrypoint, event_types, job_kinds, fields]
+      properties:
+        review_id: { $ref: '#/components/schemas/ConnectorWorkerId' }
+        id: { $ref: '#/components/schemas/ConnectorWorkerId' }
+        label: { type: string }
+        version: { type: string }
+        commit:
+          type: string
+          description: Git commit for a Git source or SHA-256 of the selected ZIP bytes.
+        git_url:
+          type: string
+          description: HTTPS repository URL. Present for Git reviews.
+        runtime: { type: string, enum: [python, node, native] }
+        entrypoint: { type: string }
+        event_types: { type: array, items: { $ref: '#/components/schemas/ConnectorWorkerEventType' } }
+        job_kinds: { type: array, items: { $ref: '#/components/schemas/ConnectorWorkerJobKind' } }
+        fields: { type: array, items: { $ref: '#/components/schemas/ConnectorSetupField' } }
+        activation: { $ref: '#/components/schemas/ConnectorActivationOffer', description: Present when the reviewed package supports managed startup. }
+        activation_result: { type: string, enum: [enabled, failed], description: Present on install when activation was requested. A failure leaves the package installed for recovery. }
+        ux: { $ref: '#/components/schemas/ConnectorUxMetadata' }
+        declared_actions: { type: array, items: { $ref: '#/components/schemas/ConnectorDeclaredAction' } }
+        readme_included: { type: boolean }
+        activation_unavailable_reason: { $ref: '#/components/schemas/ConnectorActivationBlocker' }
+        activation_error_code: { $ref: '#/components/schemas/ConnectorActivationErrorCode' }
+    ConnectorActivation:
+      type: object
+      additionalProperties: false
+      required: [agent, scope]
+      properties:
+        agent: { $ref: '#/components/schemas/ConnectorWorkerId' }
+        scope: { $ref: '#/components/schemas/ConnectorWorkerId' }
+        automatic_start: { type: boolean, description: Explicit local approval for automatic startup of the reviewed package. Omitted or false authorizes the current lifetime only. }
+    ConnectorStartupPolicy:
+      type: object
+      additionalProperties: false
+      required: [revision, automatic_start]
+      properties:
+        revision: { type: string }
+        automatic_start: { type: boolean }
+    ConnectorResumeRevision:
+      type: object
+      additionalProperties: false
+      required: [revision]
+      properties:
+        revision: { type: string }
+    ConnectorResumeStatus:
+      type: object
+      required: [revision, desired_enabled, automatic_start, state, agent, scope]
+      properties:
+        revision: { type: string }
+        desired_enabled: { type: boolean }
+        automatic_start: { type: boolean }
+        state: { type: string, enum: [stopped, starting, ready, stopping, retry_wait, attention_required, temporary, paused] }
+        reason: { type: string }
+        agent: { $ref: '#/components/schemas/ConnectorWorkerId' }
+        scope: { $ref: '#/components/schemas/ConnectorWorkerId' }
+        last_attempt_at: { type: string, format: date-time }
+        next_retry_at: { type: string, format: date-time }
+    ConnectorActivationOffer:
+      type: object
+      required: [runtime, actions, integrity_recorded]
+      properties:
+        runtime: { type: string, enum: [python, node, native] }
+        integrity_recorded: { type: boolean, description: Import recorded a file-tree digest that will be checked before activation. }
+        automatic_start_supported: { type: boolean, description: This host supports verified automatic worker recovery. }
+        actions: { type: array, items: { $ref: '#/components/schemas/ConnectorWorkerActionVersion' } }
+    ConnectorMobileRequest:
+      type: object
+      required: [code, credential]
+      properties:
+        code: { type: string }
+        credential: { type: string }
+    ConnectorMobileApproval:
+      type: object
+      required: [state]
+      properties:
+        state: { type: string, enum: [none, pending, approved] }
+        code: { type: string }
+    ConnectorMobileDecision:
+      type: object
+      additionalProperties: false
+      required: [code, approve]
+      properties:
+        code: { type: string }
+        approve: { type: boolean }
+    ConnectorMobileOffer:
+      type: object
+      required: [id, app_id, enabled, activation]
+      properties:
+        id: { $ref: '#/components/schemas/ConnectorWorkerId' }
+        app_id: { $ref: '#/components/schemas/ConnectorWorkerId' }
+        enabled: { type: boolean }
+        activation: { $ref: '#/components/schemas/ConnectorActivationOffer' }
+    ConnectorMobileView:
+      type: object
+      required: [approval, offers]
+      properties:
+        approval: { $ref: '#/components/schemas/ConnectorMobileApproval' }
+        offers: { type: array, items: { $ref: '#/components/schemas/ConnectorMobileOffer' } }
+    ConnectorSummaryList:
+      type: object
+      required: [apps]
+      properties:
+        apps: { type: array, items: { $ref: '#/components/schemas/ConnectorSummary' } }
+    ConnectorSummary:
+      type: object
+      required: [id, label, enabled]
+      properties:
+        id: { $ref: '#/components/schemas/ConnectorWorkerId' }
+        label: { type: string }
+        enabled: { type: boolean }
+        desired_enabled: { type: boolean, description: Present for a managed single-connection app with saved startup preference. }
+        runtime_state: { type: string, enum: [stopped, starting, ready, stopping, retry_wait, attention_required, temporary, paused] }
+    ConnectorInventory:
+      type: object
+      required: [apps]
+      properties:
+        apps: { type: array, items: { $ref: '#/components/schemas/ConnectorInventoryApp' } }
+    ConnectorInventoryApp:
+      type: object
+      required: [id, label, connections]
+      properties:
+        id: { $ref: '#/components/schemas/ConnectorWorkerId' }
+        label: { type: string }
+        connections: { type: array, items: { $ref: '#/components/schemas/ConnectorInventoryConnection' } }
+        version: { type: string, description: Installed package version when available. }
+        documentation: { type: string, maxLength: 32768, description: Optional installed package README.md as untrusted Markdown; local operator inventory only. }
+        ux: { $ref: '#/components/schemas/ConnectorUxMetadata' }
+        approved_source: { $ref: '#/components/schemas/ConnectorApprovedSource' }
+        source_integrity: { type: string, enum: [verified, legacy, changed, unavailable] }
+        guide_status: { type: string, enum: [available, legacy, missing, changed, unavailable] }
+        catalog: { $ref: '#/components/schemas/ConnectorCapabilityCatalog' }
+        configuration_status: { $ref: '#/components/schemas/ConnectorConfigurationStatus' }
+    ConnectorInventoryConnection:
+      type: object
+      required: [id, enabled, retired, app_paused, worker_status, routes, action_grants, oauth_supported]
+      properties:
+        id: { $ref: '#/components/schemas/ConnectorWorkerId' }
+        enabled: { type: boolean }
+        retired: { type: boolean }
+        app_paused: { type: boolean }
+        oauth_supported: { type: boolean }
+        worker_status: { type: string, enum: [listener_off, disabled, awaiting_announcement, manifest_received] }
+        resume: { $ref: '#/components/schemas/ConnectorResumeStatus' }
+        routes: { type: array, items: { $ref: '#/components/schemas/ConnectorInventoryRoute' } }
+        action_grants: { type: array, items: { $ref: '#/components/schemas/ConnectorInventoryActionGrant' } }
+        latest_operation_id: { $ref: '#/components/schemas/ConnectorWorkerId' }
+        activation: { $ref: '#/components/schemas/ConnectorActivationOffer' }
+        configuration_status: { $ref: '#/components/schemas/ConnectorConfigurationStatus' }
+        authorization: { type: string, enum: [unmanaged, unlinked, linked, expired, reconnect_required, revoked] }
+        event_source: { type: string, enum: [unmanaged, unconfigured] }
+    ConnectorInventoryRoute:
+      type: object
+      required: [id, enabled, agent, event_type, match, session_policy, reply_mode]
+      properties:
+        id: { $ref: '#/components/schemas/ConnectorWorkerId' }
+        enabled: { type: boolean }
+        agent: { type: string }
+        event_type: { $ref: '#/components/schemas/ConnectorWorkerEventType' }
+        match: { type: object, additionalProperties: { type: string } }
+        session_policy: { type: string, enum: [per_origin, per_sender] }
+        reply_mode: { type: string, enum: [none, same_origin] }
+        availability_status: { $ref: '#/components/schemas/ConnectorAvailabilityStatus' }
+        unavailable_reason: { $ref: '#/components/schemas/ConnectorAvailabilityReason' }
+    ConnectorInventoryActionGrant:
+      type: object
+      required: [operation, agent, scope, effective]
+      properties:
+        operation: { $ref: '#/components/schemas/ConnectorWorkerActionVersion' }
+        agent: { type: string }
+        scope: { type: string }
+        effective:
+          type: boolean
+          description: The action version is eligible under the current connection authorization. The execution and resource grant are checked when called.
+
+        availability_status: { $ref: '#/components/schemas/ConnectorAvailabilityStatus' }
+        unavailable_reason: { $ref: '#/components/schemas/ConnectorAvailabilityReason' }
+    ConnectorSetupField:
+      type: object
+      required: [key, label, scope, kind, required]
+      properties:
+        key: { type: string }
+        label: { type: string }
+        scope: { type: string }
+        kind: { type: string }
+        required: { type: boolean }
+        validation: { $ref: '#/components/schemas/ConnectorFieldValidation' }
+    ConnectorSetupStep:
+      type: object
+      required: [key, label, scope, kind]
+      properties:
+        key: { type: string }
+        label: { type: string }
+        scope: { type: string }
+        kind: { type: string }
+    ConnectorSetupSettings:
+      type: object
+      additionalProperties: false
+      required: [values, revision]
+      properties:
+        values: { type: object, additionalProperties: true }
+        revision: { type: string }
+    ConnectorSetupSecretInput:
+      type: object
+      additionalProperties: false
+      required: [value, revision]
+      properties:
+        value: { type: string, writeOnly: true }
+        revision: { type: string }
+    ConnectorSetupView:
+      type: object
+      required: [id, scope, definition_id, setup_version, label, fields, steps, values, secrets, authorization, event_source, granted_scopes, event_types, job_kinds, requested_scopes, revision, event_scope_requirements, job_scope_requirements]
+      properties:
+        id: { type: string }
+        scope: { type: string }
+        definition_id: { type: string }
+        setup_version: { type: integer }
+        label: { type: string }
+        fields: { type: array, items: { $ref: '#/components/schemas/ConnectorSetupField' } }
+        steps: { type: array, items: { $ref: '#/components/schemas/ConnectorSetupStep' } }
+        values: { type: object, additionalProperties: true }
+        secrets: { type: object, additionalProperties: { type: string, enum: [configured, missing] } }
+        authorization: { type: string, enum: [unmanaged, unlinked, linked, expired, reconnect_required, revoked] }
+        event_source: { type: string, enum: [unmanaged, unconfigured] }
+        account_id: { type: string }
+        expires_at: { type: string, format: date-time }
+        oauth_pending_until: { type: string, format: date-time }
+        granted_scopes: { type: array, items: { type: string } }
+        requested_scopes: { type: array, items: { type: string } }
+        revision: { type: string }
+        event_scope_requirements:
+          type: object
+          additionalProperties: { type: array, items: { type: string } }
+        job_scope_requirements:
+          type: object
+          additionalProperties: { type: array, items: { type: string } }
+        event_types: { type: array, items: { $ref: '#/components/schemas/ConnectorWorkerEventType' } }
+        job_kinds: { type: array, items: { $ref: '#/components/schemas/ConnectorWorkerJobKind' } }
+        setup_presentation: { $ref: '#/components/schemas/ConnectorSetupPresentation' }
+        oauth_start_allowed: { type: boolean, description: Current local setup authority permits starting or completing synthetic OAuth. Worker admission remains independently fenced. }
+    ConnectorOAuthOptions:
+      type: object
+      additionalProperties: false
+      maxProperties: 0
+    ConnectorOAuthStart:
+      type: object
+      required: [authorization_url, expires_at]
+      properties:
+        authorization_url: { type: string }
+        expires_at: { type: string, format: date-time }
+    ConnectorOAuthCompletion:
+      type: object
+      additionalProperties: false
+      required: [redirect_url]
+      properties:
+        redirect_url: { type: string, writeOnly: true }
+    ConnectorLifecycleAction:
+      type: string
+      enum: [disable, enable, disconnect, remove_app, uninstall, purge]
+    ConnectorLifecycleScope:
+      type: string
+      enum: [connection, app, launch]
+    ConnectorLifecycleInput:
+      type: object
+      additionalProperties: false
+      required: [action, scope, target_id]
+      properties:
+        action: { $ref: '#/components/schemas/ConnectorLifecycleAction' }
+        scope: { $ref: '#/components/schemas/ConnectorLifecycleScope' }
+        target_id: { $ref: '#/components/schemas/ConnectorWorkerId' }
+        hard_revoke:
+          type: boolean
+          description: Refuse all subsequent reports and end begun leases immediately.
+        provider_cleanup:
+          type: boolean
+          description: Approve cleanup of eligible operator-declared provider resources.
+    ConnectorLifecycleApply:
+      type: object
+      additionalProperties: false
+      required: [input, revision]
+      properties:
+        input: { $ref: '#/components/schemas/ConnectorLifecycleInput' }
+        revision: { type: string, pattern: '^[a-f0-9]{64}$' }
+    ConnectorLifecycleImpact:
+      type: object
+      required: [connection_id, app_id, launch_id, generation, routes, events, pending_events, pending_jobs, begun_jobs, unknown_jobs, unknown_attempts]
+      properties:
+        connection_id: { $ref: '#/components/schemas/ConnectorWorkerId' }
+        app_id: { $ref: '#/components/schemas/ConnectorWorkerId' }
+        launch_id: { $ref: '#/components/schemas/ConnectorWorkerId' }
+        generation: { type: integer }
+        routes: { type: array, items: { $ref: '#/components/schemas/ConnectorWorkerId' } }
+        events: { type: integer }
+        pending_events: { type: integer }
+        pending_jobs: { type: integer }
+        begun_jobs: { type: integer }
+        unknown_jobs: { type: array, items: { $ref: '#/components/schemas/ConnectorWorkerId' } }
+        unknown_attempts:
+          type: array
+          items: { $ref: '#/components/schemas/ConnectorLifecycleUnknownAttempt' }
+        drain_until: { type: string, format: date-time }
+    ConnectorLifecycleUnknownAttempt:
+      type: object
+      required: [job_id, execution_attempt]
+      properties:
+        job_id: { $ref: '#/components/schemas/ConnectorWorkerId' }
+        execution_attempt: { type: integer, minimum: 1 }
+    ConnectorLifecycleCleanup:
+      type: object
+      required: [scope, owner_id, resource_id, status]
+      properties:
+        scope: { $ref: '#/components/schemas/ConnectorLifecycleScope' }
+        owner_id: { $ref: '#/components/schemas/ConnectorWorkerId' }
+        resource_id: { $ref: '#/components/schemas/ConnectorWorkerId' }
+        status:
+          type: string
+          enum: [not_requested, shared_retained, cleanup_pending, manual_cleanup_required, completed]
+    ConnectorLifecyclePreview:
+      type: object
+      required: [input, revision, affected, cleanup, blockers, managed_files]
+      properties:
+        input: { $ref: '#/components/schemas/ConnectorLifecycleInput' }
+        revision: { type: string }
+        affected: { type: array, items: { $ref: '#/components/schemas/ConnectorLifecycleImpact' } }
+        cleanup: { type: array, items: { $ref: '#/components/schemas/ConnectorLifecycleCleanup' } }
+        blockers: { type: array, items: { type: string } }
+        managed_files: { type: array, items: { type: string } }
+    ConnectorLifecycleEvidence:
+      type: object
+      additionalProperties: false
+      required: [outcome, evidence_ref]
+      properties:
+        outcome: { type: string, enum: [confirmed_succeeded, confirmed_unsent] }
+        evidence_ref: { $ref: '#/components/schemas/ConnectorWorkerProviderId' }
+        provider_receipt_id: { $ref: '#/components/schemas/ConnectorWorkerProviderId' }
+    ConnectorLifecycleOperation:
+      type: object
+      required: [operation_id, local_status, applied_at, preview, affected, cleanup]
+      properties:
+        operation_id: { $ref: '#/components/schemas/ConnectorWorkerId' }
+        local_status: { type: string, enum: [applied] }
+        applied_at: { type: string, format: date-time }
+        preview: { $ref: '#/components/schemas/ConnectorLifecyclePreview' }
+        affected: { type: array, items: { $ref: '#/components/schemas/ConnectorLifecycleImpact' } }
+        cleanup: { type: array, items: { $ref: '#/components/schemas/ConnectorLifecycleCleanup' } }
+
+    ConnectorWorkerId:
+      type: string
+      minLength: 1
+      maxLength: 128
+      pattern: '^[A-Za-z0-9][A-Za-z0-9._-]*(?![\s\S])'
+
+    ConnectorWorkerEventType:
+      type: string
+      enum: [message.received, resource.changed]
+
+    ConnectorWorkerJobKind:
+      type: string
+      enum: [reply, action]
+
+    ConnectorWorkerActionVersion:
+      type: object
+      additionalProperties: false
+      required: [name, version]
+      properties:
+        name: { $ref: '#/components/schemas/ConnectorWorkerId' }
+        version: { type: integer, minimum: 1, maximum: 2147483647 }
+
+    ConnectorWorkerCapabilities:
+      type: object
+      required: [event_types, job_kinds]
+      properties:
+        event_types: &connectorWorkerEventTypes
+          type: array
+          maxItems: 2
+          uniqueItems: true
+          items: { $ref: '#/components/schemas/ConnectorWorkerEventType' }
+        job_kinds: &connectorWorkerJobKinds
+          type: array
+          maxItems: 2
+          uniqueItems: true
+          items: { $ref: '#/components/schemas/ConnectorWorkerJobKind' }
+        actions: &connectorWorkerActions
+          type: array
+          minItems: 1
+          maxItems: 32
+          uniqueItems: true
+          items: { $ref: '#/components/schemas/ConnectorWorkerActionVersion' }
+
+    ConnectorWorkerManifest:
+      type: object
+      additionalProperties: false
+      required: [protocol_version, event_types, job_kinds]
+      properties:
+        protocol_version: &connectorWorkerPositiveInt { type: integer, minimum: 1, maximum: 2147483647 }
+        event_types: *connectorWorkerEventTypes
+        job_kinds: *connectorWorkerJobKinds
+        actions: *connectorWorkerActions
+
+    ConnectorWorkerLimits:
+      type: object
+      required: [event_bytes, reply_bytes, pending_events, pending_jobs, lease_seconds, drain_seconds, retention_seconds, max_execute_attempts]
+      properties:
+        event_bytes: *connectorWorkerPositiveInt
+        reply_bytes: *connectorWorkerPositiveInt
+        pending_events: *connectorWorkerPositiveInt
+        pending_jobs: *connectorWorkerPositiveInt
+        lease_seconds: *connectorWorkerPositiveInt
+        drain_seconds: *connectorWorkerPositiveInt
+        retention_seconds: *connectorWorkerPositiveInt
+        max_execute_attempts: *connectorWorkerPositiveInt
+
+    ConnectorWorkerSelf:
+      type: object
+      required: [connection_id, protocol_version, capabilities, limits]
+      properties:
+        connection_id: { $ref: '#/components/schemas/ConnectorWorkerId' }
+        protocol_version: { type: integer, const: 1 }
+        capabilities: { $ref: '#/components/schemas/ConnectorWorkerCapabilities' }
+        limits: { $ref: '#/components/schemas/ConnectorWorkerLimits' }
+
+    ConnectorWorkerProviderId:
+      type: string
+      minLength: 1
+      maxLength: 256
+    ConnectorWorkerText:
+      type: string
+      minLength: 1
+      maxLength: 65536
+      pattern: '[^\u0009-\u000d\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]'
+    ConnectorWorkerMessageEvent:
+      type: object
+      properties:
+        type:
+          const: message.received
+        source:
+          type: object
+          properties:
+            scope_id:
+              $ref: '#/components/schemas/ConnectorWorkerProviderId'
+            conversation_id:
+              $ref: '#/components/schemas/ConnectorWorkerProviderId'
+            thread_id:
+              $ref: '#/components/schemas/ConnectorWorkerProviderId'
+            sender_id:
+              $ref: '#/components/schemas/ConnectorWorkerProviderId'
+          required:
+          - conversation_id
+          additionalProperties: false
+        data:
+          type: object
+          properties:
+            message_id:
+              $ref: '#/components/schemas/ConnectorWorkerProviderId'
+            text:
+              $ref: '#/components/schemas/ConnectorWorkerText'
+          required:
+          - message_id
+          - text
+          additionalProperties: false
+      required:
+      - type
+      - source
+      - data
+      additionalProperties: false
+    ConnectorWorkerResourceEvent:
+      type: object
+      properties:
+        type:
+          const: resource.changed
+        source:
+          type: object
+          properties:
+            scope_id:
+              $ref: '#/components/schemas/ConnectorWorkerProviderId'
+          additionalProperties: false
+        data:
+          type: object
+          properties:
+            resource:
+              type: object
+              properties:
+                kind:
+                  $ref: '#/components/schemas/ConnectorWorkerId'
+                id:
+                  $ref: '#/components/schemas/ConnectorWorkerProviderId'
+              required:
+              - kind
+              - id
+              additionalProperties: false
+            change:
+              type: string
+              enum:
+              - created
+              - updated
+              - deleted
+          required:
+          - resource
+          - change
+          additionalProperties: false
+      required:
+      - type
+      - source
+      - data
+      additionalProperties: false
+    ConnectorWorkerEvent:
+      oneOf:
+      - $ref: '#/components/schemas/ConnectorWorkerMessageEvent'
+      - $ref: '#/components/schemas/ConnectorWorkerResourceEvent'
+    ConnectorWorkerReceipt:
+      type: object
+      description: Current dispatch state for this connection-scoped event.
+      properties:
+        event_id:
+          $ref: '#/components/schemas/ConnectorWorkerId'
+        status:
+          type: string
+          enum:
+          - queued
+          - running
+          - completed
+          - failed
+          - interrupted
+          - cancelled
+          - ignored
+        run_id:
+          $ref: '#/components/schemas/ConnectorWorkerId'
+          description: The original keyed agent attempt, present once known after admission.
+        job_id:
+          $ref: '#/components/schemas/ConnectorWorkerId'
+        error_code:
+          $ref: '#/components/schemas/ConnectorWorkerId'
+          description: A stable disposition code when work cannot proceed or a run ends unsuccessfully.
+      required:
+      - event_id
+      - status
+      additionalProperties: true
+      allOf:
+      - if:
+          properties:
+            status:
+              type: string
+              enum:
+              - running
+              - completed
+              - interrupted
+          required:
+          - status
+        then:
+          type: object
+          properties:
+            run_id: true
+          required:
+          - run_id
+      - if:
+          properties:
+            status:
+              type: string
+              enum:
+              - queued
+              - ignored
+          required:
+          - status
+        then:
+          type: object
+          properties:
+            run_id: false
+      - if:
+          properties:
+            status:
+              type: string
+              enum:
+              - queued
+              - running
+              - failed
+              - interrupted
+              - cancelled
+              - ignored
+          required:
+          - status
+        then:
+          type: object
+          properties:
+            job_id: false
+
+    ConnectorWorkerClaim:
+      type: object
+      properties:
+        claim_id:
+          $ref: '#/components/schemas/ConnectorWorkerId'
+        mode:
+          $ref: '#/components/schemas/ConnectorWorkerLeaseMode'
+      required:
+      - claim_id
+      - mode
+      additionalProperties: false
+    ConnectorWorkerClaimedJob:
+      type: object
+      properties:
+        execution_attempt:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+          description: The original execute attempt for synthetic reconciliation evidence.
+        job_id:
+          $ref: '#/components/schemas/ConnectorWorkerId'
+        kind:
+          $ref: '#/components/schemas/ConnectorWorkerJobKind'
+        idempotency_key:
+          $ref: '#/components/schemas/ConnectorWorkerId'
+        origin_event_id:
+          allOf:
+          - $ref: '#/components/schemas/ConnectorWorkerId'
+        invocation_id:
+          $ref: '#/components/schemas/ConnectorWorkerId'
+        payload:
+          type: object
+          properties:
+            target:
+              $ref: '#/components/schemas/ConnectorWorkerReplyTarget'
+            text:
+              allOf:
+              - $ref: '#/components/schemas/ConnectorWorkerText'
+            action:
+              $ref: '#/components/schemas/ConnectorWorkerActionPayload'
+          additionalProperties: true
+        lease:
+          $ref: '#/components/schemas/ConnectorWorkerLease'
+      required:
+      - job_id
+      - kind
+      - idempotency_key
+      - payload
+      - lease
+      additionalProperties: true
+      allOf:
+      - if:
+          properties:
+            kind: { const: action }
+        then:
+          required: [invocation_id]
+          properties:
+            origin_event_id: false
+            execution_attempt: false
+            payload:
+              required: [action]
+              properties:
+                target: false
+                text: false
+        else:
+          required: [origin_event_id]
+          properties:
+            invocation_id: false
+            payload:
+              required: [target, text]
+              properties:
+                action: false
+    ConnectorWorkerActionPayload:
+      type: object
+      additionalProperties: false
+      required: [operation, scope, input, deadline]
+      properties:
+        operation: { $ref: '#/components/schemas/ConnectorWorkerActionVersion' }
+        scope: { $ref: '#/components/schemas/ConnectorWorkerProviderId' }
+        input: { $ref: '#/components/schemas/ConnectorWorkerActionData' }
+        deadline: { $ref: '#/components/schemas/ConnectorWorkerTimestamp' }
+    ConnectorWorkerActionData:
+      type: object
+      additionalProperties: true
+      description: JSON object validated by the daemon against the registered schema and byte limit.
+      x-go-type: json.RawMessage
+    ConnectorWorkerLease:
+      type: object
+      properties:
+        lease_token:
+          type: string
+          minLength: 1
+          maxLength: 256
+          not:
+            pattern: '[^A-Za-z0-9_-]'
+        attempt:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        mode:
+          $ref: '#/components/schemas/ConnectorWorkerLeaseMode'
+        lease_expires_at:
+          $ref: '#/components/schemas/ConnectorWorkerTimestamp'
+      required:
+      - lease_token
+      - attempt
+      - mode
+      - lease_expires_at
+      additionalProperties: true
+    ConnectorWorkerLeaseMode:
+      type: string
+      enum:
+      - execute
+      - reconcile
+    ConnectorWorkerLeaseProof:
+      type: object
+      properties:
+        lease_token:
+          type: string
+          minLength: 1
+          maxLength: 256
+          not:
+            pattern: '[^A-Za-z0-9_-]'
+        attempt:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+      required:
+      - lease_token
+      - attempt
+      additionalProperties: false
+    ConnectorWorkerBeginAck:
+      type: object
+      properties:
+        job_id:
+          $ref: '#/components/schemas/ConnectorWorkerId'
+        attempt:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        status:
+          const: begun
+      required:
+      - job_id
+      - attempt
+      - status
+      additionalProperties: true
+    ConnectorWorkerJobStatus:
+      type: object
+      properties:
+        job_id:
+          $ref: '#/components/schemas/ConnectorWorkerId'
+        origin_event_id:
+          allOf:
+          - $ref: '#/components/schemas/ConnectorWorkerId'
+        invocation_id:
+          $ref: '#/components/schemas/ConnectorWorkerId'
+        error_code:
+          $ref: '#/components/schemas/ConnectorWorkerId'
+        kind:
+          $ref: '#/components/schemas/ConnectorWorkerJobKind'
+        status:
+          type: string
+          enum:
+          - queued
+          - leased
+          - begun
+          - succeeded
+          - failed
+          - unknown
+          - cancelled
+        provider_receipt_id:
+          $ref: '#/components/schemas/ConnectorWorkerProviderId'
+      required:
+      - job_id
+      - kind
+      - status
+      additionalProperties: true
+      allOf:
+      - if:
+          properties:
+            kind: { const: action }
+        then:
+          required: [invocation_id]
+          properties:
+            origin_event_id: false
+            provider_receipt_id: false
+        else:
+          required: [origin_event_id]
+          properties:
+            invocation_id: false
+            error_code: false
+      - if:
+          properties:
+            status:
+              type: string
+              enum:
+              - queued
+              - leased
+              - begun
+              - failed
+              - unknown
+              - cancelled
+          required:
+          - status
+        then:
+          type: object
+          properties:
+            provider_receipt_id: false
+    ConnectorWorkerReplyTarget:
+      type: object
+      properties:
+        scope_id:
+          $ref: '#/components/schemas/ConnectorWorkerProviderId'
+        conversation_id:
+          $ref: '#/components/schemas/ConnectorWorkerProviderId'
+        thread_id:
+          $ref: '#/components/schemas/ConnectorWorkerProviderId'
+        reply_to_message_id:
+          $ref: '#/components/schemas/ConnectorWorkerProviderId'
+      required:
+      - conversation_id
+      - reply_to_message_id
+      additionalProperties: true
+    ConnectorWorkerResult:
+      type: object
+      properties:
+        lease_token:
+          type: string
+          minLength: 1
+          maxLength: 256
+          not:
+            pattern: '[^A-Za-z0-9_-]'
+        attempt:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        outcome:
+          type: string
+          enum:
+          - succeeded
+          - retryable
+          - failed
+          - unknown
+        provider_receipt_id:
+          $ref: '#/components/schemas/ConnectorWorkerProviderId'
+        result:
+          $ref: '#/components/schemas/ConnectorWorkerActionData'
+        error_code:
+          $ref: '#/components/schemas/ConnectorWorkerId'
+        detail:
+          type: string
+          minLength: 1
+          maxLength: 512
+        no_effect_evidence_ref:
+          $ref: '#/components/schemas/ConnectorWorkerProviderId'
+      required:
+      - lease_token
+      - attempt
+      - outcome
+      additionalProperties: false
+      allOf:
+      - if:
+          properties:
+            outcome:
+              const: succeeded
+          required:
+          - outcome
+        then:
+          type: object
+          properties:
+            error_code: false
+            detail: false
+            no_effect_evidence_ref: false
+        else:
+          allOf:
+          - type: object
+            properties:
+              error_code: true
+            required:
+            - error_code
+          - type: object
+            properties:
+              provider_receipt_id: false
+              result: false
+      - if:
+          properties:
+            outcome:
+              const: retryable
+          required:
+          - outcome
+        then:
+          type: object
+          properties:
+            no_effect_evidence_ref: true
+          required:
+          - no_effect_evidence_ref
+        else:
+          type: object
+          properties:
+            no_effect_evidence_ref: false
+      - not:
+          required: [result, provider_receipt_id]
+    ConnectorWorkerReconciliation:
+      type: object
+      properties:
+        lease_token:
+          type: string
+          minLength: 1
+          maxLength: 256
+          not:
+            pattern: '[^A-Za-z0-9_-]'
+        attempt:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        outcome:
+          type: string
+          enum:
+          - confirmed_succeeded
+          - confirmed_unsent
+          - inconclusive
+        evidence_ref:
+          $ref: '#/components/schemas/ConnectorWorkerProviderId'
+        provider_receipt_id:
+          $ref: '#/components/schemas/ConnectorWorkerProviderId'
+        detail:
+          type: string
+          minLength: 1
+          maxLength: 512
+      required:
+      - lease_token
+      - attempt
+      - outcome
+      additionalProperties: false
+      allOf:
+      - if:
+          properties:
+            outcome:
+              type: string
+              enum:
+              - confirmed_succeeded
+              - confirmed_unsent
+          required:
+          - outcome
+        then:
+          type: object
+          properties:
+            evidence_ref: true
+          required:
+          - evidence_ref
+      - if:
+          properties:
+            outcome:
+              type: string
+              enum:
+              - confirmed_unsent
+              - inconclusive
+          required:
+          - outcome
+        then:
+          type: object
+          properties:
+            provider_receipt_id: false
+    ConnectorWorkerTimestamp:
+      type: string
+      minLength: 1
+      maxLength: 24
+      format: date-time
+      pattern: ^(?!0000)[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\.[0-9]{3})?Z(?![\s\S])
+
+    ConnectorWorkerProblem:
+      type: object
+      required: [type, title, status, detail, code]
+      properties:
+        type: { type: string, minLength: 1, maxLength: 160, pattern: '^urn:karta:connector:problem:[a-z_]+$' }
+        title: { type: string, minLength: 1, maxLength: 120 }
+        status: { type: integer, minimum: 400, maximum: 599 }
+        detail: { type: string, minLength: 1, maxLength: 512 }
+        code:
+          type: string
+          enum: [invalid_input, unauthenticated, unsupported_version, payload_too_large, unsupported_media_type, unavailable, forbidden, route_not_allowed, not_found, idempotency_conflict, stale_lease, claim_expired, ambiguous_route, backpressure]
+
     Id:
       type: string
       minLength: 1
@@ -3243,6 +6809,10 @@ components:
           type: string
           minLength: 1
           maxLength: 256
+        chat_capability:
+          type: string
+          enum: [chat, non_chat, unknown]
+          description: Chat generation eligibility from provider declarations and bound metadata. Unknown models remain available in the Unverified group.
         context_window:
           type: integer
           minimum: 1
@@ -3315,6 +6885,301 @@ components:
           propertyNames:
             pattern: '^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$'
 
+    LayoutBlock:
+      type: object
+      additionalProperties: false
+      required: [component, title, input]
+      properties:
+        component:
+          type: string
+          enum: [Summary, Metrics, Table, Timeline, Sources, Chart, Image, Sticker]
+        title:
+          type: string
+          maxLength: 100
+        input:
+          type: string
+          pattern: '^[a-z][a-z0-9_]{0,31}$'
+        columns:
+          type: array
+          maxItems: 6
+          items:
+            type: string
+            maxLength: 80
+    ComponentLayout:
+      type: object
+      additionalProperties: false
+      required: [title, description, blocks]
+      properties:
+        title:
+          type: string
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 240
+        blocks:
+          type: array
+          maxItems: 8
+          items:
+            $ref: '#/components/schemas/LayoutBlock'
+        agent_ids:
+          type: array
+          maxItems: 48
+          description: Omit for all eligible agents. An empty list grants access to nobody.
+          items:
+            type: string
+            maxLength: 64
+    ComponentLayoutEntry:
+      type: object
+      additionalProperties: false
+      required: [id, generation, revision, retired, built_in]
+      properties:
+        id:
+          type: string
+        generation:
+          type: integer
+          minimum: 0
+        revision:
+          type: integer
+          minimum: 0
+        retired:
+          type: boolean
+        built_in:
+          type: boolean
+        published:
+          $ref: '#/components/schemas/ComponentLayout'
+        draft:
+          $ref: '#/components/schemas/ComponentLayout'
+    ComponentCatalog:
+      type: object
+      additionalProperties: false
+      required: [layouts, agents]
+      properties:
+        layouts:
+          type: array
+          items:
+            $ref: '#/components/schemas/ComponentLayoutEntry'
+        agents:
+          type: array
+          items:
+            $ref: '#/components/schemas/ComponentAgent'
+        load_error:
+          type: string
+    ComponentAgent:
+      type: object
+      additionalProperties: false
+      required: [id, name]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    ComponentMutation:
+      type: object
+      additionalProperties: false
+      required: [operation, id, generation]
+      properties:
+        operation:
+          type: string
+          enum: [save, publish, retire]
+          x-enum-varnames: [SaveComponentLayout, PublishComponentLayout, RetireComponentLayout]
+        id:
+          type: string
+          pattern: '^[a-z][a-z0-9-]{0,47}$'
+        generation:
+          type: integer
+          minimum: 0
+        layout:
+          $ref: '#/components/schemas/ComponentLayout'
+    ComponentPreview:
+      type: object
+      additionalProperties: false
+      required: [layout, sample_values]
+      properties:
+        layout:
+          $ref: '#/components/schemas/ComponentLayout'
+        sample_values:
+          type: string
+          description: JSON object of typed sample values for the draft.
+          maxLength: 12288
+    SurfaceComponent:
+      type: object
+      additionalProperties: false
+      required: [id, component]
+      properties:
+        id:
+          type: string
+        component:
+          type: string
+          enum: [Column, Summary, Metrics, Table, Timeline, Sources, Chart, Image, Sticker]
+        children:
+          type: array
+          items:
+            type: string
+        title:
+          type: string
+        text:
+          type: string
+        columns:
+          type: array
+          items:
+            type: string
+        rows:
+          type: array
+          items:
+            type: array
+            items:
+              type: string
+        chart:
+          $ref: '#/components/schemas/SurfaceChart'
+        image:
+          $ref: '#/components/schemas/SurfaceImage'
+        sticker:
+          type: string
+          enum: [celebrate, thanks, thumbs-up, heart]
+    SurfaceChart:
+      type: object
+      required: [kind, unit, labels, series]
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+          enum: [bar, line]
+        unit:
+          type: string
+          maxLength: 32
+        labels:
+          type: array
+          minItems: 1
+          maxItems: 24
+          items:
+            type: string
+            maxLength: 80
+        series:
+          type: array
+          minItems: 1
+          maxItems: 4
+          items:
+            $ref: '#/components/schemas/SurfaceSeries'
+    SurfaceSeries:
+      type: object
+      required: [name, values]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          maxLength: 80
+        values:
+          type: array
+          minItems: 1
+          maxItems: 24
+          items:
+            type: number
+            format: double
+    SurfaceImage:
+      type: object
+      required: [alt]
+      additionalProperties: false
+      properties:
+        alt:
+          type: string
+          maxLength: 240
+        pins:
+          type: array
+          maxItems: 8
+          items:
+            $ref: '#/components/schemas/SurfaceImagePin'
+    SurfaceImagePin:
+      type: object
+      required: [x, y, label]
+      additionalProperties: false
+      properties:
+        x:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1
+        y:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1
+        label:
+          type: string
+          maxLength: 160
+    AgentSurface:
+      type: object
+      additionalProperties: false
+      required: [message]
+      properties:
+        message:
+          type: object
+          additionalProperties: false
+          required: [version, createSurface]
+          properties:
+            version:
+              type: string
+              enum: ['1.0']
+            createSurface:
+              type: object
+              additionalProperties: false
+              required: [surfaceId, catalogId, components]
+              properties:
+                surfaceId:
+                  type: string
+                catalogId:
+                  type: string
+                components:
+                  type: array
+                  maxItems: 9
+                  items:
+                    $ref: '#/components/schemas/SurfaceComponent'
+        review_execution_id:
+          type: string
+        layout_id:
+          type: string
+        layout_revision:
+          type: integer
+          minimum: 1
+
+    ChatAttachmentLimits:
+      type: object
+      required: [max_file_bytes, max_message_bytes, max_files]
+      properties:
+        max_file_bytes:
+          type: integer
+          format: int64
+        max_message_bytes:
+          type: integer
+          format: int64
+        max_files:
+          type: integer
+    ChatAttachment:
+      type: object
+      required: [id, name, size]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        size:
+          type: integer
+          format: int64
+    AttachmentSubmission:
+      type: object
+      required: [id, status, attachments]
+      properties:
+        id:
+          type: string
+        saved_message:
+          type: boolean
+          description: The user row was recorded even if the run did not deliver it to the model.
+        status:
+          type: string
+          enum: [accepted, queued, undelivered, unknown]
+        attachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChatAttachment'
     ChatMessage:
       type: object
       additionalProperties: false
@@ -3370,6 +7235,14 @@ components:
         execution_id:
           $ref: '#/components/schemas/Id'
 
+        surface:
+          $ref: '#/components/schemas/AgentSurface'
+        attachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChatAttachment'
+        submission_id:
+          type: string
         reasoning:
           type: string
           maxLength: 262144
@@ -3401,8 +7274,18 @@ components:
       properties:
         text:
           type: string
-          minLength: 1
           maxLength: 65536
+          description: May be empty when attachments are included.
+        attachment_ids:
+          type: array
+          maxItems: 8
+          uniqueItems: true
+          items:
+            type: string
+        submission_id:
+          type: string
+          description: Stable client identifier for an attachment-bearing send and its retries.
+          pattern: '^[A-Za-z0-9-]{1,64}$'
         model:
           type: string
           minLength: 3
@@ -3711,6 +7594,9 @@ components:
       properties:
         session:
           $ref: '#/components/schemas/Session'
+        cancellable_run_id:
+          type: string
+          description: The opaque identifier of the current engine attempt that can accept cancellation. Absent while idle, starting, stopping, or terminal.
         original_research_intent:
           $ref: '#/components/schemas/OriginalResearchIntent'
         goal_plan:
@@ -4180,6 +8066,44 @@ components:
           items:
             $ref: '#/components/schemas/Message'
 
+    GoalSubmissionInput:
+      type: object
+      required: [goal]
+      properties:
+        goal:
+          type: string
+          minLength: 1
+          maxLength: 65536
+        model:
+          type: string
+          description: Optional provider/model override. Otherwise use the assigned agent's model.
+          maxLength: 256
+        budget:
+          $ref: '#/components/schemas/GoalExecutionBudget'
+    GoalSubmission:
+      type: object
+      required: [session_id, submission_id, run_id, status]
+      properties:
+        session_id:
+          $ref: '#/components/schemas/Id'
+        submission_id:
+          type: string
+        run_id:
+          type: string
+          description: Individual attempt ID also accepted by guarded session cancellation.
+        status:
+          type: string
+          enum: [running, completed, failed, cancelled, interrupted]
+        error:
+          type: string
+        result:
+          type: object
+          required: [message_id, text]
+          properties:
+            message_id:
+              $ref: '#/components/schemas/Id'
+            text:
+              type: string
     GoalExecutionBudget:
       type: object
       description: >-
@@ -4229,6 +8153,19 @@ components:
           type: integer
           minimum: 0
 
+    SessionDraft:
+      type: object
+      additionalProperties: false
+      required: [text, revision]
+      properties:
+        text:
+          type: string
+          maxLength: 65536
+        revision:
+          type: integer
+          format: int64
+          minimum: 0
+
     SteerResult:
       type: object
       additionalProperties: false
@@ -4249,8 +8186,17 @@ components:
       properties:
         text:
           type: string
-          minLength: 1
           maxLength: 65536
+          description: May be empty when attachments are included.
+        attachment_ids:
+          type: array
+          maxItems: 8
+          uniqueItems: true
+          items:
+            type: string
+        submission_id:
+          type: string
+          pattern: '^[A-Za-z0-9-]{1,64}$'
 
     DistillationSettings:
       type: object
@@ -4313,11 +8259,27 @@ components:
           enum: [docked, closed]
         right_width:
           type: integer
-          minimum: 280
+          minimum: 255
           maximum: 560
         right_tab:
           type: [string, "null"]
-          enum: [work, context, null]
+          enum: [work, context, outputs, null]
+        pinned_sessions:
+          type: array
+          maxItems: 100
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/Id'
+          description: Ordered conversation shortcuts chosen by the operator.
+        recent_chat_models:
+          type: array
+          maxItems: 4
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 3
+            maxLength: 385
+          description: Recent provider-qualified chat model selections, newest first. Keep up to four so the picker can show three other models alongside the current selection.
 
     UiAppearance:
       type: object
@@ -4450,7 +8412,7 @@ components:
       description: Mirrors the domain TimelineEventKind set. The analyst's
         four `analysis_*` kinds are retired (38c) — rows already stored
         stay in the database and are never replayed.
-      enum: [session, agent_step, delegation, delegation_queued, delegation_dequeued, delegation_started, delegation_completed, tool_call, hook_decision, compaction_triggered, alaya_tool_invoked, chat_delta, ward_entered, ward_created, post_created, follow_granted, post_reposted, post_pinned, post_closed, execution_telemetry, goal_progress, plan_created, plan_updated, plan_step_started, plan_step_completed, plan_step_failed, plan_step_cancelled]
+      enum: [session, agent_step, delegation, delegation_queued, delegation_dequeued, delegation_started, delegation_completed, tool_call, hook_decision, compaction_triggered, alaya_tool_invoked, memory_recall_context, chat_delta, ward_entered, ward_created, post_created, follow_granted, post_reposted, post_pinned, post_closed, execution_telemetry, surface_published, artifact_published, goal_progress, plan_created, plan_updated, plan_step_started, plan_step_completed, plan_step_failed, plan_step_cancelled]
 
     TimelineEvent:
       type: object
@@ -4479,6 +8441,11 @@ components:
         text:
           type: string
           maxLength: 16384
+        artifact:
+          $ref: '#/components/schemas/ArtifactReceipt'
+        surface_message_id:
+          type: string
+          description: Final assistant message that owns the committed result card.
         tool_call:
           $ref: '#/components/schemas/ToolCallPayload'
         delegation:
@@ -4495,6 +8462,8 @@ components:
             only through the feed's visibility rules.
         alaya_tool_invoked:
           $ref: '#/components/schemas/AlayaToolInvokedPayload'
+        memory_recall_context:
+          $ref: '#/components/schemas/MemoryRecallContext'
         ward:
           $ref: '#/components/schemas/WardEventPayload'
         execution_telemetry:
@@ -4508,6 +8477,25 @@ components:
         steering:
           $ref: '#/components/schemas/SteeringEvent'
 
+    MemoryRecallContext:
+      type: object
+      additionalProperties: false
+      description: Daemon-owned summary of automatic Alaya context. Carries neither the query nor retrieved contents.
+      required: [goal_message_id, status, memory_count, knowledge_count]
+      properties:
+        goal_message_id:
+          type: string
+          description: The user message that started the turn.
+        status:
+          type: string
+          enum: [added, empty, disabled, unavailable, omitted, failed]
+        memory_count:
+          type: integer
+          minimum: 0
+        knowledge_count:
+          type: integer
+          minimum: 0
+
     SteeringEvent:
       type: object
       additionalProperties: false
@@ -4519,16 +8507,19 @@ components:
       properties:
         submission_id:
           $ref: '#/components/schemas/Id'
+        has_attachments:
+          type: boolean
+          description: The queued submission includes files recoverable through the attachment submission endpoint.
         status:
           type: string
-          enum: [queued, dispatched, confirmed, undelivered, unknown]
+          enum: [queued, dispatched, confirmed, undelivered, unknown, withdrawn]
           description: >-
             dispatched means the exact instruction was included in a request
             handed to the model; no response has been observed yet. confirmed
             means a successful non-streaming response or the first real stream
             chunk was observed for a request containing the exact instruction;
             it does not prove that the model followed it. unknown includes
-            ambiguous provider failures. undelivered means the instruction
+            ambiguous provider failures. withdrawn means the operator removed it from the live queue before delivery. undelivered means the instruction
             remained queued when the run ended, or preparation failed before
             model invocation. Events recorded before confirmed existed carry
             dispatched only after a response was observed, so a dispatched
@@ -5001,6 +8992,28 @@ components:
           type: string
           format: date-time
 
+    SchedulePreviewRequest:
+      type: object
+      required: [schedule]
+      properties:
+        schedule:
+          type: string
+          minLength: 1
+          maxLength: 512
+          description: A supported cron expression or descriptor.
+    SchedulePreview:
+      type: object
+      required: [next_fire, local_time, timezone]
+      properties:
+        next_fire:
+          type: string
+          format: date-time
+        local_time:
+          type: string
+          description: Next fire formatted by the daemon in its local time.
+        timezone:
+          type: string
+          description: Daemon timezone abbreviation with UTC offset at next fire.
     ScheduleCreate:
       type: object
       additionalProperties: false
@@ -5152,6 +9165,9 @@ components:
       type: object
       required: [path, fingerprint, actions, local_only, locality_unknown, has_instructions]
       properties:
+        inherited_soul:
+          type: string
+          description: Read-only persona from the selected prompt kind, when available locally.
         path:
           type: string
         fingerprint:
@@ -5197,6 +9213,10 @@ components:
       type: object
       required: [goal]
       properties:
+        section:
+          type: string
+          enum: [name, identity, goal, procedure, workflow, tools_and_memory, guardrails, soul, verification]
+          description: Request one wizard section instead of the legacy three-section draft.
         goal:
           type: string
           minLength: 1
@@ -5222,6 +9242,10 @@ components:
       type: object
       required: [procedures, workflow, error_handling]
       properties:
+        section_text:
+          type: string
+          maxLength: 8192
+          description: The generated text for a single requested wizard section.
         procedures:
           type: string
           maxLength: 8192
@@ -5231,11 +9255,107 @@ components:
         error_handling:
           type: string
           maxLength: 8192
+    AgentPromptPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        prompt_kind:
+          type: string
+          maxLength: 128
+        operating_instructions:
+          $ref: '#/components/schemas/AgentOperatingInstructions'
+        system_prompt:
+          type: string
+          maxLength: 262144
+        legacy_source_revision:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+    AgentPromptPreviewRequest:
+      type: object
+      additionalProperties: false
+      required: [mode, draft]
+      properties:
+        mode:
+          type: string
+          enum: [create, configure]
+        name:
+          type: string
+          maxLength: 64
+        revision:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+        draft:
+          $ref: '#/components/schemas/AgentPromptPatch'
+    AgentPromptPreview:
+      type: object
+      additionalProperties: false
+      required: [compiled_prompt, scope, soul_source]
+      properties:
+        compiled_prompt:
+          type: string
+        scope:
+          type: string
+          enum: [authored]
+        soul_source:
+          type: string
+          enum: [inline, legacy_file, inherited, absent]
+        legacy_source:
+          type: string
+          enum: [inline, dedicated, shared]
+    AgentOperatingInstructions:
+      type: object
+      additionalProperties: false
+      description: Agent-authored sections. Guided ward setup requires a goal, workflow, and guardrails.
+      properties:
+        soul:
+          type: string
+          maxLength: 32768
+          description: Custom Soul Markdown. An explicit empty value selects inheritance on update.
+        identity:
+          type: string
+          maxLength: 8192
+        procedure:
+          type: string
+          maxLength: 8192
+        tools_and_memory:
+          type: string
+          maxLength: 8192
+        goal:
+          type: string
+          maxLength: 2048
+        workflow:
+          type: string
+          maxLength: 8192
+        guardrails:
+          type: string
+          maxLength: 8192
+        verification:
+          type: string
+          maxLength: 8192
     AgentDetail:
       type: object
       additionalProperties: false
       required: [name, type, system_prompt, memory_recall, memory_recall_limit, skills]
       properties:
+        legacy_source:
+          type: string
+          enum: [inline, dedicated, shared]
+        legacy_source_revision:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+        inherited_soul:
+          type: string
+          description: Read-only persona from the selected prompt kind, when available locally.
+        soul:
+          type: string
+          maxLength: 32768
+          description: Authored SOUL.md text. Empty means inherit the prompt kind persona.
+        operating_instructions:
+          $ref: '#/components/schemas/AgentOperatingInstructions'
+        revision:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+          description: Revision of the saved configuration and custom Soul.
         name:
           type: string
           maxLength: 128
@@ -5281,6 +9401,9 @@ components:
             type: string
             maxLength: 128
           description: MCP server allowlist (empty array = zero MCP servers; absent = all configured servers).
+        generative_ui:
+          type: boolean
+          description: Enable generated result cards on eligible ward-agent turns.
         skills:
           type: boolean
           description: Whether `karta skill list/search` are offered.
@@ -5323,6 +9446,12 @@ components:
       additionalProperties: false
       required: [name]
       properties:
+        soul:
+          type: string
+          maxLength: 32768
+          description: Authored SOUL.md text. Empty means inherit the prompt kind persona.
+        operating_instructions:
+          $ref: '#/components/schemas/AgentOperatingInstructions'
         name:
           type: string
           minLength: 1
@@ -5368,6 +9497,9 @@ components:
           items:
             type: string
             maxLength: 128
+        generative_ui:
+          type: boolean
+          description: Enable generated result cards on eligible ward-agent turns.
         skills:
           type: boolean
         alaya_enabled:
@@ -5404,6 +9536,20 @@ components:
       type: object
       additionalProperties: false
       properties:
+        prompt_patch:
+          $ref: '#/components/schemas/AgentPromptPatch'
+        soul:
+          type: string
+          maxLength: 32768
+          description: Authored SOUL.md text. Empty means inherit the prompt kind persona.
+        operating_instructions:
+          allOf:
+            - $ref: '#/components/schemas/AgentOperatingInstructions'
+          description: Omitted sections keep their saved values. Send an empty string to clear a section.
+        revision:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+          description: If supplied, reject the edit when the saved agent changed.
         type:
           allOf:
             - $ref: '#/components/schemas/AgentType'
@@ -5444,6 +9590,9 @@ components:
           items:
             type: string
             maxLength: 128
+        generative_ui:
+          type: boolean
+          description: Enable generated result cards on eligible ward-agent turns.
         skills:
           type: boolean
         alaya_enabled:
@@ -6171,6 +10320,7 @@ components:
           maxLength: 2048
         session_id:
           $ref: '#/components/schemas/Id'
+        path: { type: string, description: Safe field or package JSON pointer when applicable. }
     MemoryKind:
       type: string
       enum: [fact, preference, correction, observation, procedure, resource_skill, resource_agent, resource_mcp_tool]

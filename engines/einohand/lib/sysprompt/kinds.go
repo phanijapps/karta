@@ -45,6 +45,10 @@ type Section struct {
 // result skips the section, an error fails the compose.
 type Inputs map[string]func() (string, error)
 
+// AgentSoulMode chooses whether a named agent inherits the kind's Soul or
+// supplies it in its own authored prompt.
+const AgentSoulMode = "__agent_soul_mode"
+
 // KindError is a typed compose failure naming the kind, the section and
 // the file or input.
 type KindError struct {
@@ -216,7 +220,21 @@ func (k Kind) Render(snap registry.Snapshot, inputs Inputs, opts ...RenderOption
 		opt(&o)
 	}
 	var out []string
+	var agentSoulMode string
+	if resolve := inputs[AgentSoulMode]; resolve != nil {
+		mode, err := resolve()
+		if err != nil {
+			return "", &KindError{Kind: k.Name, Section: "soul", Detail: err.Error()}
+		}
+		agentSoulMode = mode
+	}
 	for _, s := range k.Sections {
+		if agentSoulMode == "only" && s.Name != "soul" {
+			continue
+		}
+		if s.Name == "soul" && agentSoulMode == "custom" {
+			continue
+		}
 		var body string
 		switch {
 		case s.Input != "":
@@ -229,7 +247,7 @@ func (k Kind) Render(snap registry.Snapshot, inputs Inputs, opts ...RenderOption
 				return "", &KindError{Kind: k.Name, Section: s.Name, Detail: "input $" + s.Input + ": " + err.Error()}
 			}
 			body = strings.TrimSpace(text)
-		case o.dynamicOnly:
+		case o.dynamicOnly && agentSoulMode != "only":
 			continue
 		case s.File != "":
 			p, ok := snap.Prompts[s.File]
@@ -276,22 +294,93 @@ func NewRenderer(dir string, snap func() registry.Snapshot, base Inputs) *Render
 
 // Render loads the kind fresh and renders it.
 func (r *Renderer) Render(kind string, inputs Inputs, dynamicOnly bool) (string, error) {
-	k, err := LoadKind(r.Dir, kind)
+	render, err := r.Pin(kind)
 	if err != nil {
 		return "", err
 	}
-	merged := Inputs{}
-	for name, fn := range r.Base {
-		merged[name] = fn
+	return render(inputs, dynamicOnly)
+}
+
+// RenderPinned renders one kind against a fixed prompt-document snapshot.
+type RenderPinned func(Inputs, bool) (string, error)
+
+// Pin reads the kind and prompt documents once for an invocation.
+func (r *Renderer) Pin(name string) (RenderPinned, error) {
+	kind, err := LoadKind(r.Dir, name)
+	if err != nil {
+		return nil, err
 	}
-	for name, fn := range inputs {
-		merged[name] = fn
+	snapshot := r.Snap()
+	return func(inputs Inputs, dynamicOnly bool) (string, error) {
+		merged := Inputs{}
+		for name, fn := range r.Base {
+			merged[name] = fn
+		}
+		for name, fn := range inputs {
+			merged[name] = fn
+		}
+		if dynamicOnly {
+			return kind.Render(snapshot, merged, DynamicOnly())
+		}
+		return kind.Render(snapshot, merged)
+	}, nil
+}
+
+// EmptyAgentInputs supplies runtime-dependent sections without data or side effects.
+func EmptyAgentInputs() Inputs {
+	empty := func() (string, error) { return "", nil }
+	return Inputs{"recall": empty, "skills": empty, "mcp": empty, "budget": empty, "task_analysis": empty, "ward_step": empty}
+}
+
+// AgentInputs suppresses the kind's Soul when it belongs in the authored block.
+func AgentInputs(inputs Inputs, spec registry.AgentSpec) {
+	if spec.Soul != "" || spec.OperatingInstructions != nil {
+		inputs[AgentSoulMode] = func() (string, error) { return "custom", nil }
 	}
-	opts := []RenderOption{}
-	if dynamicOnly {
-		opts = append(opts, DynamicOnly())
+}
+
+// ResolveAgentSoul supplies the shared compiler with its inherited persona.
+func ResolveAgentSoul(spec *registry.AgentSpec, render RenderPinned) error {
+	if spec == nil || spec.OperatingInstructions == nil || spec.Soul != "" || render == nil {
+		return nil
 	}
-	return k.Render(r.Snap(), merged, opts...)
+	inputs := EmptyAgentInputs()
+	inputs[AgentSoulMode] = func() (string, error) { return "only", nil }
+	var err error
+	spec.InheritedSoul, err = render(inputs, true)
+	return err
+}
+
+// CompileAgentPreview compiles only the authored block and optionally checks root kind configuration.
+func (r *Renderer) CompileAgentPreview(spec registry.AgentSpec, root bool) (registry.AgentSpec, error) {
+	if !root && (spec.OperatingInstructions == nil || spec.Soul != "") {
+		return spec, nil
+	}
+	kind := spec.PromptKind
+	if kind == "" {
+		kind = KindResearch
+	}
+	render, err := r.Pin(kind)
+	if err != nil {
+		return spec, err
+	}
+	if root {
+		check := EmptyAgentInputs()
+		AgentInputs(check, spec)
+		if _, err := render(check, spec.PromptKind == ""); err != nil {
+			return spec, err
+		}
+	}
+	err = ResolveAgentSoul(&spec, render)
+	return spec, err
+}
+
+// AgentSoul returns the local persona section used for an inherited Soul.
+func (r *Renderer) AgentSoul(kind string) (string, error) {
+	if kind == "" {
+		kind = KindResearch
+	}
+	return r.Render(kind, Inputs{AgentSoulMode: func() (string, error) { return "only", nil }}, true)
 }
 
 // Validate loads every kind under dir (each must parse — the grammar is

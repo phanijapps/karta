@@ -17,3 +17,15 @@ export function rovingKey(event: KeyboardEvent, ids: readonly string[], current:
   select(ids[next]);
   return true;
 }
+
+// Workspace tabs activate and focus the next enabled tab together.
+export function selectTabFromKeyboard(event: KeyboardEvent): void {
+  if (!(event.target instanceof HTMLButtonElement) || !(event.currentTarget instanceof HTMLElement)) return;
+  const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button[role="tab"]:enabled'));
+  if (!tabs.includes(event.target)) return;
+  rovingKey(event, tabs.map(tab => tab.id), event.target.id, id => {
+    const tab = tabs.find(item => item.id === id);
+    tab?.click();
+    tab?.focus();
+  }, 'horizontal');
+}

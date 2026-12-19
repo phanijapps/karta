@@ -3,6 +3,8 @@
 // tri-state `tools` and `mcps` (`all` -> omitted, `none` -> [], `custom` -> list).
 import type { AgentCreate, AgentDetail, AgentUpdate } from '../../shared/api/client';
 
+export type AgentConfigurationTarget = 'workspace' | 'model' | 'memory' | 'responses' | 'instructions';
+
 export type AllowlistMode = 'all' | 'none' | 'custom';
 
 export interface AgentFormState {
@@ -18,6 +20,7 @@ export interface AgentFormState {
   mcpsMode: AllowlistMode;
   mcpsCSV: string;
   skills: boolean;
+  generativeUI?: boolean;
   memoryRecall: boolean;
   alayaEnabled: boolean;
   /** The numeric fields hold `number | null`, never a string: Svelte 5 coerces
@@ -44,6 +47,7 @@ export function emptyAgentForm(): AgentFormState {
     mcpsMode: 'all',
     mcpsCSV: '',
     skills: true,
+    generativeUI: false,
     memoryRecall: true,
     alayaEnabled: true,
     memoryRecallLimit: 8,
@@ -71,6 +75,7 @@ export function formFromDetail(d: AgentDetail): AgentFormState {
     mcpsMode,
     mcpsCSV: d.mcps?.join(', ') ?? '',
     skills: d.skills,
+    generativeUI: d.generative_ui ?? false,
     memoryRecall: d.memory_recall,
     alayaEnabled: d.alaya_enabled ?? true,
     memoryRecallLimit: d.memory_recall_limit ?? 8,
@@ -126,6 +131,7 @@ export function buildAgentPayload(state: AgentFormState, isCreate: boolean): { c
     ward_default: state.wardDefault,
     ward: state.ward.trim(),
     skills: state.skills,
+    generative_ui: state.generativeUI ?? false,
     memory_recall: state.memoryRecall,
     alaya_enabled: state.alayaEnabled,
     system_prompt: state.systemPrompt,

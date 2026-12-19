@@ -5,21 +5,24 @@
 // it imports the generated client and nothing else of the tree.
 //
 // Build (Linux, GTK3/WebKitGTK 4.1 stack): go build -tags gtk3 .
-// The Wails import is confined to this file; -tags nogui builds a stub
-// instead, so vet/test/lint run on machines without the webkit headers.
+// -tags nogui builds a stub so tests can run without the WebKit headers.
 //go:build !nogui
 
 package main
 
 import (
 	"context"
+	"crypto/rand"
 	_ "embed"
 	"errors"
 	"flag"
 	"fmt"
+	"net"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
+	"sync/atomic"
 	"syscall"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -30,7 +33,11 @@ import (
 //go:embed icon-512.png
 var icon []byte // a copy of agent-jk/ui/public/icon-512.png — the product's icon, as the window's
 
-const defaultAddress = sidecar.DefaultAddress
+const (
+	defaultAddress  = sidecar.DefaultAddress
+	workspaceWidth  = 1280
+	workspaceHeight = 740
+)
 
 func main() {
 	if err := run(); err != nil {
@@ -45,7 +52,7 @@ func run() error {
 	ctx, cancel := context.WithCancel(context.Background()) // ctx-ok: karta-root — the root; see scripts/gates.sh CTX_ALLOWLIST
 	defer cancel()
 
-	home := flag.String("home", defaultHome(), "Karta home root (default ~/.zbot; ZBOT_HOME also honored) — passed to the product")
+	home := flag.String("home", defaultHome(), productName+" home root (default ~/.zbot; ZBOT_HOME also honored) — passed to the product")
 	daemon := flag.String("daemon", "", "path to the product binary (default: agent-jk beside this executable)")
 	address := flag.String("address", envOr("ZBOT_ADDRESS", defaultAddress), "host:port to wait for the product on — must match server.address in <home>/config.yaml (default 127.0.0.1:8787); this does not configure the product")
 	timeout := flag.Duration("timeout", sidecar.DefaultTimeout, "how long to wait for the product before the window says why it did not start")
@@ -56,23 +63,41 @@ func run() error {
 		return fmt.Errorf("cannot locate my own executable to find the product beside it: %w", err)
 	}
 	bin := sidecar.Resolve(*daemon, exe)
-	spec := sidecar.Spec{Bin: bin, Home: *home, Address: *address, Timeout: *timeout, Output: os.Stderr}
+	ticket := ""
+	host, _, addressErr := net.SplitHostPort(*address)
+	if addressErr == nil && (strings.EqualFold(host, "localhost") || net.ParseIP(host).IsLoopback()) {
+		ticket = rand.Text()
+	}
+	spec := sidecar.Spec{ConnectorTicket: ticket, Bin: bin, Home: *home, Address: *address, Timeout: *timeout, Output: os.Stderr}
 
 	app := application.New(application.Options{
-		Name:        "Karta",
-		Description: "A local-first agent workspace",
+		Name:        productName,
+		Description: productDescription,
 		Icon:        icon,
 		Mac:         application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
+		Linux:       application.LinuxOptions{ApplicationID: "org.wails.karta"},
 	})
+	windowToken := rand.Text()
 	window := app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title:           "Karta",
-		Width:           1280,
-		Height:          800,
-		MinWidth:        960,
-		MinHeight:       640,
-		InitialPosition: application.WindowCentered,
-		Hidden:          true,
-		Linux:           application.LinuxWindow{Icon: icon},
+		Name:                 "botworks-main",
+		Title:                productName,
+		Frameless:            true,
+		AllowSimpleEventEmit: true,
+		Width:                workspaceWidth,
+		Height:               workspaceHeight,
+		MinWidth:             320,
+		MinHeight:            100,
+		InitialPosition:      application.WindowCentered,
+		Hidden:               true,
+		EnableFileDrop:       nativeAttachmentDropEnabled,
+		Linux:                application.LinuxWindow{Icon: icon},
+	})
+	var productAddr atomic.Pointer[string]
+	registerWindowModes(app, window, windowToken, func() string {
+		if a := productAddr.Load(); a != nil {
+			return *a
+		}
+		return ""
 	})
 	window.SetHTML(startingPage(*home, *address, *timeout))
 
@@ -94,9 +119,9 @@ func run() error {
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		if screen := app.Screen.GetPrimary(); screen != nil && screen.WorkArea.Width > 0 && screen.WorkArea.Height > 0 {
 			// Leave room for the platform's decorations on smaller displays.
-			width := min(1280, max(1, screen.WorkArea.Width-24))
-			height := min(800, max(1, screen.WorkArea.Height-48))
-			window.SetMinSize(min(960, width), min(640, height))
+			width := min(workspaceWidth, max(1, screen.WorkArea.Width-24))
+			height := min(workspaceHeight, max(1, screen.WorkArea.Height-48))
+			window.SetMinSize(min(320, width), min(100, height))
 			window.SetSize(width, height)
 			window.Center()
 		}
@@ -109,7 +134,13 @@ func run() error {
 			window.SetHTML(failedPage(err, bin))
 			return
 		}
-		window.SetURL("http://" + addr)
+		productAddr.Store(&addr)
+		page := "http://" + addr + "/#botworks-window=" + windowToken
+		if ticket != "" {
+			page += "&karta-connector=" + ticket
+		}
+		window.SetURL(page)
+		installNativeAttachmentDrop(ctx, window, addr)
 	})
 	watchSignals(sh.close, app.Quit)
 

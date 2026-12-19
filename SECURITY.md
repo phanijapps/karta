@@ -12,6 +12,9 @@ This is Karta’s local trust boundary and the controls that enforce it.
   Origin when supplied. They require a JSON content type except for DELETE
   and the specific multipart skill-import preview. Loopback and same-host
   origins are accepted.
+- **Goal submission receipts require a loopback peer.** The receipt operations check the actual connection address and disregard forwarded address headers. A tunnel or proxy on the daemon host grants its users the local API's authority. Use OpenSSH with a trusted operator account for remote access. [CLI access guide](docs/development/cli.md#access-through-ssh)
+- **Connector workers have a dedicated listener.** The opt-in listener binds to a literal loopback address. Local bearer credentials are scoped to one connection and kept as verifiers in owner-restricted registration records. Karta checks current authority on each worker request. The existing host trust model governs any other API a local process can reach. [Local connector worker guide](docs/development/connector-workers.md)
+- **Connector summaries follow the daemon bind policy.** The read-only `/api/connectors` endpoint exposes app IDs, names and enabled status to ordinary clients. Account details, grants, worker credentials and general management remain behind the local operator API. A single remote browser can request activation access on an exposed bind. Local operator approval of its matching code grants only activation offers and managed-worker activation, with an eight-hour expiry, daemon restart revocation, or explicit host revocation. The browser credential is bound to the origin and peer address, stored as a verifier in daemon memory, and travels over the configured daemon transport. Use the exposed daemon only on a trusted network.
 - **Secrets and data have different homes.** The
   [provider secret store](engines/einohand/lib/providers/secret.go) uses the
   platform keyring with a service namespace derived from the home path; there

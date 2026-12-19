@@ -58,11 +58,12 @@ test('streamed reply reconciles to the persisted transcript', async ({ page }) =
   await mockChat(page);
   await mockStream(page, rows);
   await page.goto('/');
-  await page.getByRole('textbox', { name: 'Message Karta' }).fill('hi');
-  await page.getByRole('textbox', { name: 'Message Karta' }).press('Enter');
+  await page.getByRole('textbox', { name: 'Message Botworks' }).fill('hi');
+  await page.getByRole('textbox', { name: 'Message Botworks' }).press('Enter');
 
   // The terminal exchange reconciles to the PERSISTED transcript.
   await expect(page.getByLabel('Assistant message').last()).toContainText('the answer', { timeout: 5000 });
+  await expect(page.getByRole('button', { name: 'Copy message' })).toHaveCount(2);
   // The optimistic stream view is gone (no duplicate bubbles).
   await expect(page.getByLabel('Assistant is responding')).toHaveCount(0);
 });
@@ -75,8 +76,8 @@ test('reasoning is persisted and viewable as an expandable thinking block', asyn
   await mockChat(page);
   await mockStream(page, rows);
   await page.goto('/');
-  await page.getByRole('textbox', { name: 'Message Karta' }).fill('q');
-  await page.getByRole('textbox', { name: 'Message Karta' }).press('Enter');
+  await page.getByRole('textbox', { name: 'Message Botworks' }).fill('q');
+  await page.getByRole('textbox', { name: 'Message Botworks' }).press('Enter');
   const bubble = page.getByLabel('Assistant message').last();
   await expect(bubble).toContainText('the answer', { timeout: 5000 });
   // Expandable after: the Thinking block exists, collapsed by default.
@@ -85,6 +86,108 @@ test('reasoning is persisted and viewable as an expandable thinking block', asyn
   await expect(thinking.getByText('secret thoughts')).not.toBeVisible();
   await thinking.locator('summary').click();
   await expect(thinking.getByText('secret thoughts')).toBeVisible();
+});
+
+test('the composer ray continues from reasoning through the end of the streamed reply', async ({ page }) => {
+  await mockChat(page);
+  await page.route('**/api/sessions/default/state', (route) => route.fulfill({ status: 404, json: {} }));
+  await page.addInitScript(() => {
+    const fetchOriginal = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : String(input), location.href);
+      if (url.pathname !== '/api/chat/send') return fetchOriginal(input, init);
+      const encoder = new TextEncoder();
+      const stream = new ReadableStream({
+        start(controller) {
+          const push = (event: Event) => {
+            const { kind, payload } = (event as CustomEvent).detail;
+            controller.enqueue(encoder.encode(`event: ${kind}\ndata: ${JSON.stringify(payload)}\n\n`));
+            if (kind === 'chat_exchange') {
+              window.removeEventListener('fixture:chat', push);
+              controller.close();
+            }
+          };
+          window.addEventListener('fixture:chat', push);
+        },
+      });
+      return Promise.resolve(new Response(stream, { headers: { 'Content-Type': 'text/event-stream' } }));
+    };
+  });
+
+  await page.goto('/');
+  await page.locator('#composer-input').fill('Verify a slow reply');
+  await page.getByRole('button', { name: 'Send message' }).click();
+  const ray = page.locator('.composer-run-ray');
+  const reply = page.getByLabel('Assistant is responding');
+  const emit = (kind: string, payload: object) => page.evaluate((detail) => {
+    window.dispatchEvent(new CustomEvent('fixture:chat', { detail }));
+  }, { kind, payload });
+  await expect(ray).toBeVisible();
+  await emit('chat_delta', { kind: 'reasoning', text: 'Thinking sample.' });
+  await expect(reply).toContainText('Thinking sample.');
+  await ray.evaluate((node) => { node.getAnimations()[0].currentTime = 5_000; });
+  await emit('chat_delta', { kind: 'content', text: 'The reply keeps streaming.' });
+  await expect(reply).toContainText('The reply keeps streaming.');
+  await expect(ray).toBeVisible();
+  await emit('chat_exchange', { messages: [], end_cursor: 0 });
+  await expect(page.locator('.composer-run-border')).toHaveCount(0);
+});
+
+test('copies individual prompts and Markdown replies, and keeps code-only copy', async ({ page, context }) => {
+  const prompt = 'Compare the two options.\nKeep it short.';
+  const answer = 'Use **A**. See [the notes](https://example.com/notes).\n\n```text\nproof\n```';
+  const reasoning = 'This text stays in Thinking.';
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await mockChat(page, [
+    { id: 'u1', seq: 1, role: 'user', content: prompt, created_at: '2026-01-01T00:00:00Z' },
+    { id: 'a1', seq: 2, role: 'assistant', content: answer, reasoning, created_at: '2026-01-01T00:00:01Z' },
+  ]);
+  await page.setViewportSize({ width: 390, height: 720 });
+  await page.goto('/');
+  const user = page.getByRole('article', { name: 'Your message' });
+  const reply = page.getByRole('article', { name: 'Assistant message' });
+  const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
+
+  await user.getByRole('button', { name: 'Copy message' }).click();
+  await expect(user.getByRole('status')).toHaveText('Message copied');
+  expect(await clipboard()).toBe(prompt);
+
+  await reply.getByText('Thinking', { exact: true }).click();
+  const copy = reply.getByRole('button', { name: 'Copy message' });
+  await copy.focus();
+  await page.keyboard.press('Enter');
+  await expect(copy).toBeFocused();
+  await expect(reply.getByRole('status')).toHaveText('Message copied');
+  expect(await clipboard()).toBe(answer);
+
+  await reply.getByRole('button', { name: 'Copy code' }).click();
+  await expect(reply.getByRole('button', { name: 'Copy code' })).toHaveText('Copied');
+  expect(await clipboard()).toBe('proof\n');
+});
+
+test('reports a blocked message copy and supports copying when the Clipboard API is absent', async ({ page, context }) => {
+  const prompt = 'Keep this text on the clipboard.';
+  await mockChat(page, [{ id: 'u1', seq: 1, role: 'user', content: prompt, created_at: '2026-01-01T00:00:00Z' }]);
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/');
+  const user = page.getByRole('article', { name: 'Your message' });
+  const copy = user.getByRole('button', { name: 'Copy message' });
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+    writeText: async () => { throw new DOMException('Denied', 'NotAllowedError'); },
+  } }));
+  await copy.click();
+  await expect(user.getByRole('status')).toHaveText('Could not copy message');
+
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined }));
+  await copy.focus();
+  await page.keyboard.press('Enter');
+  await expect(copy).toBeFocused();
+  await expect(user.getByRole('status')).toHaveText('Message copied');
+  const copied = await page.evaluate(() => {
+    Reflect.deleteProperty(navigator, 'clipboard');
+    return navigator.clipboard.readText();
+  });
+  expect(copied).toBe(prompt);
 });
 
 test('a11y: working and streaming regions are aria-busy', async ({ page }) => {
@@ -96,11 +199,13 @@ test('a11y: working and streaming regions are aria-busy', async ({ page }) => {
     await new Promise(() => {});
   });
   await page.goto('/');
-  await page.getByRole('textbox', { name: 'Message Karta' }).fill('x');
-  await page.getByRole('textbox', { name: 'Message Karta' }).press('Enter');
+  await page.getByRole('textbox', { name: 'Message Botworks' }).fill('x');
+  await page.getByRole('textbox', { name: 'Message Botworks' }).press('Enter');
   const working = page.getByLabel('Assistant is working');
   await expect(working).toBeVisible({ timeout: 5000 });
   await expect(working).toHaveAttribute('aria-busy', 'true');
+  await expect(working.getByRole('button', { name: 'Copy message' })).toHaveCount(0);
+  await expect(page.getByRole('article', { name: 'Your message, sending' }).getByRole('button', { name: 'Copy message' })).toHaveCount(0);
 });
 
 test('typed failure rides the terminal exchange and surfaces the error banner @scenario:chat.stream.provider-failure', async ({ page }) => {
@@ -108,8 +213,8 @@ test('typed failure rides the terminal exchange and surfaces the error banner @s
   await mockChat(page);
   await mockStream(page, rows, { reason: 'unreachable', message: 'provider unreachable' });
   await page.goto('/');
-  await page.getByRole('textbox', { name: 'Message Karta' }).fill('hi');
-  await page.getByRole('textbox', { name: 'Message Karta' }).press('Enter');
+  await page.getByRole('textbox', { name: 'Message Botworks' }).fill('hi');
+  await page.getByRole('textbox', { name: 'Message Botworks' }).press('Enter');
   await expect(page.getByRole('alert')).toContainText('provider unreachable', { timeout: 5000 });
   // The user row reconciled; no assistant row exists.
   await expect(page.getByLabel('Your message').last()).toContainText('hi');

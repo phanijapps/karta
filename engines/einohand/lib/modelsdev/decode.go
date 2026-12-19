@@ -58,7 +58,8 @@ type Cost struct {
 
 // Modalities is what a model takes in and gives out.
 type Modalities struct {
-	Input []string `json:"input"`
+	Input  []string `json:"input"`
+	Output []string `json:"output,omitempty"`
 }
 
 // Model is one catalog entry. ToolCall and Reasoning are pointers so a
@@ -156,7 +157,8 @@ type upstreamLimit struct {
 }
 
 type upstreamModality struct {
-	Input []string `json:"input"`
+	Input  []string `json:"input"`
+	Output []string `json:"output,omitempty"`
 }
 
 // Decode reads the upstream document (what models.dev serves) and
@@ -216,7 +218,7 @@ func decodeModel(key string, raw json.RawMessage) (*Model, error) {
 	}
 	if u.Modalities != nil {
 		in := u.Modalities.Input
-		m.Modalities = &Modalities{Input: append([]string(nil), in...)}
+		m.Modalities = &Modalities{Input: append([]string(nil), in...), Output: append([]string(nil), u.Modalities.Output...)}
 	}
 	if u.Limit != nil {
 		for _, pair := range []struct {

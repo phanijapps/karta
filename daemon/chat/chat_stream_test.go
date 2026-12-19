@@ -181,9 +181,9 @@ func TestSendStreamHundredDeltasOneRowInvariant(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Durable events: exactly the per-row session events (user + assistant).
-	if len(events) != 2 {
-		t.Fatalf("durable events multiplied: %d (want 2 per-row events)", len(events))
+	// Durable events: two session rows and one model-call estimate.
+	if len(events) != 3 || events[1].Kind != "agent_step" {
+		t.Fatalf("durable events: %+v (want 2 row events and one estimate)", events)
 	}
 }
 
@@ -434,7 +434,7 @@ func TestSendStreamAirtightInvariant(t *testing.T) {
 		t.Fatalf("content assembly: %d bytes", len(out.Rows[1].Content))
 	}
 	events, _ := svc.store.Events(DefaultSessionID, "", 8)
-	if len(events) != 2 || events[0].Kind != "session" || events[1].Kind != "session" {
+	if len(events) != 3 || events[0].Kind != "session" || events[1].Kind != "agent_step" || events[2].Kind != "session" {
 		t.Fatalf("durable events: %+v", events)
 	}
 }

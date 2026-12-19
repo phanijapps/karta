@@ -57,6 +57,10 @@ func (c *Client) DiscoverWindows(ctx context.Context, p Provider, token string, 
 			models[i].ContextWindow = metadata.ContextWindow
 			models[i].ToolsKnown, models[i].SupportsTools, models[i].Tier = metadata.ToolsKnown, metadata.SupportsTools, metadata.Tier
 			models[i].ProviderFingerprint = Fingerprint(p)
+			if metadata.ChatCapability != "" {
+				models[i].ChatCapability = metadata.ChatCapability
+				models[i].ChatCapabilityFingerprint = Fingerprint(p)
+			}
 		}
 	}
 	return models
@@ -109,6 +113,11 @@ func (c *Client) ollamaMetadata(ctx context.Context, root, token, model string) 
 	}
 	result.ToolsKnown = out.Capabilities != nil
 	result.SupportsTools = slices.Contains(out.Capabilities, "tools")
+	if slices.Contains(out.Capabilities, "completion") {
+		result.ChatCapability = ChatModel
+	} else if slices.Contains(out.Capabilities, "embedding") || slices.Contains(out.Capabilities, "rerank") {
+		result.ChatCapability = NonChatModel
+	}
 	if out.RemoteHost != "" || out.RemoteModel != "" || strings.HasSuffix(model, ":cloud") {
 		result.Tier = "cloud"
 	} else if endpoint, err := url.Parse(root); err == nil {

@@ -15,6 +15,49 @@ import (
 	"zbot/zh/domain"
 )
 
+func TestAttachmentSteerDeliveryBoundary(t *testing.T) {
+	for _, fixture := range []struct {
+		name, want string
+		maxCalls   int
+	}{
+		{name: "refused before the provider call", want: "undelivered", maxCalls: 1},
+		{name: "provider failure after dispatch", want: "unknown"},
+	} {
+		t.Run(fixture.name, func(t *testing.T) {
+			h := newHarness(t,
+				scriptStep{block: true, calls: []schema.ToolCall{{ID: "turn", Function: schema.FunctionCall{Name: ToolName, Arguments: toolArgs("karta help")}}}},
+				scriptStep{err: errors.New("provider connection lost")},
+			)
+			h.start()
+			ctx := t.Context()
+			const session = "attachment-steer"
+			if _, err := h.st.EnsureSession(session, "research"); err != nil {
+				t.Fatal(err)
+			}
+			file, err := h.st.StageAttachment(ctx, session, 0, "notes.txt", 4, 8, strings.NewReader("data"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			ch, err := h.engine.RunGoal(ctx, domain.GoalRequest{SessionID: session, Goal: "Wait", Model: "fake/m",
+				Budget: domain.GoalExecutionBudget{MaxModelCalls: fixture.maxCalls}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			waitFor(t, func() bool { return h.model.callCount() == 1 })
+			send := store.AttachmentSend{ID: "files", Files: []string{file.ID}, MaxFile: 4, MaxMessage: 8}
+			if _, err := h.engine.Steer(store.WithAttachmentSend(ctx, send), session, ""); err != nil {
+				t.Fatal(err)
+			}
+			close(h.model.release)
+			drain(t, ch)
+			_, status, saved, files, err := h.st.AttachmentSubmission(ctx, session, send.ID)
+			if err != nil || status != fixture.want || !saved || len(files) != 1 {
+				t.Fatalf("steering receipt = %s, saved %t, files %+v, err %v", status, saved, files, err)
+			}
+		})
+	}
+}
+
 // TestEinohandSteering: against the REAL store — queued (receipt), drained
 // at the turn boundary (dispatched, then confirmed), undelivered on cancel,
 // ErrNoLiveRun once the run has ended.
@@ -226,7 +269,7 @@ func TestEinohandSteering(t *testing.T) {
 	})
 	t.Run("the queue's reservation closes the window by construction", func(t *testing.T) {
 		q := newSteerQueue()
-		if err := q.reserve(func() error { q.pushLocked("a", "x"); return nil }); err != nil {
+		if err := q.reserve(func() error { q.pushLocked(steerEntry{id: "a", text: "x"}); return nil }); err != nil {
 			t.Fatal(err)
 		}
 		left := q.closeAndDrain()
@@ -290,4 +333,68 @@ func steeringRows(t *testing.T, h *harness, sessionID, status string) int {
 		}
 	}
 	return n
+}
+
+func TestWithdrawQueuedSteering(t *testing.T) {
+	h := newHarness(t, scriptStep{block: true, calls: []schema.ToolCall{{ID: "s1", Function: schema.FunctionCall{Name: ToolName, Arguments: toolArgs("karta help")}}}}, scriptStep{text: "completed"})
+	h.start()
+	session := "withdraw-steering"
+	ch, err := h.engine.RunGoal(t.Context(), domain.GoalRequest{SessionID: session, Goal: "wait", Model: "fake/m"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, func() bool { return h.model.callCount() == 1 })
+	if _, err := h.engine.Steer(t.Context(), session, "withdraw this exact instruction"); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := h.st.Events(session, "", 200)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var id string
+	for _, row := range rows {
+		var event domain.TimelineEvent
+		if json.Unmarshal([]byte(row.Payload), &event) == nil && event.Steering != nil && event.Steering.Status == "queued" {
+			id = event.Steering.SubmissionID
+		}
+	}
+	if id == "" {
+		t.Fatal("missing queued receipt")
+	}
+	if ok, err := h.engine.WithdrawSteering(t.Context(), session, id); err != nil || !ok {
+		t.Fatalf("withdraw = %v %v", ok, err)
+	}
+	if ok, err := h.engine.WithdrawSteering(t.Context(), session, id); err != nil || ok {
+		t.Fatalf("repeat = %v %v", ok, err)
+	}
+	close(h.model.release)
+	drain(t, ch)
+	rows, err = h.st.Events(session, "", 200)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var withdrawn bool
+	for _, row := range rows {
+		var event domain.TimelineEvent
+		if json.Unmarshal([]byte(row.Payload), &event) != nil || event.Steering == nil || event.Steering.SubmissionID != id {
+			continue
+		}
+		if event.Steering.Status == "withdrawn" {
+			withdrawn = true
+		} else if event.Steering.Status != "queued" {
+			t.Fatalf("withdrawn instruction got another outcome %s", event.Steering.Status)
+		}
+	}
+	if !withdrawn {
+		t.Fatal("missing durable withdrawal")
+	}
+	h.model.mu.Lock()
+	defer h.model.mu.Unlock()
+	for _, req := range h.model.requests {
+		for _, message := range req {
+			if strings.Contains(message.Content, "withdraw this exact instruction") {
+				t.Fatal("withdrawn text reached provider")
+			}
+		}
+	}
 }

@@ -66,7 +66,7 @@ func TestBootMountsEinohand(t *testing.T) {
 	if kit.chatTools == nil {
 		t.Fatal("the engine must replace the chat exchange's typed tools with the command tool")
 	}
-	chatTools := kit.chatTools([]domain.Tool{&fakeBashProbe{}}, "chat-default")
+	chatTools := kit.chatTools([]domain.Tool{&fakeBashProbe{}}, "chat-default", nil)
 	if len(chatTools) != 1 || chatTools[0].Def().Name != "bash" {
 		t.Fatalf("the chat exchange's tools = %d, want one named bash", len(chatTools))
 	}

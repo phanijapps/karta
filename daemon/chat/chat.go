@@ -84,7 +84,7 @@ type Service struct {
 	// extraTools mounts additional tool planes (the ward plane — the
 	// chat is the research surface; nil = none).
 	extraTools         func() []domain.Tool
-	extraToolsForModel func(string, providers.Provider, string) []domain.Tool
+	extraToolsForModel func(string, providers.Provider, string) ([]domain.Tool, ExchangeCard)
 	modelPolicy        func(string, providers.Provider, string) error
 	// activeWard renders the ## Active Ward section when the session
 	// hosts a ward (nil = never).
@@ -152,6 +152,9 @@ func (s *Service) runExchange(ctx context.Context, sess *store.Session, text, pr
 	if _, err := s.resolveSession(sessionID); err != nil {
 		return SendOutcome{Err: err}
 	}
+	if previous := s.attachmentOutcome(ctx, sessionID); previous != nil {
+		return *previous
+	}
 	root, err := s.store.EnsureSession(sessionID, sess.Type)
 	if err != nil {
 		return SendOutcome{Err: err}
@@ -170,7 +173,7 @@ func (s *Service) runExchange(ctx context.Context, sess *store.Session, text, pr
 	}
 
 	// 1. Persist the user message before any network call.
-	user, err := s.store.Append(store.Message{ID: s.idGen(), SessionID: sessionID, ExecutionID: root, Role: "user", Content: text})
+	user, err := s.store.AppendAttachmentMessage(ctx, store.Message{ID: s.idGen(), SessionID: sessionID, ExecutionID: root, Role: "user", Content: text}, store.AttachmentSendFrom(ctx), "")
 	if err != nil {
 		abandon(err)
 		return SendOutcome{Err: err}
@@ -211,8 +214,16 @@ func (s *Service) runExchange(ctx context.Context, sess *store.Session, text, pr
 			toolProv = domain.Multi(s.toolProv, staticProvider{extra})
 		}
 	}
+	var card ExchangeCard
 	if s.extraToolsForModel != nil {
-		if extra := s.extraToolsForModel(sessionID, p, model); len(extra) > 0 {
+		extra, exchangeCard := s.extraToolsForModel(sessionID, p, model)
+		for _, tool := range extra {
+			if copies, ok := tool.(interface{ CloseAttachments() }); ok {
+				defer copies.CloseAttachments()
+			}
+		}
+		card = exchangeCard
+		if len(extra) > 0 {
 			toolProv = domain.Multi(toolProv, staticProvider{extra})
 		}
 	}
@@ -236,6 +247,9 @@ func (s *Service) runExchange(ctx context.Context, sess *store.Session, text, pr
 		if section := s.activeWard(); section != "" {
 			prompt = strings.TrimSpace(prompt + "\n\n" + section)
 		}
+	}
+	if card != nil {
+		prompt = strings.TrimSpace(prompt + "\n\n" + card.Instructions())
 	}
 	messages := windowToChatMessages(hw)
 	if prompt != "" {
@@ -267,7 +281,8 @@ func (s *Service) runExchange(ctx context.Context, sess *store.Session, text, pr
 	told := false
 	var dropped *providers.ChatMessage
 	for round := 0; ; round++ {
-		final := round >= MaxToolRounds
+		staged := card != nil && card.Ready()
+		final := staged || round >= MaxToolRounds
 		offered := toolDefs
 		if final {
 			offered = nil
@@ -276,7 +291,11 @@ func (s *Service) runExchange(ctx context.Context, sess *store.Session, text, pr
 		messages = s.clearContext(ctx, sessionID, root, p.Name, model, messages, offered)
 		request := messages
 		if final {
-			request = withNote(slices.Clone(messages))
+			note := finalRoundNote
+			if staged {
+				note = stagedCardNote
+			}
+			request = withNote(slices.Clone(messages), note)
 			if dropped != nil {
 				request = append(request, *dropped)
 				for _, call := range dropped.ToolCalls {
@@ -284,6 +303,7 @@ func (s *Service) runExchange(ctx context.Context, sess *store.Session, text, pr
 				}
 			}
 		}
+		s.emitContextEstimate(ctx, sessionID, root, p.Name, model, request, offered)
 		res, err := complete(ctx, request, offered)
 		if err != nil {
 			return fail(err)
@@ -291,30 +311,39 @@ func (s *Service) runExchange(ctx context.Context, sess *store.Session, text, pr
 		usage.PromptTokens += res.Usage.PromptTokens
 		usage.CompletionTokens += res.Usage.CompletionTokens
 
+		if staged {
+			if err := ctx.Err(); err != nil {
+				return fail(err)
+			}
+			res.Message = redactCardIntent(res.Message, card)
+			return s.answerRow(ctx, sessionID, root, providerName, model, res, usage, &outcome, fail, card)
+		}
 		stray := final && len(res.Message.ToolCalls) > 0
 		if !stray && (len(res.Message.ToolCalls) == 0 || res.FinishReason != "tool_calls") {
 			// Final answer row (provenance + request usage + reasoning).
-			return s.answerRow(ctx, sessionID, root, providerName, model, res, usage, &outcome, fail)
+			return s.answerRow(ctx, sessionID, root, providerName, model, res, usage, &outcome, fail, nil)
 		}
 		if final {
 			if told {
 				// the note changed nothing: text, if any, is the answer
+				res.Message = redactCardIntent(res.Message, card)
 				if strings.TrimSpace(res.Message.Content) == "" {
 					res = providers.ChatResponse{Message: providers.ChatMessage{Role: "assistant", Content: roundsSpentAnswer}, FinishReason: "stop"}
 				}
-				return s.answerRow(ctx, sessionID, root, providerName, model, res, usage, &outcome, fail)
+				return s.answerRow(ctx, sessionID, root, providerName, model, res, usage, &outcome, fail, nil)
 			}
 			told = true
-			m := res.Message
+			m := redactCardIntent(res.Message, card)
 			dropped = &m
 			continue
 		}
 
 		// Persist the assistant tool-call INTENT before executing.
-		intentJSON, _ := json.Marshal(res.Message.ToolCalls)
+		history := redactCardIntent(res.Message, card)
+		intentJSON, _ := json.Marshal(history.ToolCalls)
 		intent, err := s.store.Append(store.Message{
 			ID: s.idGen(), SessionID: sessionID, ExecutionID: root, Role: "assistant",
-			Content: res.Message.Content, Reasoning: res.Message.Reasoning,
+			Content: history.Content, Reasoning: history.Reasoning,
 			ToolCalls: string(intentJSON),
 			Provider:  providerName, Model: model,
 		})
@@ -323,11 +352,11 @@ func (s *Service) runExchange(ctx context.Context, sess *store.Session, text, pr
 		}
 		s.emitEvent(intent, root, "")
 		outcome.Rows = append(outcome.Rows, intent)
-		messages = append(messages, chatToProvider(res.Message))
+		messages = append(messages, history)
 
 		// Execute each requested tool; persist result rows.
 		for _, call := range res.Message.ToolCalls {
-			result := domain.Execute(ctx, toolProv, call.Function.Name, call.Function.Arguments)
+			result := domain.Execute(domain.WithRunScope(ctx, domain.RunScope{SessionID: sessionID, ExecutionID: root, Agent: "root"}), toolProv, call.Function.Name, call.Function.Arguments)
 			// a facade tool (einohand's bash) names the capability it ran
 			ranAs := call.Function.Name
 			if result.ExecutedAs != "" {
@@ -351,52 +380,6 @@ func (s *Service) runExchange(ctx context.Context, sess *store.Session, text, pr
 		}
 	}
 }
-
-// windowToChatMessages maps a HistoryWindow to provider messages; the
-// summary becomes a system message.
-func windowToChatMessages(hw store.HistoryWindow) []providers.ChatMessage {
-	var out []providers.ChatMessage
-	if hw.Summary != nil {
-		out = append(out, providers.ChatMessage{Role: "system", Content: hw.Summary.Content})
-	}
-	// call id → the wire name the model called (a facade tool's rows record
-	// the capability that ran; the replayed tool message must answer the
-	// call under the name the call used, or a provider may refuse the pair)
-	wire := map[string]string{}
-	for _, m := range hw.Rows {
-		if m.ToolCalls == "" {
-			continue
-		}
-		var calls []struct {
-			ID       string                `json:"id"`
-			Function struct{ Name string } `json:"function"`
-		}
-		if json.Unmarshal([]byte(m.ToolCalls), &calls) == nil {
-			for _, c := range calls {
-				if c.ID != "" && c.Function.Name != "" {
-					wire[c.ID] = c.Function.Name
-				}
-			}
-		}
-	}
-	for _, m := range hw.Rows {
-		if m.Role == "tool" && strings.HasPrefix(m.ToolCallID, "script:") {
-			continue // a call a script made through a run's bridge (20): the person's record, never the model's message
-		}
-		name := m.ToolName
-		if w, ok := wire[m.ToolCallID]; ok {
-			name = w
-		}
-		cm := providers.ChatMessage{Role: m.Role, Content: m.Content, ToolCallID: m.ToolCallID, Name: name}
-		if m.ToolCalls != "" {
-			_ = json.Unmarshal([]byte(m.ToolCalls), &cm.ToolCalls)
-		}
-		out = append(out, cm)
-	}
-	return out
-}
-
-func chatToProvider(m providers.ChatMessage) providers.ChatMessage { return m }
 
 // toolChatDefs maps the provider's tools to OpenAI defs.
 func toolChatDefs(p domain.Provider) []providers.ChatToolDef {

@@ -23,13 +23,12 @@ async function selectArchive(page: Page) {
   return page.getByRole('dialog', { name: 'Preview imported skill' });
 }
 
-test('Skills follows Agents and opens an inert, read-only view', async ({ page }) => {
+test('Skills is available from the workspace menu and opens an inert, read-only view', async ({ page }) => {
   await mockLibrary(page);
   await page.goto('/agents');
-  const sidebar = page.locator('#left-sidebar');
-  const destinations = sidebar.getByRole('button', { name: /^(Agents|Skills|Schedules)$/ });
-  await expect(destinations).toHaveText(['Agents', 'Skills', 'Schedules']);
-  await sidebar.getByRole('button', { name: 'Skills', exact: true }).click();
+  const sidebar = page.getByRole('navigation', { name: 'Workspace navigation' });
+  await page.getByRole('button', {name:'Window modes',exact:true}).click();
+  await page.getByRole('group', {name:'Workspace modes'}).getByRole('button', {name:'Skills',exact:true}).click();
   await expect(page).toHaveURL(/\/skills$/);
   await expect(sidebar.getByRole('button', { name: 'Skills', exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByText('1 skill file failed to load')).toBeVisible();
@@ -43,7 +42,7 @@ test('Skills follows Agents and opens an inert, read-only view', async ({ page }
   await page.getByRole('button', { name: 'All skills' }).click();
   await expect(page.getByRole('button', { name: /Code review/ })).toBeFocused();
   await page.goBack();
-  await expect(page.getByRole('heading', { name: 'Agents', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Agents', exact: true, level: 1 })).toBeVisible();
   await page.goForward();
   await expect(page.getByRole('heading', { name: 'Skills', exact: true })).toBeVisible();
 });

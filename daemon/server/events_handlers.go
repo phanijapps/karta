@@ -76,7 +76,7 @@ func (s *Server) StreamSessionEvents(w http.ResponseWriter, r *http.Request, ses
 			if isRetiredKind(string(evt.Kind)) {
 				continue // nothing emits these since 38b; the wire stays free of them
 			}
-			live := sseEvent{ID: evt.ID, SessionID: evt.SessionID, Kind: string(evt.Kind), Text: evt.Text, Ward: evt.Ward, ToolCall: evt.ToolCall, Hook: evt.Hook, Compaction: evt.Compaction, AlayaToolInvoked: evt.AlayaToolInvoked, Agent: evt.Agent, ExecutionID: evt.ExecutionID, ParentID: evt.ParentID, Delegation: evt.Delegation, SessionState: evt.SessionState, ExecutionTelemetry: evt.ExecutionTelemetry, GoalPlan: evt.GoalPlan, GoalProgress: evt.GoalProgress, EvidenceReview: evt.EvidenceReview, Steering: evt.Steering, Timestamp: evt.Timestamp}
+			live := sseEvent{ID: evt.ID, SessionID: evt.SessionID, Kind: string(evt.Kind), Text: evt.Text, Artifact: evt.Artifact, SurfaceMessageID: evt.SurfaceMessageID, MemoryRecall: evt.MemoryRecall, Ward: evt.Ward, ToolCall: evt.ToolCall, Hook: evt.Hook, Compaction: evt.Compaction, AlayaToolInvoked: evt.AlayaToolInvoked, Agent: evt.Agent, ExecutionID: evt.ExecutionID, ParentID: evt.ParentID, Delegation: evt.Delegation, SessionState: evt.SessionState, ExecutionTelemetry: evt.ExecutionTelemetry, GoalPlan: evt.GoalPlan, GoalProgress: evt.GoalProgress, EvidenceReview: evt.EvidenceReview, Steering: evt.Steering, Timestamp: evt.Timestamp}
 			writeSSE(w, live)
 			flusher.Flush()
 		}

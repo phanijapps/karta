@@ -2,6 +2,7 @@ package server
 
 import (
 	"fmt"
+	"mime"
 	"net"
 	"net/http"
 	"strings"
@@ -36,12 +37,17 @@ func guardMutations(next http.Handler) http.Handler {
 			return
 		}
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
-			// The archive-import preview is the ONE multipart exemption:
-			// trusted-Host (above) plus Origin enforcement replaces the
-			// JSON-type cross-site barrier on this route only.
+			// File endpoints retain the same Host and Origin checks as JSON.
 			multipart := r.URL.Path == "/api/skills/import/preview" &&
 				strings.HasPrefix(strings.ToLower(r.Header.Get("Content-Type")), "multipart/form-data")
-			if r.Method != http.MethodDelete && !multipart {
+			kind, _, mediaErr := mime.ParseMediaType(r.Header.Get("Content-Type"))
+			session, attachmentRoute := strings.CutPrefix(r.URL.Path, "/api/sessions/")
+			session, suffix := strings.CutSuffix(session, "/attachments")
+			binaryUpload := r.Method == http.MethodPost && attachmentRoute && suffix && session != "" &&
+				!strings.Contains(session, "/") && mediaErr == nil && kind == "application/octet-stream"
+			connectorArchive := r.Method == http.MethodPost && r.URL.Path == "/api/admin/connectors/packages/review-zip" &&
+				mediaErr == nil && kind == "application/zip"
+			if r.Method != http.MethodDelete && !multipart && !binaryUpload && !connectorArchive {
 				ct := strings.ToLower(r.Header.Get("Content-Type"))
 				if !strings.HasPrefix(ct, "application/json") {
 					writeError(w, http.StatusUnsupportedMediaType, "unsupported_media_type", "mutations require a JSON content type")

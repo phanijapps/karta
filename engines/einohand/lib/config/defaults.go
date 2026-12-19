@@ -18,13 +18,14 @@ type DelegationConfig struct {
 // source of truth.
 func Default() Config {
 	return Config{
-		Delegation: DelegationConfig{MaxDepth: DefaultDelegationMaxDepth, MaxParallelChildren: 3},
-		Execution:  defaultExecutionConfig(),
-		Server:     ServerConfig{Address: "127.0.0.1:8787"},
-		Compaction: CompactionConfig{ToolResultCap: DefaultToolResultCap},
-		Skills:     SkillsConfig{},
-		Wards:      WardsConfig{VaultRoot: ""}, // empty = OS-aware ~/Documents/wards (wards.ResolveVaultRoot)
-		Providers:  []ProviderConfig{},         // marshals as `providers: []` so the key is discoverable
+		Attachments: DefaultAttachmentConfig(),
+		Delegation:  DelegationConfig{MaxDepth: DefaultDelegationMaxDepth, MaxParallelChildren: 3},
+		Execution:   defaultExecutionConfig(),
+		Server:      ServerConfig{Address: "127.0.0.1:8787"},
+		Compaction:  CompactionConfig{ToolResultCap: DefaultToolResultCap},
+		Skills:      SkillsConfig{},
+		Wards:       WardsConfig{VaultRoot: ""}, // empty = OS-aware ~/Documents/wards (wards.ResolveVaultRoot)
+		Providers:   []ProviderConfig{},         // marshals as `providers: []` so the key is discoverable
 		Alaya: AlayaConfig{
 			Provider:  "local",
 			Embedding: AlayaEmbeddingConfig{Model: DefaultAlayaEmbeddingModel, Dim: DefaultAlayaEmbeddingDim},

@@ -116,10 +116,19 @@ func (h *Host) sourceIdentityLocked() (domain.WardSourceIdentity, error) {
 		identity.Epoch = h.sourceEpoch
 		return identity, nil
 	}
+	current, err := os.Lstat(h.wardDir)
+	if err != nil || !current.IsDir() || h.wardEntryInfo == nil || !os.SameFile(h.wardEntryInfo, current) {
+		return domain.WardSourceIdentity{}, fmt.Errorf("ward source directory was replaced")
+	}
 	if h.sourceGuard == nil {
 		root, err := os.OpenRoot(h.wardDir)
 		if err != nil {
 			return domain.WardSourceIdentity{}, fmt.Errorf("ward source directory unavailable")
+		}
+		pinned, err := root.Stat(".")
+		if err != nil || !os.SameFile(h.wardEntryInfo, pinned) {
+			_ = root.Close()
+			return domain.WardSourceIdentity{}, fmt.Errorf("ward source directory was replaced")
 		}
 		var token [32]byte
 		if _, err = rand.Read(token[:]); err != nil {
@@ -132,7 +141,7 @@ func (h *Host) sourceIdentityLocked() (domain.WardSourceIdentity, error) {
 	if err != nil {
 		return domain.WardSourceIdentity{}, fmt.Errorf("ward source directory unavailable")
 	}
-	current, err := os.Stat(h.sourceGuard.path)
+	current, err = os.Lstat(h.sourceGuard.path)
 	if err != nil || !current.IsDir() || !os.SameFile(pinned, current) {
 		return domain.WardSourceIdentity{}, fmt.Errorf("ward source directory was replaced")
 	}

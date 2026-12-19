@@ -3,11 +3,14 @@ package wards
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"sync"
 	"testing"
 	"time"
+
+	"zbot/zh/domain"
 )
 
 func TestWardRuntimeFilesFollowRelinkAndKeepOneRecordPerDay(t *testing.T) {
@@ -130,5 +133,51 @@ func TestMigrateWardInstructionsPreservesSeparateLegacyPrompts(t *testing.T) {
 	}
 	if rules, role, err := vault.ReadRunInstructions("authored", "writer"); err != nil || rules != "Rules picked by the user." || role != "An independent role." {
 		t.Fatalf("existing shared instructions: rules=%q role=%q err=%v", rules, role, err)
+	}
+}
+
+func TestLegacyPromptGuardUsesSourceAndBytes(t *testing.T) {
+	base := t.TempDir()
+	root := filepath.Join(base, "vault")
+	if err := os.Mkdir(root, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	vault, err := OpenManaged(t.Context(), root, filepath.Join(base, "home"), os.Rename)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ward, err := vault.RegisterWard(t.Context(), "notes", "", "create")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = vault.SaveAgentPrompt("notes", "reviewer", "", true); err != nil {
+		t.Fatal(err)
+	}
+	legacy := filepath.Join(ward.Location.Path, ".zbot", "agents", "reviewer", "prompt.md")
+	if err := os.MkdirAll(filepath.Dir(legacy), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(legacy, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	dedicated, err := vault.ReadAgentPromptSource("notes", "reviewer")
+	if err != nil || dedicated.Kind != "dedicated" || dedicated.Text != "" {
+		t.Fatalf("dedicated source: %+v, %v", dedicated, err)
+	}
+	if err := os.Remove(legacy); err != nil {
+		t.Fatal(err)
+	}
+	shared, err := vault.ReadAgentPromptSource("notes", "reviewer")
+	if err != nil || shared.Kind != "shared" || shared.Text != dedicated.Text || shared.Revision == dedicated.Revision {
+		t.Fatalf("source change: %+v, %v", shared, err)
+	}
+	if _, err := vault.SaveAgentPromptIfCurrent("notes", "reviewer", "must not overwrite shared rules", dedicated.Revision); !errors.Is(err, domain.ErrWardPromptRevision) {
+		t.Fatalf("stale source accepted: %v", err)
+	}
+	if _, err := vault.SaveAgentPromptIfCurrent("notes", "reviewer", "explicit shared edit", shared.Revision); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := vault.SaveAgentPromptIfCurrent("notes", "reviewer", "stale overwrite", shared.Revision); !errors.Is(err, domain.ErrWardPromptRevision) {
+		t.Fatalf("stale content accepted: %v", err)
 	}
 }

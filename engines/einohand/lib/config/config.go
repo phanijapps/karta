@@ -30,6 +30,7 @@ type Config struct {
 	Execution    ExecutionConfig    `yaml:"execution"`
 	Skills       SkillsConfig       `yaml:"skills"`
 	ModelCatalog ModelCatalogConfig `yaml:"model_catalog"`
+	Attachments  AttachmentConfig   `yaml:"attachments"`
 }
 
 // SystemPromptConfig is the RETIRED `system_prompt:` selection (27): the
@@ -51,6 +52,8 @@ const DefaultDelegationMaxDepth = 1
 // ServerConfig is the daemon's HTTP listen address.
 type ServerConfig struct {
 	Address string `yaml:"address"`
+	// ConnectorAddress enables the dedicated worker listener on literal loopback.
+	ConnectorAddress string `yaml:"connector_address,omitempty"`
 	// ApiToken optionally guards the OpenAI-compatible /v1 channel
 	// (bearer). Empty (default) keeps the loopback-only posture.
 	ApiToken string `yaml:"api_token"`
@@ -291,11 +294,14 @@ func Load(paths Paths) (Config, error) {
 			}
 		}
 	}
-	var cfg Config
+	cfg := Config{Attachments: DefaultAttachmentConfig()}
 	dec := yaml.NewDecoder(bytes.NewReader(raw))
 	dec.KnownFields(true)
 	if err := dec.Decode(&cfg); err != nil {
 		return Config{}, fmt.Errorf("config: parse %s: %w", paths.ConfigFile, err)
+	}
+	if err := cfg.Attachments.validate(); err != nil {
+		return Config{}, fmt.Errorf("config: %s: %w", paths.ConfigFile, err)
 	}
 	// 30: `engine` and `engine_loop` are retired — one engine, one run path.
 	// The keys are still parsed (a strict decoder would fail the homes that

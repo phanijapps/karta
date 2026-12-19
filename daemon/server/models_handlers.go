@@ -17,17 +17,19 @@ import (
 // a deleted or renamed provider's stale entries and timestamps drop out
 // no matter how the store changed (API, watcher, hand edit).
 func (s *Server) ListModels(w http.ResponseWriter, r *http.Request) {
-	configured := make(map[string]struct{}, 8)
+	configured := make(map[string]providers.Provider, 8)
 	for _, p := range s.store.List() {
-		configured[p.Name] = struct{}{}
+		configured[p.Name] = p
 	}
 	snap := s.catalog.Snapshot()
 	models := make([]apigen.ModelEntry, 0, len(snap.Models))
 	for _, m := range snap.Models {
-		if _, ok := configured[m.Provider]; !ok {
+		provider, ok := configured[m.Provider]
+		if !ok {
 			continue
 		}
-		entry := apigen.ModelEntry{Provider: apigen.Id(m.Provider), Id: m.ID}
+		capability := apigen.ModelEntryChatCapability(m.ChatEligibility(provider))
+		entry := apigen.ModelEntry{Provider: apigen.Id(m.Provider), Id: m.ID, ChatCapability: &capability}
 		if m.ContextWindow > 0 {
 			entry.ContextWindow = &m.ContextWindow
 		}

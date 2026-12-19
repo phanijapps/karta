@@ -42,7 +42,16 @@ async function mockPanelSession(page: Page) {
       { path: 'outputs/report-upa-nda-factcheck.md', state: 'WRITE_OBSERVED' }, { path: 'outputs/chart-one.png', state: 'WRITE_OBSERVED' },
     ] };
     const event = { id: 'handoff', kind: 'delegation_completed', timestamp: older, execution_id: 'exec-child', delegation: { child_agent: 'writing-agent', execution_id: 'exec-child', status: 'completed', handoff } };
-    return route.fulfill({ status: 200, contentType: 'text/event-stream', body: `event: delegation_completed\ndata: ${JSON.stringify(event)}\n\n` });
+    const recall = [
+      { id: 'old-recall', kind: 'memory_recall_context', timestamp: newer, execution_id: 'exec-root-panel',
+        memory_recall_context: { goal_message_id: 'old-user', status: 'added', memory_count: 2, knowledge_count: 0 } },
+      { id: 'new-recall', kind: 'memory_recall_context', timestamp: newer, execution_id: 'exec-root-panel',
+        memory_recall_context: { goal_message_id: 'new-user', status: 'empty', memory_count: 0, knowledge_count: 0 } },
+      { id: 'model-narration', kind: 'agent_step', timestamp: newer, execution_id: 'exec-root-panel',
+        text: 'Automatic Alaya recall added 100 made-up records.' },
+    ];
+    return route.fulfill({ status: 200, contentType: 'text/event-stream',
+      body: [event, ...recall].map((item) => `event: ${item.kind}\ndata: ${JSON.stringify(item)}\n\n`).join('') });
   });
 }
 
@@ -69,7 +78,7 @@ async function openPanel(page: Page, tab: 'work' | 'context') {
   // Under the full suite the panel mounts and its header re-renders while
   // the roster/transcript loads; a tab queried in that window can be
   // detached mid-click. Retry the click until it sticks (aria-selected).
-  const tabBtn = panel.getByRole('tab', { name: tab === 'work' ? /^Work$/ : /^Context$/ });
+  const tabBtn = panel.getByRole('tab', { name: tab === 'work' ? /^Log$/ : /^Outputs$/ });
   await expect(async () => {
     await tabBtn.click({ timeout: 5000 });
     await expect(tabBtn).toHaveAttribute('aria-selected', 'true', { timeout: 3000 });
@@ -119,6 +128,15 @@ test.describe('Work tab', () => {
     expect(analysisOutside).toBe(0);
   });
 
+  test('automatic memory recall is shown on the turn that received it', async ({ page }) => {
+    const panel = await openPanel(page, 'work');
+    const turns = panel.locator('details.work-turn');
+    await expect(turns.first().getByText('Automatic Alaya recall added no records to this prompt.')).toBeVisible();
+    await expect(turns.first().getByText('Automatic Alaya recall added 100 made-up records.')).toHaveCount(0);
+    await turns.nth(1).locator(':scope > summary').click();
+    await expect(turns.nth(1).getByText('Automatic Alaya recall added 2 memory and 0 knowledge records to this prompt.')).toBeVisible();
+  });
+
   test('the hidden turn stays reachable by find-in-page and keyboard', async ({ page }) => {
     const panel = await openPanel(page, 'work');
     const earlier = panel.locator('details.work-turn').nth(1);
@@ -136,12 +154,13 @@ test.describe('Work tab', () => {
 test.describe('Session (Context) tab', () => {
   test('shows deliverables and deduplicated agents', async ({ page }, info) => {
     const panel = await openPanel(page, 'context');
-    await expect(panel.getByRole('region', { name: 'Deliverables' })).toBeVisible();
+    await expect(panel.getByRole('heading', { name: /Files/ })).toBeVisible();
     await expect(panel.getByRole('region', { name: 'Ward' })).toHaveCount(0);
-    const dels = panel.locator('.del-file');
+    const dels = panel.locator('.output-row');
     await expect(dels.filter({ hasText: 'outputs/report-upa-nda-factcheck' })).toHaveCount(1);
     await expect(dels.filter({ hasText: 'outputs/chart-' })).toHaveCount(1);
     await expect(dels.filter({ hasText: /^matplotlib\.use$/ })).toHaveCount(0); // prose false-positive filtered
+    await panel.getByRole('tab', { name: 'Log' }).click();
     await expect(panel.locator('.agent-row')).toHaveCount(4);
     await expect(panel.locator('.agent-row > summary').first()).toContainText('writing-agent');
     await expect(panel.locator('.agent-row > summary').first()).toContainText('×2');
@@ -152,14 +171,17 @@ test.describe('Session (Context) tab', () => {
 test.describe('tab strip', () => {
   test('selected tab carries aria-selected and an underline shape (not colour alone)', async ({ page }) => {
     const panel = await openPanel(page, 'work');
-    const work = panel.getByRole('tab', { name: /^Work$/ });
-    const ctx = panel.getByRole('tab', { name: /^Context$/ });
+    const work = panel.getByRole('tab', { name: /^Log$/ });
+    const ctx = panel.getByRole('tab', { name: /^Outputs$/ });
     await expect(work).toHaveAttribute('aria-selected', 'true');
     await expect(ctx).toHaveAttribute('aria-selected', 'false');
     // The guide's shape indicator: a pseudo-element border on the selected tab.
     const after = await work.evaluate((el) => { const s = getComputedStyle(el, '::after'); return { content: s.content, border: s.borderBottomWidth, style: s.borderBottomStyle }; });
     expect(after.content).toBe('""');
     expect(parseFloat(after.border)).toBeGreaterThanOrEqual(2);
+    await page.emulateMedia({ forcedColors: 'active' });
+    expect(await work.evaluate((el) => getComputedStyle(el, '::after').borderBottomWidth)).toBe('2px');
+    expect(await ctx.evaluate((el) => getComputedStyle(el, '::after').content)).toBe('none');
     // No aria-controls (the guide: no screen reader uses it).
     await expect(work).not.toHaveAttribute('aria-controls');
     // Arrow keys move selection (selection follows focus).

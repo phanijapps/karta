@@ -17,22 +17,29 @@ var agentPromptKindRe = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 
 // AgentSpec is a declarative agent definition loaded from ~/.zbot/agents/*.yaml.
 type AgentSpec struct {
-	Type               AgentType  `yaml:"type,omitempty"`
-	WardDefault        bool       `yaml:"ward_default,omitempty"`
-	Name               string     `yaml:"name"`
-	SystemPrompt       string     `yaml:"system_prompt,omitempty"`
-	WardPrompt         bool       `yaml:"ward_prompt,omitempty"`
-	AlayaEnabled       *bool      `yaml:"alaya_enabled,omitempty"`
-	Prompt             string     `yaml:"prompt,omitempty"`
-	Model              string     `yaml:"model,omitempty"`
-	Tools              []string   `yaml:"tools,omitempty"`
-	Description        string     `yaml:"description,omitempty"`
-	DisplayName        string     `yaml:"display_name,omitempty"`
-	MaxDepth           int        `yaml:"max_depth,omitempty"`
-	RequireToolUse     bool       `yaml:"require_tool_use,omitempty"`
-	RequiredToolGroups [][]string `yaml:"required_tool_groups,omitempty"`
-	MaxOutputTokens    int        `yaml:"max_output_tokens,omitempty"`
-	ReasoningEffort    string     `yaml:"reasoning_effort,omitempty"`
+	InheritedSoul         string                 `yaml:"-"`
+	Type                  AgentType              `yaml:"type,omitempty"`
+	WardDefault           bool                   `yaml:"ward_default,omitempty"`
+	Name                  string                 `yaml:"name"`
+	SystemPrompt          string                 `yaml:"system_prompt,omitempty"`
+	Soul                  string                 `yaml:"-"`
+	SoulRevision          string                 `yaml:"soul_revision,omitempty"`
+	OperatingInstructions *OperatingInstructions `yaml:"operating_instructions,omitempty"`
+	DefaultIfMissing      bool                   `yaml:"-"`
+	RegistrationID        string                 `yaml:"registration_id,omitempty"`
+	GenerativeUI          bool                   `yaml:"generative_ui,omitempty"`
+	WardPrompt            bool                   `yaml:"ward_prompt,omitempty"`
+	AlayaEnabled          *bool                  `yaml:"alaya_enabled,omitempty"`
+	Prompt                string                 `yaml:"prompt,omitempty"`
+	Model                 string                 `yaml:"model,omitempty"`
+	Tools                 []string               `yaml:"tools,omitempty"`
+	Description           string                 `yaml:"description,omitempty"`
+	DisplayName           string                 `yaml:"display_name,omitempty"`
+	MaxDepth              int                    `yaml:"max_depth,omitempty"`
+	RequireToolUse        bool                   `yaml:"require_tool_use,omitempty"`
+	RequiredToolGroups    [][]string             `yaml:"required_tool_groups,omitempty"`
+	MaxOutputTokens       int                    `yaml:"max_output_tokens,omitempty"`
+	ReasoningEffort       string                 `yaml:"reasoning_effort,omitempty"`
 
 	// Workspace: each agent may own its own ward in the vault OR its own
 	// local folder outside ~/.zbot (mutually exclusive). All agents share
@@ -232,6 +239,9 @@ func validateAgentSpec(spec *AgentSpec, homeDir string) error {
 	if len(spec.SystemPrompt) > agentBodyLimit {
 		return fmt.Errorf("system_prompt exceeds %d bytes", agentBodyLimit)
 	}
+	if err := validateAuthoring(spec); err != nil {
+		return err
+	}
 	if !validEffort(spec.ReasoningEffort) {
 		return fmt.Errorf("reasoning_effort must be one of %s, %s, %s, %s (got %q)", EffortLow, EffortMedium, EffortHigh, EffortNone, spec.ReasoningEffort)
 	}
@@ -347,6 +357,13 @@ func decodeAgentYAML(raw []byte) (AgentSpec, error) {
 	if err := dec.Decode(&extra); !errors.Is(err, io.EOF) {
 		return AgentSpec{}, fmt.Errorf("decode: multiple YAML documents are not allowed")
 	}
+	if body := spec.OperatingInstructions; body != nil && body.SoulFileValue != nil {
+		if spec.SoulRevision != "" {
+			return AgentSpec{}, fmt.Errorf("choose either operating_instructions.soul or soul_revision")
+		}
+		spec.Soul = *body.SoulFileValue
+		body.SoulFileValue = nil
+	}
 	return spec, nil
 }
 
@@ -394,6 +411,10 @@ func loadAgents(snap *Snapshot, dir string, errs *[]LoadError) {
 		}
 		if err := validateAgentSpec(&spec, homeDir); err != nil {
 			addErr(errs, path, KindAgent, err)
+			continue
+		}
+		if err := loadAgentSoul(dir, &spec); err != nil {
+			addErr(errs, path, KindAgent, fmt.Errorf("read agent Soul: %w", err))
 			continue
 		}
 		spec.Path = path

@@ -35,7 +35,7 @@ func NewRootCmd() *cobra.Command {
 func rootCmd(api apiProvider) *cobra.Command {
 	root := &cobra.Command{
 		Use:           "zbot",
-		Short:         "Karta's terminal client — a contract-only view of the zbotd daemon",
+		Short:         productName + " terminal client — a contract-only view of the zbotd daemon",
 		SilenceErrors: true,
 		SilenceUsage:  true,
 	}
@@ -49,7 +49,9 @@ func rootCmd(api apiProvider) *cobra.Command {
 		newWardsCmd(api),
 		newPrefsCmd(api),
 		newDaemonCmd(api),
+		newConnectorLifecycleCmd(api),
 		newTUICmd(api),
+		newStdioCmd(api),
 	)
 	return root
 }

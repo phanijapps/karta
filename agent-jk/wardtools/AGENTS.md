@@ -64,7 +64,8 @@ layout template + digest.
   the context — the first engine's rule: refuse). With a run bridge on
   the context (`zh/domain.RunBridge`) it writes a `karta` shim under
   `<dir>/.karta/bin` first on `PATH` (`exec "$KARTA_BIN" __karta "$@"`)
-  and sets `KARTA_SOCKET`/`KARTA_BIN`: a script can call Karta's own
+  and sets `KARTA_SOCKET`/`KARTA_BIN`. Select the dedicated `karta-bridge`
+  executable if present, or the product's `__karta` mode: a script can call Karta's own
   capabilities, and nothing is a CLI process.
 
 ## Containment + digest (add-ward-hosting close-out)
@@ -82,3 +83,6 @@ layout template + digest.
   `ward_created` (persist then publish).
 
 **Entering or creating a ward tells its skills (34).** `ward_use`'s and `ward_create`'s packets gain `## Ward skills` when the ward keeps `.zbot/skills` or legacy `.agents/skills` — the FreeHand rows (`registry.ScanSkillDir` + `registry.ListRows` (every skill, uncapped — 35)), the person-only flag honoured, a link-named skill directory skipped, less the ones a user skill of the same name shadows (the product gives every host the home's skills root with `SetUserSkillsDir`; scan errors are logged); a ward without none gains no section. The host's `WardView.Dir` names the ward's directory for reading; `Active()` returns `{Name, Dir}`.
+
+`ReadWardAttachment` reads a regular file from the pinned active ward for result
+images. It uses the same source identity guard as ward reads.

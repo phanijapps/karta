@@ -160,11 +160,12 @@ func (t *fakeTool) calls() []string {
 
 // fakeHooks decides by tool name; anything unlisted is allowed.
 type fakeHooks struct {
-	mu        sync.Mutex
-	decisions map[string]domain.HookDecision
-	seen      []domain.HookEvent
-	ctxErrs   []error                // the context's state at each event (a hook run with an expired one)
-	onEvent   func(domain.HookEvent) // called for every event a runner sees
+	mu            sync.Mutex
+	decisions     map[string]domain.HookDecision
+	postDecisions map[string]domain.HookDecision
+	seen          []domain.HookEvent
+	ctxErrs       []error                // the context's state at each event (a hook run with an expired one)
+	onEvent       func(domain.HookEvent) // called for every event a runner sees
 }
 
 func (h *fakeHooks) Run(ctx context.Context, ev domain.HookEvent) (domain.HookDecision, error) {
@@ -179,6 +180,9 @@ func (h *fakeHooks) Run(ctx context.Context, ev domain.HookEvent) (domain.HookDe
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if d, ok := h.decisions[ev.ToolName]; ok && ev.Event == domain.HookPreToolUse {
+		return d, nil
+	}
+	if d, ok := h.postDecisions[ev.ToolName]; ok && ev.Event == domain.HookPostToolUse {
 		return d, nil
 	}
 	return domain.HookDecision{Action: domain.HookAllow}, nil

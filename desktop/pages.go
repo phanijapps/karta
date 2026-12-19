@@ -32,22 +32,22 @@ pre { white-space: pre-wrap; word-break: break-word; padding: .75rem 1rem; borde
 `
 
 func startingPage(home, addr string, timeout time.Duration) string {
-	return page("Starting Karta", fmt.Sprintf(`
-<h1><span class="spin" aria-hidden="true"></span>Starting Karta</h1>
+	return page("Starting "+productName, fmt.Sprintf(`
+<h1><span class="spin" aria-hidden="true"></span>Starting %s</h1>
 <p>The product is starting under <code>%s</code> and will answer on <code>%s</code>.</p>
 <p class="muted">A first start bootstraps the home and can take a minute. This window gives up after %s and says why.</p>`,
-		html.EscapeString(home), html.EscapeString(addr), timeout))
+		html.EscapeString(productName), html.EscapeString(home), html.EscapeString(addr), timeout))
 }
 
 func failedPage(err error, bin string) string {
-	return page("Karta did not start", fmt.Sprintf(`
-<h1>Karta did not start</h1>
+	return page(productName+" did not start", fmt.Sprintf(`
+<h1>%s did not start</h1>
 <p>Run the product from a terminal to see the full output:</p>
 <pre>%s -home &lt;home&gt;</pre>
 <h2>What happened</h2>
 <pre>%s</pre>
 <p class="muted">Binary: %s</p>`,
-		html.EscapeString(bin), html.EscapeString(err.Error()), html.EscapeString(bin)))
+		html.EscapeString(productName), html.EscapeString(bin), html.EscapeString(err.Error()), html.EscapeString(bin)))
 }
 
 func page(title, body string) string {

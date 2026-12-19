@@ -277,7 +277,7 @@ func (d *delegator) start(ctx context.Context, agentName, task, callID string) d
 // child is closed as failed. Either way the child's frames are forwarded
 // and its completion recorded (supervise).
 func (d *delegator) launch(c *childRun, events chan domain.TimelineEvent, startedID string, stopWatch func() bool, spec registry.AgentSpec) {
-	childScope := runScope{sessionID: d.parent.sessionID, execID: c.id, agent: spec.Name, events: events, losses: c.run.losses,
+	childScope := runScope{artifactAllowed: d.rc.artifactAllowed && allowsArtifact(spec.Tools), connectorAllowed: d.rc.connectorAllowed && allowsConnectorAction(spec.Tools, d.rc.localOnly), rootAgent: d.rc.actionRoot(), sessionID: d.parent.sessionID, execID: c.id, agent: spec.Name, events: events, losses: c.run.losses,
 		rundir: d.rc.rundir, workDir: d.rc.workDir, localOnly: d.rc.localOnly, parentEvent: startedID}
 	scopeCtx := domain.WithRunScope(c.run.ctx, domain.RunScope{SessionID: d.parent.sessionID, ExecutionID: c.id, Agent: spec.Name})
 	if err := d.e.startChild(scopeCtx, childScope, c.run, d.in, spec, c.task); err != nil {

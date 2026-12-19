@@ -81,7 +81,7 @@ func wireChatToolPlane(chatSvc *chat.Service, wards domain.WardProvider, caps *d
 		})
 	}
 	chatSvc.SetModelPolicy(modelrouting.ChatLocalModelPolicy(host, db, catalog))
-	chatSvc.SetExtraToolsForModel(func(sessionID string, provider providers.Provider, model string) []domain.Tool {
+	chatSvc.SetExchangeTools(func(sessionID string, provider providers.Provider, model string) ([]domain.Tool, chat.ExchangeCard) {
 		var set []domain.Tool
 		seen := map[string]bool{}
 		for _, c := range caps.For(domain.PlaneChat) {
@@ -116,9 +116,13 @@ func wireChatToolPlane(chatSvc *chat.Service, wards domain.WardProvider, caps *d
 		if kit.chatTools != nil {
 			// 24: the chat exchange offers the one command tool over these
 			// guarded capabilities
-			return kit.chatTools(set, sessionID)
+			if kit.chatCard != nil {
+				tool, card := kit.chatCard(host, sessionID)
+				return kit.chatTools(append(set, tool), sessionID, host), card
+			}
+			return kit.chatTools(set, sessionID, host), nil
 		}
-		return set
+		return set, nil
 	})
 	if host != nil {
 		chatSvc.SetActiveWard(func() string {

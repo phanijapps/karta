@@ -149,10 +149,10 @@ if git diff --quiet HEAD -- "$CONTRACT" 2>/dev/null; then :; else
     note "rule 5.3: $CONTRACT changed without CONTRACT_CHANGE=1 — contract-first flow: declare, codegen, then implement"
   fi
 fi
-gen_hash() { md5sum daemon/server/apigen/gen.go daemon/apiclient/gen.go agent-jk/ui/src/shared/api/client.ts agent-jk/ui/src/shared/api/schema.d.ts 2>/dev/null | md5sum | cut -d' ' -f1; }
+gen_hash() { md5sum daemon/server/apigen/gen.go daemon/server/apigen/worker/gen.go daemon/apiclient/gen.go agent-jk/ui/src/shared/api/client.ts agent-jk/ui/src/shared/api/schema.d.ts 2>/dev/null | md5sum | cut -d' ' -f1; }
 # A missing generated file hashes as nothing (2>/dev/null) and would hide
 # the drift: name it before hashing.
-for gen in daemon/server/apigen/gen.go daemon/apiclient/gen.go agent-jk/ui/src/shared/api/client.ts agent-jk/ui/src/shared/api/schema.d.ts; do
+for gen in daemon/server/apigen/gen.go daemon/server/apigen/worker/gen.go daemon/apiclient/gen.go agent-jk/ui/src/shared/api/client.ts agent-jk/ui/src/shared/api/schema.d.ts; do
   [[ -f "$gen" ]] || note "rule 5.3: generated file $gen missing — run task codegen"
 done
 before=$(gen_hash)

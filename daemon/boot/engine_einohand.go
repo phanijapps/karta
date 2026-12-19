@@ -9,9 +9,11 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"os"
 	"sync"
 	"time"
 
+	"zbot/daemon/chat"
 	"zbot/engine/einohand"
 	"zbot/engine/einohand/lib/hooks"
 	"zbot/engine/einohand/lib/modelrouting"
@@ -64,6 +66,7 @@ func (m *mounts) mountEngine(ctx context.Context, in engineMountInputs, kit *eng
 			EnsureWard:            ensureWardFor(wardVault, kit.ensureWard),
 			WardFiles:             wardFiles,
 			RenderKind:            in.renderKind,
+			PinKind:               in.pinKind,
 			Recall:                alayaRecallFn(in.alayaSys),
 			MCPServers: func() []sysprompt.MCPServer {
 				return mcpServerLines(in.reg.Snapshot(), in.caps)
@@ -106,7 +109,18 @@ func (m *mounts) mountEngine(ctx context.Context, in engineMountInputs, kit *eng
 			return wardFiles.RecordWardCompletion(ward, session.ID, session.Title, outcome, completedAt)
 		}
 	}
-	eng := einohand.New(einohand.Deps{
+	attachmentHome, err := os.Stat(in.paths.Home)
+	if err != nil {
+		return fmt.Errorf("identify the chat attachment home: %w", err)
+	}
+	einohand.ReapChatAttachmentCopies(in.paths.Home, attachmentHome)
+	kit.clearAttachmentCopies = func(sessionID string) {
+		einohand.ClearChatAttachmentCopies(hosts.runDir(sessionID), attachmentHome)
+	}
+	eng := einohand.New(einohand.Deps{Artifacts: in.artifacts,
+		ConnectorAction:  in.connectorAction,
+		ConnectorCatalog: in.connectorCatalog,
+		Components:       in.components,
 		WardRunCompleted: onCompletion,
 		Providers:        in.provStore,
 		Store:            in.db,
@@ -117,6 +131,7 @@ func (m *mounts) mountEngine(ctx context.Context, in engineMountInputs, kit *eng
 		Tools:            in.caps.ProviderFor(domain.PlaneResearch),
 		ToolsForSession:  hosts.toolsFor(in.caps),
 		RunDir:           hosts.runDir,
+		AttachmentHome:   attachmentHome,
 		SkillsForSession: in.skillRows,
 		WardHost:         hosts.host,
 		Snapshot:         in.reg.Snapshot,
@@ -142,10 +157,18 @@ func (m *mounts) mountEngine(ctx context.Context, in engineMountInputs, kit *eng
 	// 24: Quick Chat gets the one tool too — the same parser, verb table and
 	// hooks as research, over the chat plane's guarded capabilities.
 	kit.defaultSteps = einohand.DefaultMaxSteps
-	kit.chatTools = func(typed []domain.Tool, sessionID string) []domain.Tool {
+	kit.chatCard = func(host domain.WardHost, sessionID string) (domain.Tool, chat.ExchangeCard) {
+		var dir string
+		if host != nil {
+			dir = hosts.runDir(sessionID)
+		}
+		card := einohand.NewQuickChatSurface(in.db, host, dir, attachmentHome)
+		return card.Tool(), card
+	}
+	kit.chatTools = func(typed []domain.Tool, sessionID string, host domain.WardHost) []domain.Tool {
 		return []domain.Tool{einohand.NewCommandTool(einohand.CommandToolOptions{
-			Tools: staticProvider{typed}, Hooks: &hooks.Runner{Snapshot: in.reg.Snapshot},
-			Store: in.db, Bus: in.bus, SessionID: sessionID, RunDir: hosts.runDir,
+			Artifacts: in.artifacts, WardHost: func(string) domain.WardHost { return host }, Tools: staticProvider{typed}, Hooks: &hooks.Runner{Snapshot: in.reg.Snapshot},
+			Store: in.db, Bus: in.bus, SessionID: sessionID, RunDir: hosts.runDir, AttachmentHome: attachmentHome,
 			Description: "Run a bash command (bash -lc) in this chat's working directory (its ward's, or the chat's run " +
 				"directory when no ward is entered — `karta ward list` / `karta ward use NAME`); output is bounded and the " +
 				"full text is kept: print what you need. Karta's own capabilities are commands whose FIRST word is karta: " +
@@ -193,17 +216,17 @@ func wardOrchestratorFor(vault domain.WardVault) func(string) string {
 	return vault.OrchestratorModel
 }
 
-func alayaRecallFn(alayaSys *alaya.System) func(ctx context.Context, goal string, limit int) ([]string, []string) {
+func alayaRecallFn(alayaSys *alaya.System) func(ctx context.Context, goal string, limit int) ([]string, []string, error) {
 	if alayaSys == nil {
 		return nil
 	}
-	return func(ctx context.Context, goal string, limit int) ([]string, []string) {
+	return func(ctx context.Context, goal string, limit int) ([]string, []string, error) {
 		if limit <= 0 {
 			limit = 8
 		}
 		page, err := alayaSys.Recall(ctx, domain.RecallRequest{Query: goal, Limit: limit}, domain.AlayaHostContext{Source: domain.SourceAgent, AgentID: "root"})
 		if err != nil {
-			return nil, nil
+			return nil, nil, err
 		}
 		var memory, knowledge []string
 		for _, h := range page.Items {
@@ -228,6 +251,6 @@ func alayaRecallFn(alayaSys *alaya.System) func(ctx context.Context, goal string
 				memOnly = append(memOnly, m)
 			}
 		}
-		return memOnly, knowledge
+		return memOnly, knowledge, nil
 	}
 }

@@ -384,7 +384,7 @@ test('delegations are pills; the slideout shows the agent\'s calls and report; t
   await expect(answers).not.toContainText('The answer');
   await expect(answers).toContainText('Pressures on the Indian Rupee');
   await expect(page.getByRole('article', { name: 'Assistant message' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'View work' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'View log' })).toBeVisible();
   // A pill opens the slideout: agent, task, cost from the executions,
   // the calls, and the report. Escape closes it with focus back on the pill.
   const research = pills.nth(0);
@@ -453,8 +453,8 @@ test('the Work tab attributes steps, shows delegation cards with cost, and total
     await page.getByRole('button', { name: 'Toggle right sidebar' }).click();
   }
   const panel = page.getByRole('complementary', { name: 'Session context' });
-  await panel.getByRole('tab', { name: /Work/ }).click();
-  const work = panel.getByRole('tabpanel', { name: 'Work' });
+  await panel.getByRole('tab', { name: /Log/ }).click();
+  const work = panel.getByRole('tabpanel', { name: 'Log' });
   // Two separate delegation steps (never merged); expanding one shows its
   // children, each labelled with the agent that took it.
   const delegateSteps = work.locator('.step.delegation');
@@ -510,8 +510,8 @@ test('a stale state response never overwrites newer run totals', async ({ page }
     await page.getByRole('button', { name: 'Toggle right sidebar' }).click();
   }
   const panel = page.getByRole('complementary', { name: 'Session context' });
-  await panel.getByRole('tab', { name: /Work/ }).click();
-  const work = panel.getByRole('tabpanel', { name: 'Work' });
+  await panel.getByRole('tab', { name: /Log/ }).click();
+  const work = panel.getByRole('tabpanel', { name: 'Log' });
   await expect(work.locator('footer.run-foot')).toContainText('Session: 1M prompt');
   // Wait out the stale response: the totals and the analysis must stand.
   await page.waitForTimeout(900);
@@ -558,8 +558,8 @@ test('interleaved children nest under their own delegation by execution, not by 
     await page.getByRole('button', { name: 'Toggle right sidebar' }).click();
   }
   const panel = page.getByRole('complementary', { name: 'Session context' });
-  await panel.getByRole('tab', { name: /Work/ }).click();
-  const work = panel.getByRole('tabpanel', { name: 'Work' });
+  await panel.getByRole('tab', { name: /Log/ }).click();
+  const work = panel.getByRole('tabpanel', { name: 'Log' });
   const delegateSteps = work.locator('.step.delegation');
   await expect(delegateSteps).toHaveCount(2);
   // alpha's step (which arrived AFTER both delegations started) nests

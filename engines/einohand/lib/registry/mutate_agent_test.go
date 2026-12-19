@@ -21,6 +21,95 @@ func loadedAgentReg(t *testing.T) (*Registry, string, string) {
 	return r, home, agDir
 }
 
+func TestInlineAgentMarkdownRoundTrip(t *testing.T) {
+	r, _, dir := loadedAgentReg(t)
+	const source = "\ufeff# Persona\r\n\r\nBe precise.\n\n"
+	created, err := r.CreateAgent(AgentSpec{
+		Name: "author", Soul: source, OperatingInstructions: &OperatingInstructions{Identity: source},
+	})
+	if err != nil || created.Soul != source || created.OperatingInstructions == nil || created.OperatingInstructions.Identity != source {
+		t.Fatalf("round trip: %+v, %v", created, err)
+	}
+	if created.SoulRevision != "" {
+		t.Fatal("inline Soul has a file reference")
+	}
+	if _, err = os.Stat(filepath.Join(dir, "author")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("unexpected sidecar directory: %v", err)
+	}
+	if _, err = decodeAgentYAML([]byte("name: author\nsoul_revision: legacy\noperating_instructions:\n  soul: ''\n")); err == nil {
+		t.Fatal("mixed representations were accepted")
+	}
+}
+
+func TestAgentSoulRevisionRoundTripAndExternalEdit(t *testing.T) {
+	r, _, agents := loadedAgentReg(t)
+	const original = "# Persona\r\n\r\nBe precise.\n"
+	const external = "# Externally edited\n"
+	legacy := strings.Repeat("a", 64)
+	name := "author"
+	path := filepath.Join(agents, name, legacy, "SOUL.md")
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	spec := AgentSpec{Name: name, SoulRevision: legacy, OperatingInstructions: &OperatingInstructions{
+		Goal: "Organize notes", Workflow: "Find sources", Guardrails: "Ask before writing",
+	}}
+	raw, err := marshalAgentYAML(spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(filepath.Join(agents, name+".yaml"), raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r.LoadAll(Dirs{Agents: agents})
+	created := r.Snapshot().Agents[name]
+	if created.Soul != original {
+		t.Fatalf("load legacy Soul: %+v", created)
+	}
+	readback, err := r.UpdateAgent(name, spec, AgentUpdateOptions{Revision: AgentRevision(created), Soul: &created.Soul})
+	if err != nil || readback.SoulRevision != legacy {
+		t.Fatalf("unchanged Soul triggered conversion: %+v, %v", readback, err)
+	}
+	if err := os.WriteFile(path, []byte(external), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.UpdateAgent(name, spec, AgentUpdateOptions{Revision: AgentRevision(readback)}); !errors.Is(err, ErrAgentRevision) {
+		t.Fatalf("stale edit: %v", err)
+	}
+	fresh := r.Snapshot().Agents[name]
+	tooLarge := strings.Repeat("\x00", agentBodyLimit)
+	_, err = r.UpdateAgent(name, spec, AgentUpdateOptions{
+		Revision: AgentRevision(fresh), PromptPatch: &AgentPromptPatch{SystemPrompt: &tooLarge},
+	})
+	if err == nil {
+		t.Fatal("accepted a manifest larger than the YAML limit")
+	}
+	stillSaved, err := r.AgentForPreview(name, AgentRevision(fresh))
+	if err != nil || stillSaved.SoulRevision != legacy || stillSaved.Soul != external {
+		t.Fatalf("failed conversion touched the saved Soul: %+v, %v", stillSaved, err)
+	}
+	goal := "Make decisions easier to find."
+	updated, err := r.UpdateAgent(name, spec, AgentUpdateOptions{
+		Revision: AgentRevision(fresh), PromptPatch: &AgentPromptPatch{Instructions: &OperatingInstructionsPatch{Goal: &goal}},
+	})
+	if err != nil || updated.Soul != external || updated.SoulRevision != "" {
+		t.Fatalf("convert Soul: %+v, %v", updated, err)
+	}
+	if old, err := os.ReadFile(path); err != nil || string(old) != external {
+		t.Fatalf("legacy source was modified: %q, %v", old, err)
+	}
+	empty := ""
+	reset, err := r.UpdateAgent(name, AgentSpec{}, AgentUpdateOptions{
+		Revision: AgentRevision(updated), PromptPatch: &AgentPromptPatch{Soul: &empty},
+	})
+	if err != nil || reset.Soul != "" || reset.SoulRevision != "" || reset.OperatingInstructions == nil {
+		t.Fatalf("reset Soul: %+v, %v", reset, err)
+	}
+}
+
 func TestAgentCRUDTriStateToolsMCPsAndSecurity(t *testing.T) {
 	r, home, agDir := loadedAgentReg(t)
 	extDir := t.TempDir()

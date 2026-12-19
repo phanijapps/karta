@@ -20,25 +20,28 @@ const defaults: LayoutPrefs = { leftMode: 'expanded', leftWidth: LEFT.default, r
 const layout = (p: Partial<LayoutPrefs>, w: number, drawer: 'left' | 'right' | null = null) =>
   computeLayout({ ...defaults, ...p }, w, drawer);
 
-test('defaults: 260 left, 320 right, a 48px rail, breakpoints 768 / 1280', () => {
+test('defaults: 205 left, 265 right, a 67px rail, single pane below 801px', () => {
   const v = layout({}, 1440);
-  assert.equal(v.leftW, 260);
+  assert.equal(v.leftW, 205);
   assert.equal(v.rightW, 0);
   assert.equal(v.wideL, true);
   assert.equal(v.wideR, true);
   assert.equal(layout({}, 1280).wideR, true);
-  assert.equal(layout({}, 1279).wideR, false);
-  assert.equal(layout({}, 768).wideL, true);
-  assert.equal(layout({}, 767).wideL, false);
+  assert.equal(layout({}, 999).wideR, true);
+  assert.equal(layout({}, 800).wideL, false);
+  assert.equal(layout({}, 799).wideL, false);
   assert.equal(layout({ leftMode: 'rail' }, 1440).leftW, RAIL_WIDTH);
   assert.equal(layout({ leftMode: 'hidden' }, 1440).leftW, 0);
 });
 
-test('worked number: 768 with a 480 preference caps the left at 408 so the centre keeps 360', () => {
-  const v = layout({ leftWidth: 480 }, 768);
-  assert.equal(v.leftMax, 408);
-  assert.equal(v.leftW, 408);
-  assert.equal(768 - v.leftW, CENTRE_FLOOR);
+test('800px uses one surface, with both drawers accessible and desktop preferences preserved', () => {
+  const prefs = { leftWidth: 480, rightMode: 'docked' as const };
+  const v = layout(prefs, 800);
+  assert.equal(v.leftW, 0);
+  assert.equal(v.rightW, 0);
+  assert.equal(layout(prefs, 800, 'left').effLeft, 'drawer');
+  assert.equal(layout(prefs, 800, 'right').effRight, 'drawer');
+  assert.equal(gridTracks(computeLayout({ ...defaults, ...prefs }, 844, null, 390)), 'minmax(0, 1fr)');
   // The preference is untouched by the cap: a wider window returns it.
   assert.equal(layout({ leftWidth: 480 }, 1440).leftW, 480);
 });
@@ -88,11 +91,11 @@ test('the right panel keeps its minimum and the centre its floor at every width 
       }
     }
   }
-  for (let w = 768; w < 1280; w += 3) {
-    const v = layout({ leftWidth: LEFT.max }, w);
-    assert.equal(v.rightW, 0, 'the right is a drawer below 1280');
-    assert.equal(v.effRight, 'closed');
-    assert.ok(v.leftW >= LEFT.min, `left ${v.leftW} at ${w}`);
+  for (let w = 801; w <= 1000; w += 3) {
+    const v = layout({ leftWidth: LEFT.max, rightMode:'docked' }, w);
+    assert.equal(v.rightW, 220);
+    assert.equal(v.effRight, 'docked');
+    assert.equal(v.leftW, 160);
     assert.ok(w - v.leftW >= CENTRE_FLOOR, `centre at ${w}`);
   }
 });
@@ -104,17 +107,17 @@ test('narrow windows: the drawer is transient and the preferences are untouched'
   assert.equal(narrow.leftW, 0);
   assert.equal(narrow.rightW, 0);
   assert.equal(computeLayout({ ...defaults, leftMode: 'hidden', rightMode: 'docked' }, 375, 'left').effLeft, 'drawer');
-  assert.equal(computeLayout({ ...defaults, rightMode: 'closed' }, 1024, 'right').effRight, 'drawer');
+  assert.equal(computeLayout({ ...defaults, rightMode: 'closed' }, 700, 'right').effRight, 'drawer');
   // 768–1279: the left docks, the right is a drawer only while asked for.
-  const mid = layout({ rightMode: 'docked' }, 1024);
+  const mid = layout({ rightMode: 'docked' }, 900);
   assert.equal(mid.effLeft, 'expanded');
-  assert.equal(mid.effRight, 'closed');
+  assert.equal(mid.effRight, 'docked');
 });
 
 test('separators expose the range they can set now (effective max) and clamps keep preferences in range', () => {
   const v = layout({ leftWidth: 480, rightMode: 'docked', rightWidth: RIGHT.max }, 1280);
   assert.deepEqual(v.leftRange, [200, 360]);
-  assert.deepEqual(v.rightRange, [280, 560]);
+  assert.deepEqual(v.rightRange, [220, 560]);
   assert.equal(clampLeftWidth(1000), LEFT.max);
   assert.equal(clampLeftWidth(199.6), 200);
   assert.equal(clampRightWidth(300.4), 300);
@@ -123,9 +126,9 @@ test('separators expose the range they can set now (effective max) and clamps ke
 
 test('total for non-finite inputs: a NaN preference or viewport reads as the default, never a NaN track', () => {
   const nan = computeLayout({ leftMode: 'expanded', leftWidth: NaN, rightMode: 'docked', rightWidth: NaN }, 1440, null);
-  assert.equal(nan.leftW, 260);
-  assert.equal(nan.rightW, 320);
-  assert.equal(gridTracks(nan), '260px minmax(0, 1fr) 320px');
+  assert.equal(nan.leftW, 205);
+  assert.equal(nan.rightW, 265);
+  assert.equal(gridTracks(nan), '205px minmax(0, 1fr) 265px');
   const nanViewport = layout({}, NaN);
   assert.equal(nanViewport.wideL, false);
   assert.equal(nanViewport.leftW, 0);
@@ -139,16 +142,16 @@ test('total for non-finite inputs: a NaN preference or viewport reads as the def
   assert.equal(layout({ rightMode: 'docked', rightWidth: 1 }, 1440).rightW, RIGHT.min);
 });
 
-test('grid tracks: no track for hidden/closed panels, the rail is 48, the centre is minmax(0, 1fr)', () => {
-  assert.equal(gridTracks(layout({}, 1440)), '260px minmax(0, 1fr)');
-  assert.equal(gridTracks(layout({ leftMode: 'hidden', rightMode: 'docked' }, 1440)), 'minmax(0, 1fr) 320px');
-  assert.equal(gridTracks(layout({ leftMode: 'rail', rightMode: 'docked' }, 1440)), '48px minmax(0, 1fr) 320px');
+test('grid tracks: no track for hidden/closed panels, the rail is 67, the centre is minmax(0, 1fr)', () => {
+  assert.equal(gridTracks(layout({}, 1440)), '205px minmax(0, 1fr)');
+  assert.equal(gridTracks(layout({ leftMode: 'hidden', rightMode: 'docked' }, 1440)), 'minmax(0, 1fr) 265px');
+  assert.equal(gridTracks(layout({ leftMode: 'rail', rightMode: 'docked' }, 1440)), '67px minmax(0, 1fr) 265px');
   assert.equal(gridTracks(layout({}, 375)), 'minmax(0, 1fr)');
 });
 
 test('effective tab: the global preference wins; else the session-type default', () => {
-  assert.equal(effectiveTab(null, true), 'work');
-  assert.equal(effectiveTab(null, false), 'context');
-  assert.equal(effectiveTab('context', true), 'context');
+  assert.equal(effectiveTab(null, true), 'outputs');
+  assert.equal(effectiveTab(null, false), 'outputs');
+  assert.equal(effectiveTab('context', true), 'outputs');
   assert.equal(effectiveTab('work', false), 'work');
 });

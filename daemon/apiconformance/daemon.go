@@ -106,8 +106,14 @@ func buildDaemon(ctx context.Context, tb testing.TB) (string, error) {
 			cmd = exec.CommandContext(ctx, "go", "build", "-o", binary, ".")
 			cmd.Dir = filepath.Join(daemonDir, "..", "agent-jk")
 			{ // the run bridge's client beside the product (20), as task build:agent-jk ships it
-				client := exec.CommandContext(ctx, "go", "build", "-o", filepath.Join(filepath.Dir(binary), "karta"), "./cmd/karta") // beside the product, where the shell tool looks
+				client := exec.CommandContext(ctx, "go", "build", "-o", filepath.Join(filepath.Dir(binary), "karta-bridge"), "./cmd/karta") // beside the product, where the shell tool looks
 				client.Dir, client.Env = cmd.Dir, append(os.Environ(), "CGO_ENABLED=1", "GOWORK=off")
+				// Model the desktop distribution's namesake executable. It must
+				// never be selected as the script bridge client.
+				if err := os.WriteFile(filepath.Join(filepath.Dir(binary), "karta"), []byte("#!/bin/sh\nexit 97\n"), 0o755); err != nil {
+					buildErr = err
+					return
+				}
 				if out, err := client.CombinedOutput(); err != nil {
 					buildErr = fmt.Errorf("apiconformance: go build (karta client): %w\n%s", err, out)
 					return
@@ -149,6 +155,10 @@ func buildDaemon(ctx context.Context, tb testing.TB) (string, error) {
 // a free loopback port (three attempts). It fails the test when /healthz
 // does not answer.
 func StartDaemon(ctx context.Context, tb testing.TB) *Daemon {
+	return startDaemonWithConfig(ctx, tb, nil)
+}
+
+func startDaemonWithConfig(ctx context.Context, tb testing.TB, configure func(home, config string) (string, error)) *Daemon {
 	tb.Helper()
 	bin, err := buildDaemon(ctx, tb)
 	if err != nil {
@@ -162,7 +172,7 @@ func StartDaemon(ctx context.Context, tb testing.TB) *Daemon {
 	var lastErr error
 	for attempt := 1; attempt <= 3; attempt++ {
 		d := &Daemon{tb: tb}
-		if err := d.start(ctx, bin, daemonDir, lbdb); err != nil {
+		if err := d.start(ctx, bin, daemonDir, lbdb, configure); err != nil {
 			lastErr = err
 			d.kill()
 			continue // kill() removed the attempt's root
@@ -173,7 +183,7 @@ func StartDaemon(ctx context.Context, tb testing.TB) *Daemon {
 	return nil
 }
 
-func (d *Daemon) start(ctx context.Context, bin, daemonDir, lbdb string) error {
+func (d *Daemon) start(ctx context.Context, bin, daemonDir, lbdb string, configure func(home, config string) (string, error)) error {
 	root, err := os.MkdirTemp("", "apiconformance-")
 	if err != nil {
 		return err
@@ -202,6 +212,12 @@ func (d *Daemon) start(ctx context.Context, bin, daemonDir, lbdb string) error {
 		return err
 	}
 	cfg := strings.NewReplacer("__ADDRESS__", strings.TrimPrefix(d.address, "http://"), "__VAULT_ROOT__", vault).Replace(string(tmpl))
+	if configure != nil {
+		cfg, err = configure(d.home, cfg)
+		if err != nil {
+			return err
+		}
+	}
 	if err := os.WriteFile(filepath.Join(d.home, "config.yaml"), []byte(cfg), 0o600); err != nil {
 		return err
 	}

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import { X, Users, ListTree, FileText } from '@lucide/svelte';
+  import OutputsPanel from './OutputsPanel.svelte';
+  import { X, Users, ListTree, FolderOpen } from '@lucide/svelte';
   import type { Sessions } from '../entities/session/session.svelte';
   import { conversationTurns, type ConversationTurn } from '../features/chat-stream/conversation-turns';
   import WorkSteps from '../features/chat-stream/WorkSteps.svelte';
@@ -10,7 +11,7 @@
   import { deriveContextUsage } from '../features/chat-stream/context-meter';
   import { deriveLive } from '../features/chat-stream/live-activity';
   import LiveNarration from '../features/chat-stream/LiveNarration.svelte';
-  import type { DelegationPayload, Timeline } from '../shared/sse/timeline.svelte';
+  import type { DelegationPayload, MemoryRecallContext, Timeline } from '../shared/sse/timeline.svelte';
   import { fmtTokens } from '../shared/ui/format';
   import { fmtDuration } from '../entities/timeline-event/duration';
   import { PANEL_TABS, type PanelTab } from './layout-rules';
@@ -18,15 +19,13 @@
 
   // FSD note: the app layer composes features — importing the step view
   // here is app → features (allowed), not a cross-feature import.
-  let { sessions, layout, inDrawer = false, workRequest, onclose }: {
+  let { sessions, layout, inDrawer = false, workRequest, onclose, onmessage }: {
     sessions: Sessions; layout: Layout;
-    inDrawer?: boolean; workRequest?: { key: string; trigger: HTMLButtonElement }; onclose: () => void;
+    inDrawer?: boolean; workRequest?: { key: string; trigger: HTMLButtonElement }; onclose: () => void; onmessage: (id: string) => void;
   } = $props();
 
-  // Tabs: Work (the tool history — the live one, default for research)
-  // and Context (deliverables and agents). The user's tab choice is a GLOBAL
-  // preference in the layout store (G1 F7); the effective tab is the
-  // preference, else the session-type default.
+  // Outputs is the default. Log keeps the existing persisted work key and
+  // transient jump-to-turn behavior.
   let overriddenRequest = $state<typeof workRequest>();
   const tab = $derived<PanelTab>(workRequest && workRequest !== overriddenRequest ? 'work' : layout.tabFor(sessions.isResearch));
   let workBody = $state<HTMLDivElement>();
@@ -135,7 +134,7 @@
   const contextUsage = $derived(deriveContextUsage(live.events));
   // The live rail: the model's narration and tool calls from FRAMES (ahead
   // of the transcript refresh), for whichever execution is live now.
-  const liveActivity = $derived(deriveLive(live.events));
+  const liveActivity = $derived(deriveLive(sessions.isResearch ? live.events : []));
   // A run is live from the ENGINE's frames, not the roster (which lags a
   // send by up to its 4s refresh): the live reducer names the execution
   // from the first frame and clears it on the terminal frame. The roster's
@@ -273,6 +272,18 @@
     return out;
   });
 
+  function recallText(recall: MemoryRecallContext) {
+    switch (recall.status) {
+      case 'added':
+        return `Automatic Alaya recall added ${recall.memory_count} memory and ${recall.knowledge_count} knowledge records to this prompt.`;
+      case 'empty': return 'Automatic Alaya recall added no records to this prompt.';
+      case 'disabled': return 'Automatic Alaya recall is disabled for this agent.';
+      case 'unavailable': return 'Automatic Alaya recall is unavailable.';
+      case 'omitted': return 'This prompt has no automatic Alaya context section.';
+      case 'failed': return 'Automatic Alaya recall could not complete.';
+    }
+  }
+
   // Newest turn first: "now" leads, the past follows and collapses.
   const turnsNewestFirst = $derived([...workTurns].reverse());
   const inspectingEarlierTurn = $derived(!!workRequest && workRequest.key !== turnsNewestFirst[0]?.key);
@@ -309,16 +320,15 @@
         <button
           role="tab"
           id={`right-tab-${t}`}
-          aria-label={t === 'work' ? 'Work' : 'Context'}
+          aria-label={({ work: 'Log', context: 'Outputs', outputs: 'Outputs' })[t]}
           aria-describedby={t === 'work' && running ? 'right-tab-work-live' : undefined}
           aria-selected={tab === t}
           tabindex={tab === t ? 0 : -1}
-          class:active={tab === t}
           bind:this={tabEls[t]}
           onclick={() => selectTab(t)}
         >
           {#if t === 'work'}
-            <ListTree size={13} aria-hidden="true" /> Work
+            <ListTree size={13} aria-hidden="true" /> Log
             {#if running}
               <span class="live-dot" aria-hidden="true"></span>
               <!-- The live state, as a DESCRIPTION of the tab (not its
@@ -327,7 +337,7 @@
               <span id="right-tab-work-live" class="sr-only">working</span>
             {/if}
           {:else}
-            Context
+            <FolderOpen size={13} aria-hidden="true" /> Outputs
           {/if}
         </button>
       {/each}
@@ -343,7 +353,7 @@
          detail), grouped under the user message that started them. The
          expanded-step keys live in the layout store (right above this
          view), so a remount loses nothing. -->
-    <div class="context-body work" id="right-panel-work" bind:this={workBody} role="tabpanel" aria-label="Work" tabindex="0">
+    <div class="context-body work" id="right-panel-work" bind:this={workBody} role="tabpanel" aria-label="Log" tabindex="0">
       {#if workRequest && !workTurns.some((turn) => turn.key === workRequest.key)}<p class="muted small" role="status">Work details for this turn are unavailable.</p>{/if}
       {#if running}<LiveNarration activity={liveActivity} agentLabel={liveAgentLabel} />{/if}
       {#if sessions.messages.length === 0 && !running}
@@ -368,6 +378,7 @@
         {/if}
         {#each turnsNewestFirst as turn, i (turn.key)}
           {@const dCards = delegationsByTurn[turn.key] ?? []}
+          {@const recall = live.memoryRecalls[turn.key]}
           {@const isOpen = turn.live || i === 0}
           <!-- Every turn is a native disclosure: the live / latest one open,
                earlier ones one line. Its analysis, steps and delegations
@@ -384,6 +395,7 @@
               {:else if (i > 0 || !lastResult) && turn.answers.length}
                 <p class="turn-status">Answered</p>
               {/if}
+              {#if recall}<p class="muted small">{recallText(recall)}</p>{/if}
               <WorkSteps messages={turn.rows} liveTurnId={turn.live ? (turn.liveTurnId ?? liveTurnId) : undefined} usage={contextUsage} bind:open={layout.right.expandedSteps} bind:autoOpened={layout.right.autoOpened} />
               {#if dCards.length}
                 <section class="delegations" aria-label="Delegations">
@@ -426,20 +438,6 @@
           </footer>
         {/if}
       {/if}
-    </div>
-  {:else}
-  <div class="context-body" id="right-panel-context" role="tabpanel" aria-label="Context" tabindex="0">
-    <!-- SESSION: what this session is working in, who worked on it, and
-         what it produced. Every row answers a question the user has; the
-         old file tree and repeated briefs answered none. -->
-    {#if deliverables.length}
-      <section class="ctx-section" aria-label="Deliverables">
-        <p class="ctx-title"><FileText size={12} aria-hidden="true" /> Deliverables</p>
-        {#each deliverables as d (d.path)}
-          <p class="del-file" class:missing={d.state === 'MISSING'} title={d.state === 'WRITE_OBSERVED' ? 'Written by this session' : d.state === 'PRESENT' ? 'Available' : d.state}>{d.path}</p>
-        {/each}
-      </section>
-    {/if}
     <section class="ctx-section" aria-label="Agents">
       <p class="ctx-title"><Users size={12} aria-hidden="true" /> Agents <span class="muted">· {agents.length ? agentSummary.total : 'none yet'}</span></p>
       {#if agentSummary.groups.length}
@@ -453,22 +451,16 @@
         <p class="muted small">{sessions.isResearch ? 'No delegations yet in this session.' : 'Delegation is a research-session capability.'}</p>
       {/if}
     </section>
-  </div>
+    </div>
+  {:else}
+    <OutputsPanel {sessions} {deliverables} {onmessage} />
   {/if}
 
 </aside>
 
 <style>
-  .context { height: 100%; display: flex; flex-direction: column; border-left: 1px solid var(--ds-color-border); background: var(--ds-color-background); }
-  .tabs { display: flex; gap: var(--ds-space-1); }
-  .tabs [role="tab"] { display: inline-flex; align-items: center; gap: .3rem; padding: var(--ds-space-2); font-size: var(--ds-font-nav); min-height: 32px; color: var(--ds-color-muted); border-radius: 6px; }
-  /* Selected tab: styled from aria-selected (visual and accessible state
-     can't disagree) with a pseudo-element underline — a shape, not colour
-     alone; never box-shadow, which forced-colors mode removes. */
-  .tabs [role="tab"] { position: relative; }
-  .tabs [role="tab"][aria-selected="true"] { color: var(--ds-color-text); background: var(--ds-color-hover); }
-  .tabs [role="tab"][aria-selected="true"]::after { content: ''; position: absolute; inset: auto 6px 0; border-block-end: 2px solid var(--ds-color-accent); border-radius: 2px; }
-  .tabs [role="tab"]:focus-visible { outline-offset: -2px; }
+  .context { height: 100%; display: flex; flex-direction: column; border-inline-start: 1px solid var(--ds-color-workspace-outline); background: var(--ds-color-work-background); }
+  .tabs { align-self: stretch; gap: 0 var(--ds-space-4); font-size: var(--ds-font-nav); }
   /* A running session: a STATIC marker (WCAG 2.2.2); completion is announced by the live regions. */
   .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ds-color-success); flex-shrink: 0; }
   .context-body.work { padding: var(--ds-space-3); gap: var(--ds-space-4); }
@@ -484,15 +476,13 @@
 
   .turn-status { color: var(--ds-color-muted); font-size: var(--ds-font-caption); font-weight: var(--ds-weight-semibold); }
   .delegations { display: grid; container-type: inline-size; }
-  .del-file { margin: 0; font-size: .74rem; display: flex; align-items: center; gap: .35rem; min-width: 0; overflow-wrap: anywhere; }
-  .del-file.missing { color: var(--ds-color-danger-text); text-decoration: line-through; }
   .agent-row summary { display: flex; align-items: center; gap: .4rem; padding: .25rem .1rem; cursor: pointer; list-style: none; font-size: .78rem; }
   .agent-row summary::-webkit-details-marker { display: none; }
   .agent-row .agent-name { color: var(--ds-color-text); font-weight: 600; }
   .agent-task { margin: 0 0 .3rem 1rem; font-size: .72rem; }
   /* "Now" card: the session's last outcome when idle — what happened and
      the way forward, instead of an empty panel. */
-  .now-card { margin: 0 0 .6rem; padding: .55rem .7rem; border: 1px solid var(--ds-color-border); border-radius: 8px; background: var(--ds-color-surface); display: grid; gap: .25rem; }
+  .now-card { margin: 0 0 .6rem; padding: .55rem .7rem; border: 1px solid var(--ds-color-workspace-outline); border-radius: 8px; background: var(--ds-color-work-surface); display: grid; gap: .25rem; }
   .now-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); font-size: var(--ds-font-nav); margin: 0; }
   .now-head strong { color: var(--ds-color-text); text-transform: capitalize; }
   .now-head time { font-size: var(--ds-font-caption); }
@@ -508,7 +498,7 @@
   .turn-gist { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ds-color-text); }
   .turn-meta { max-width: 46%; text-align: end; font-size: var(--ds-font-caption); font-variant-numeric: tabular-nums; }
   .work-turn:not([open]) .turn-meta { max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .delegation-card { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; gap: .15rem .6rem; align-items: baseline; padding: .4rem .6rem; margin: .2rem 0; border: 1px solid var(--ds-color-border); border-radius: var(--ds-radius-control); background: var(--ds-color-surface); font-size: .78rem; min-width: 0; }
+  .delegation-card { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; gap: .15rem .6rem; align-items: baseline; padding: .4rem .6rem; margin: .2rem 0; border: 1px solid var(--ds-color-workspace-outline); border-radius: var(--ds-radius-control); background: var(--ds-color-surface); font-size: .78rem; min-width: 0; }
   .delegation-card .del-agent { font-weight: var(--ds-weight-semibold); color: var(--ds-color-text); overflow-wrap: anywhere; }
   .delegation-card .del-task { color: var(--ds-color-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .delegation-card .del-cost { color: var(--ds-color-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -541,4 +531,14 @@
   .muted { color: var(--ds-color-muted); }
   .small { font-size: 0.75rem; margin: 0; }
   footer { padding: var(--ds-space-4); font-size: 0.6875rem; color: var(--ds-color-muted); }
+  .context header .tabs{flex:1;width:100%;height:48px;display:flex;padding:0 12px;gap:0;border-bottom:1px solid var(--ds-color-border)}
+  .tabs button[role="tab"]{flex:1;min-width:0;width:50%;justify-content:center;padding:0;font-size:calc(12px * var(--ds-type-scale))}
+  .tabs button :global(svg){display:none}
+  .context{border-color:var(--ds-color-border)}
+  @media(max-width:800px), (max-width:1000px) and (max-height:500px) {
+    header { min-height:56px; }
+    .context header .tabs { height:54px;min-width:0;padding-inline:0; }
+    .context header .tabs button { min-height:44px; }
+    .header-actions .icon-button { width:44px;height:44px; }
+  }
 </style>

@@ -8,6 +8,15 @@ import (
 // CompleteChatExchange commits the final assistant row and its execution's
 // completion together so state readers cannot see a saved reply with an open run.
 func (s *Store) CompleteChatExchange(ctx context.Context, answer Message) (Message, error) {
+	return s.completeChatExchange(ctx, answer, nil, nil)
+}
+
+// CompleteChatSurface commits a Quick Chat reply, its card, and associated images atomically.
+func (s *Store) CompleteChatSurface(ctx context.Context, answer Message, event Event, assets []SurfaceAsset) (Message, error) {
+	return s.completeChatExchange(ctx, answer, &event, assets)
+}
+
+func (s *Store) completeChatExchange(ctx context.Context, answer Message, event *Event, assets []SurfaceAsset) (Message, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return Message{}, fmt.Errorf("store: begin chat completion: %w", err)
@@ -16,6 +25,11 @@ func (s *Store) CompleteChatExchange(ctx context.Context, answer Message) (Messa
 	row, err := appendMessage(tx, answer)
 	if err != nil {
 		return Message{}, err
+	}
+	if event != nil {
+		if err := appendSurfaceParts(tx, row.ID, *event, assets); err != nil {
+			return Message{}, err
+		}
 	}
 	result, err := tx.Exec(`
 		UPDATE executions

@@ -13,7 +13,7 @@ outside the Go standard library.
   (inside the configured provider's binding), `cross` (any vendor,
   conservative), `unknown`.
 - `decode.go` — the document types; `Decode` reads the upstream
-  `api.json` and trims it to the fields the daemon uses; `Canonical`
+  `api.json` and trims it to the fields the daemon uses, including declared input and output modalities; `Canonical`
   and `ReadCanonical` are the bundled/cached form; a document is refused
   whole (`ErrInvalid`) when it is not a vendor map, a vendor has no
   models map, a model has no id, or a limit is negative or above

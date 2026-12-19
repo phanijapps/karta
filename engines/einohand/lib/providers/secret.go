@@ -59,6 +59,7 @@ const keyringService = "Karta"
 // write can never land after a newer one (P0 review finding).
 type KeyringStore struct {
 	homeNS string
+	kind   string
 	opMu   sync.Mutex
 	// ops is the keyring implementation (injectable for fence tests).
 	ops keyringOps
@@ -80,8 +81,19 @@ func NewKeyringStore(home string) *KeyringStore {
 	}
 }
 
+// NewConnectorKeyringStore creates a namespace disjoint from model-provider credentials.
+func NewConnectorKeyringStore(home string) *KeyringStore {
+	store := NewKeyringStore(home)
+	store.kind = "connector"
+	return store
+}
+
 func (k *KeyringStore) user(name string) string {
-	return fmt.Sprintf("provider:%s@%s", name, k.homeNS)
+	kind := k.kind
+	if kind == "" {
+		kind = "provider"
+	}
+	return fmt.Sprintf("%s:%s@%s", kind, name, k.homeNS)
 }
 
 // call runs a blocking keyring operation under the store deadline.

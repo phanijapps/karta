@@ -81,8 +81,8 @@ func (s *Server) SendChatMessage(w http.ResponseWriter, r *http.Request) {
 	if err := decodeJSON(w, r, &req); err != nil {
 		return
 	}
-	if strings.TrimSpace(req.Text) == "" {
-		writeError(w, http.StatusBadRequest, "invalid_request", "text must not be empty")
+	ctx, valid := s.attachmentSend(w, r.Context(), req.Text, req.AttachmentIds, req.SubmissionId)
+	if !valid {
 		return
 	}
 	providerName, modelID, found := strings.Cut(req.Model, "/")
@@ -95,7 +95,11 @@ func (s *Server) SendChatMessage(w http.ResponseWriter, r *http.Request) {
 	if !s.validateChatAgent(w, sessionID, req.Text) {
 		return
 	}
-	outcome := s.chat.SendIn(r.Context(), sessionID, req.Text, providerName, modelID)
+	outcome := s.chat.SendIn(ctx, sessionID, req.Text, providerName, modelID)
+	if len(outcome.Rows) == 0 && (errors.Is(outcome.Err, store.ErrAttachmentMissing) || errors.Is(outcome.Err, store.ErrAttachmentLimit) || errors.Is(outcome.Err, store.ErrAttachmentConflict)) {
+		s.writeAttachmentError(w, outcome.Err)
+		return
+	}
 	if errors.Is(outcome.Err, chat.ErrUnknownSession) {
 		writeError(w, http.StatusNotFound, "not_found", outcome.Err.Error())
 		return
@@ -134,8 +138,8 @@ func (s *Server) StreamChatMessage(w http.ResponseWriter, r *http.Request) {
 	if err := decodeJSON(w, r, &req); err != nil {
 		return
 	}
-	if strings.TrimSpace(req.Text) == "" {
-		writeError(w, http.StatusBadRequest, "invalid_request", "text must not be empty")
+	ctx, valid := s.attachmentSend(w, r.Context(), req.Text, req.AttachmentIds, req.SubmissionId)
+	if !valid {
 		return
 	}
 	providerName, modelID, found := strings.Cut(req.Model, "/")
@@ -170,7 +174,7 @@ func (s *Server) StreamChatMessage(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal", "streaming not supported")
 		return
 	}
-	runCtx, release, admitted := s.admitChatStream(w, r, sessionID)
+	runCtx, release, admitted := s.admitChatStream(w, r.WithContext(ctx), sessionID)
 	if !admitted {
 		return
 	}
@@ -433,6 +437,17 @@ func chatView(m store.Message) apigen.ChatMessage {
 		Provider: nilStrPtr(m.Provider), Model: nilStrPtr(m.Model),
 		Agent: &agent, ExecutionId: (*apigen.Id)(nilStrPtr(m.ExecutionID)),
 	}
+	if len(m.Attachments) > 0 {
+		files := attachmentViews(m.Attachments)
+		view.Attachments = &files
+		view.SubmissionId = &m.SubmissionID
+	}
+	if m.Surface != "" {
+		var surface apigen.AgentSurface
+		if json.Unmarshal([]byte(m.Surface), &surface) == nil {
+			view.Surface = &surface
+		}
+	}
 	if m.Reasoning != "" {
 		view.Reasoning = &m.Reasoning
 	}
@@ -451,6 +466,9 @@ func chatView(m store.Message) apigen.ChatMessage {
 }
 
 func chatErrorView(err error) *apigen.ProviderError {
+	if attachment := attachmentChatError(err); attachment != nil {
+		return attachment
+	}
 	reason := apigen.ProviderFailureReason(providers.ReasonOf(err))
 	if reason == "" {
 		if errors.Is(err, providers.ErrKeyringUnavailable) {

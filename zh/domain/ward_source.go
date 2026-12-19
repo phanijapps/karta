@@ -13,6 +13,12 @@ type WardSourceIdentity struct {
 	Epoch               uint64
 }
 
+// WardAttachmentReader optionally reads a single file in a pinned ward's
+// attachment directory. Implementations enforce the byte limit before returning.
+type WardAttachmentReader interface {
+	ReadWardAttachment(expected WardSourceIdentity, name string, limit int64) ([]byte, error)
+}
+
 // IsUnhosted reports an identity minted outside any ward. Epoch is
 // deliberately ignored: a live host stamps its epoch on unhosted
 // identities too (a fetch after a ward was left), and the store's own

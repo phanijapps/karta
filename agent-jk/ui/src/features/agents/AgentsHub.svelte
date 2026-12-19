@@ -1,30 +1,44 @@
 <script lang="ts">
-  import { tick } from 'svelte';
-  import { ChevronLeft, ChevronRight } from '@lucide/svelte';
+  import { tick, untrack } from 'svelte';
+  import { ChevronLeft, ChevronRight, Plus } from '@lucide/svelte';
   import AgentMark from '../../shared/ui/AgentMark.svelte';
   import { deleteAgent, getAgent, type AgentDetail, type AgentEntry } from '../../shared/api/client';
   import type { AgentRoster } from '../../entities/agent/agents.svelte';
+  import type { Sessions } from '../../entities/session/session.svelte';
+  import AgentOverview from './AgentOverview.svelte';
   import AgentForm from './AgentForm.svelte';
+  import type { AgentConfigurationTarget } from './agent-form-rules';
   import WardLocations from './WardLocations.svelte';
   let showLocations = $state(false);
 
   let {
-    roster,
-    initialEdit = '',
-    onstartchat,
+    roster, sessions, initialAgent = { name: '' }, onopenSession, onconnectors,
+    onstartchat, onprofile, onstage, oncancelCreation, oncreated, onskills, onmemory,
   }: {
-    roster: AgentRoster;
-    initialEdit?: string;
-    onstartchat: (agent: AgentEntry) => void;
+    roster: AgentRoster; sessions: Sessions; initialAgent?: { name: string; purpose?: string }; oncancelCreation?: () => void; oncreated?: (name: string) => void; onopenSession: (id: string) => void; onconnectors: (id?: string) => void; onskills: () => void; onmemory: () => void;
+    onstartchat: (agent: AgentEntry) => void; onstage: (stage: 'directory' | 'create' | 'configure') => void; onprofile: (profile: { name: string; label: string; configure: () => void; back: () => void } | null) => void;
   } = $props();
 
   let mode = $state<'list' | 'edit'>('list');
   let creating = $state(false);
   let selectedName = $state('');
+  let editRequest = 0;
+  $effect(() => { editRequest++; selectedName = initialAgent.name; creating = !!initialAgent.purpose; mode = 'list'; editing = null; });
+  $effect(() => { const stage = creating ? 'create' : mode === 'edit' ? 'configure' : 'directory'; untrack(() => onstage(stage)); });
   const selected = $derived(roster.wardAgents.find((agent) => agent.name === selectedName));
+  $effect(() => {
+    const agent = selected;
+    const visible = !!agent && mode === 'list' && !creating;
+    untrack(() => onprofile(visible && agent ? {
+      name: agent.name, label: agent.display_name || agent.name,
+      configure: () => void openEdit(agent.name), back: closeDetails,
+    } : null));
+    return () => onprofile(null);
+  });
   let rosterList = $state<HTMLUListElement>();
   let detailHeading = $state<HTMLHeadingElement>();
   let editing = $state<AgentDetail | null>(null);
+  let editTarget = $state<AgentConfigurationTarget>();
   let loadErr = $state('');
   let deleting = $state<AgentEntry | null>(null);
   let deleteDialog = $state<HTMLDialogElement>();
@@ -36,49 +50,47 @@
   let newAgentButton = $state<HTMLButtonElement | null>(null);
   let deleteErr = $state('');
   let deletingBusy = $state(false);
-  let handledInitial = '';
 
   $effect(() => {
     void roster.refresh();
-  });
-  $effect(() => {
-    if (initialEdit && initialEdit !== handledInitial) {
-      handledInitial = initialEdit;
-      void openEdit(initialEdit);
-    }
   });
   $effect(() => {
     if (deleting) deleteDialog?.showModal();
   });
 
   function openCreate() {
+    editRequest++;
     loadErr = '';
     editing = null;
     newAgentButton?.focus();
     creating = true;
   }
 
-  async function openEdit(name: string) {
+  async function openEdit(name: string, target?: AgentConfigurationTarget) {
+    const request = ++editRequest;
     await roster.refresh();
+    if (request !== editRequest) return;
     if (!roster.wardAgents.some((agent) => agent.name === name)) return;
     loadErr = '';
     const res = await getAgent(name);
+    if (request !== editRequest) return;
     if (!res.ok) {
       loadErr = `${res.code}: ${res.error}`;
       return;
     }
     editing = res.data;
+    editTarget = target;
     mode = 'edit';
   }
 
   async function onSaved(saved: AgentDetail) {
     const wasCreating = creating;
     creating = false;
-    if (wasCreating) selectedName = '';
+    if (wasCreating) { selectedName = saved.name; oncreated?.(saved.name); }
     mode = 'list';
     editing = null;
     await roster.refresh();
-    if (wasCreating) await focusRow(saved.name);
+    if (wasCreating) { await tick(); detailHeading?.focus(); }
   }
 
   async function focusRow(name: string) {
@@ -89,12 +101,14 @@
   }
 
   async function openDetails(agent: AgentEntry) {
+    editRequest++;
     selectedName = agent.name;
     await tick();
     detailHeading?.focus();
   }
 
   function closeDetails() {
+    editRequest++;
     const name = selectedName;
     selectedName = '';
     void focusRow(name);
@@ -131,23 +145,22 @@
     newAgentButton?.focus();
   }
 
-  function workspaceLabel(a: AgentEntry): string {
-    if (a.folder) return `folder:${a.folder}`;
-    return 'run dir';
-  }
+
 </script>
 
-<section class="workspace-page" aria-label="Agents">
-  {#if mode === 'edit'}
-    <AgentForm initial={editing} onsaved={(agent) => void onSaved(agent)} oncancel={() => { mode = 'list'; editing = null; }} />
+<section class="workspace-page" class:authoring-page={creating || mode === 'edit'} class:directory-page={!selected && mode === 'list' && !creating} class:profile-page={!!selected && mode === 'list' && !creating} aria-label="Agents">
+  {#if creating}
+    <AgentForm initialPurpose={initialAgent.purpose} onsaved={(agent) => void onSaved(agent)} oncancel={() => { creating = false; if (initialAgent.purpose) oncancelCreation?.(); else void tick().then(() => newAgentButton?.focus()); }} />
+  {:else if mode === 'edit'}
+    <AgentForm initial={editing} initialSection={editTarget} onsaved={(agent) => void onSaved(agent)} oncancel={() => { mode = 'list'; editing = null; }} />
   {:else}
-    <header class="workspace-page-head">
-      <h1>Agents</h1>
+    {#if !selected}<header class="workspace-page-head">
+      <div><h1>Agents</h1><p class="muted">Choose an agent to view its work, capabilities and settings.</p></div>
       <div class="header-actions">
         <button type="button" class="studio-btn" onclick={() => { showLocations = true; }}>Ward locations</button>
         <button type="button" class="studio-btn primary" bind:this={newAgentButton} onclick={openCreate}>Create agent</button>
       </div>
-    </header>
+    </header>{/if}
 
     {#if loadErr}
       <p class="banner err" role="alert">{loadErr}</p>
@@ -168,29 +181,27 @@
     {/if}
 
     {#if selected}
-      <section class="detail studio-card" aria-labelledby="agent-details-title">
-        <button type="button" class="directory-back" onclick={closeDetails}><ChevronLeft size={16} /> All agents</button>
-        <div class="detail-title">
+      <section class="detail" aria-labelledby="agent-details-title">
+        <div class="profile-top">
           <AgentMark label={selected.display_name || selected.name} />
-          <div><h2 id="agent-details-title" tabindex="-1" bind:this={detailHeading!}>{selected.display_name || selected.name}</h2>
-            <p class="mono muted">${selected.name}</p>
+          <div class="profile-identity">
+            <h2 id="agent-details-title" tabindex="-1" bind:this={detailHeading!}>{selected.display_name || selected.name}</h2>
+            {#if selected.description}<p class="muted">{selected.description}</p>{/if}
+            <p class="profile-availability"><span class="status-dot"></span> Available · {sessions.sessions.filter(s => s.agent === selected?.name && s.run === 'running').length} active run{sessions.sessions.filter(s => s.agent === selected?.name && s.run === 'running').length === 1 ? '' : 's'}</p>
           </div>
+          <button type="button" class="studio-btn primary profile-chat" onclick={() => selected && onstartchat(selected)}><Plus size={16} /> New chat</button>
         </div>
-        {#if selected.description}<p>{selected.description}</p>{/if}
-        <p class="muted detail-meta">{workspaceLabel(selected)}
-          {#if selected.model} · <span class="mono">{selected.model}</span>{/if}
-        </p>
-        <div class="row-actions">
-          <button type="button" class="studio-btn primary" onclick={() => selected && onstartchat(selected)}>Chat</button>
-          <button type="button" class="studio-btn" onclick={() => void openEdit(selectedName)}>Configure</button>
-          <button type="button" class="studio-btn danger" onclick={(e) => selected && askDelete(selected, e.currentTarget)}>Delete</button>
-        </div>
+        {#key selected.name}<AgentOverview agent={selected} {sessions} {onopenSession} {onconnectors} {onskills} {onmemory} onconfigure={(target) => void openEdit(selectedName, target)} />{/key}
+        <div class="profile-management"><button type="button" class="studio-btn danger" onclick={(e) => selected && askDelete(selected, e.currentTarget)}>Delete agent</button></div>
       </section>
     {:else if !roster.loaded && !roster.unavailable}
       <p class="muted">Loading agents…</p>
     {:else if roster.wardAgents.length === 0 && !roster.unavailable}
-      <div class="empty studio-card">
+      <div class="empty">
+        <AgentMark label="Agent" />
         <h3>No agents yet</h3>
+        <p class="muted">Create a reusable assistant with its own purpose, instructions and workspace.</p>
+        <button type="button" class="studio-btn primary" onclick={openCreate}>Create your first agent</button>
       </div>
     {:else if roster.wardAgents.length > 0}
       <ul class="directory-list" aria-label="Configured agents" bind:this={rosterList!}>
@@ -206,7 +217,7 @@
               <ChevronRight size={16} />
             </button>
             <div class="row-actions">
-              <button type="button" class="studio-btn" aria-label={`Chat with ${agent.display_name || agent.name}`} onclick={() => onstartchat(agent)}>Chat</button>
+              <button type="button" class="studio-btn" aria-label={`Chat with ${agent.display_name || agent.name}`} onclick={() => onstartchat(agent)}>New chat</button>
               <button type="button" class="studio-btn" aria-label={`Configure ${agent.display_name || agent.name}`} onclick={() => void openEdit(agent.name)}>Configure</button>
             </div>
           </li>
@@ -215,10 +226,6 @@
     {/if}
   {/if}
 </section>
-
-{#if creating}
-  <AgentForm onsaved={(agent) => void onSaved(agent)} oncancel={() => (creating = false)} />
-{/if}
 
 {#if deleting}
   <dialog bind:this={deleteDialog} class="confirm-card" role="alertdialog" aria-labelledby="del-agent-title" aria-describedby="del-agent-desc" oncancel={(e) => { e.preventDefault(); closeDelete(); }}>
@@ -235,18 +242,31 @@
 {#if showLocations}<WardLocations onclose={() => { showLocations = false; }} />{/if}
 
 <style>
+  .authoring-page { align-content: stretch; overflow: hidden; }
   .header-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--ds-space-2); }
   .banner { padding: var(--ds-space-3) var(--ds-space-4); border-radius: 8px; font-size: var(--ds-font-nav); display: grid; gap: var(--ds-space-1); }
   .banner.err { background: var(--ds-color-danger-soft); color: var(--ds-color-danger-text); }
   .banner.warn { border: 1px solid var(--ds-color-warning); background: var(--ds-color-surface); }
   .banner ul { margin: 0; padding-left: 1.2rem; display: grid; gap: 2px; }
   .empty { padding: var(--ds-space-8) var(--ds-space-4); text-align: center; display: grid; gap: var(--ds-space-3); justify-items: center; }
+  .directory-page > :global(*) { width: min(100%, 864px); margin-inline: auto; }
+  .directory-page .directory-list { border-inline: 0; border-radius: 0; background: transparent; }
   .directory-line .row-actions { padding-inline-end: var(--ds-space-2); }
-  .directory-line .row-actions button { background: transparent; border-color: transparent; }
+  .directory-line .row-actions button { background: transparent; border-color: var(--ds-color-border); }
   .directory-line .row-actions button:hover { background: var(--ds-color-hover); }
+  .workspace-page.profile-page { padding: var(--ds-space-8) var(--ds-space-6); }
+  .profile-page .detail { width: min(100%, 864px); margin-inline: auto; padding: 0; gap: var(--ds-space-6); }
+  .profile-top { display: flex; align-items: center; gap: var(--ds-space-3); }
+  .profile-top :global(.agent-mark) { width: 53px; height: 53px; font-size: var(--ds-font-dialog); background: var(--ds-color-navigation-badge); color: var(--ds-color-navigation-badge-text); }
+  .profile-identity { flex: 1; min-width: 0; }
+  .profile-identity h2 { font-size: var(--ds-font-dialog); font-weight: var(--ds-weight-heading); margin: 0 0 var(--ds-space-1); }
+  .profile-identity p { margin: 0; font-size: var(--ds-font-nav); }
+  .profile-availability { display: flex; align-items: center; gap: var(--ds-space-1); padding-top: var(--ds-space-1); }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ds-color-success); }
+  .profile-chat { flex-shrink: 0; }
+  .profile-management { display: flex; justify-content: flex-end; border-top: 1px solid var(--ds-color-border-subtle); padding-top: var(--ds-space-3); }
+  @media (max-width: 600px) { .profile-top { flex-wrap: wrap; } .profile-chat { width: 100%; } .workspace-page.profile-page { padding: var(--ds-space-4); } }
   .detail { padding: var(--ds-space-4); display: grid; gap: var(--ds-space-3); overflow-wrap: anywhere; }
-  .detail-title { display: flex; align-items: center; gap: var(--ds-space-3); }
-  .detail-meta { font-size: var(--ds-font-caption); }
   @media (max-width: 43rem) {
     .directory-line { display: grid; gap: 0; padding-block-end: var(--ds-space-2); }
     .directory-line .row-actions { padding-inline-start: var(--ds-space-2); }

@@ -81,7 +81,7 @@ func writeKartaShim(dir, mode string) (string, string, error) {
 	call := strings.TrimSpace("\"$KARTA_BIN\" " + mode + " \"$@\"")
 	fn := filepath.Join(root, "karta.env")
 	// rewritten every call: daemon-owned, disposable, and the client mode
-	// may change when the `karta` binary appears beside the product
+	// may change when the `karta-bridge` binary appears beside the product
 	if err := os.WriteFile(filepath.Join(bin, "karta"), []byte("#!/bin/sh\nexec "+call+"\n"), 0o755); err != nil {
 		return "", "", err
 	}
@@ -222,18 +222,18 @@ func (t ShellTool) Exec(ctx context.Context, args string) Result {
 		if err != nil {
 			return Result{Err: fmt.Errorf("shell: karta shim: this binary: %w", err)}
 		}
-		// the client is the little `karta` binary beside this one when the
+		// the client is the little `karta-bridge` binary beside this one when the
 		// product ships it (no engine libraries: a script's output stays
 		// clean); otherwise this binary in its `__karta` mode
 		client, mode := self, "__karta"
-		if beside := filepath.Join(filepath.Dir(self), "karta"); fileExists(beside) {
+		if beside := filepath.Join(filepath.Dir(self), "karta-bridge"); fileExists(beside) {
 			client, mode = beside, ""
 		}
 		bin, fn, err := writeKartaShim(shimDir, mode)
 		if err != nil {
 			return Result{Err: fmt.Errorf("shell: karta shim: %w", err)}
 		}
-		env = append(env, "PATH="+bin+":"+os.Getenv("PATH"), "KARTA_SOCKET="+bridge.Socket, "KARTA_BIN="+client, "BASH_ENV="+fn)
+		env = append(env, "PATH="+bin+":"+os.Getenv("PATH"), "KARTA_SOCKET="+bridge.Socket, "KARTA_STEP="+bridge.StepID, "KARTA_BIN="+client, "BASH_ENV="+fn)
 	}
 	cmd.Env = env
 	// Process-group discipline (platform split): the command runs as

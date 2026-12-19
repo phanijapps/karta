@@ -61,6 +61,12 @@ this module (zero circular deps, every subpackage tested independently):
   `ParentID`), and never replays to the model (`historyMessages` skips those
   rows). Exit codes: 0 result, 1 the tool failed, 3 a refusal, 4 the run
   ended (the bridge closes before the terminal frame).
+  Explicit `karta ui publish --json` in an outer research shell command
+  grants publication for that originating step only. The inner candidate
+  waits for the outer post-tool approval, then commits to the run's staged
+  surface. The outer command/output are projected to a short receipt.
+  The literal scanner ignores quoted examples and conservatively treats
+  unquoted mentions as publication intent to protect draft history.
 - **Ward and MCP verbs** (20): `karta ward list` → the ward index `wards`,
   `karta ward ls PATH` → `ward_list`, `karta ward use/create` →
   `ward_use`/`ward_create`, `karta ward read/write PATH` → `read`/`write`

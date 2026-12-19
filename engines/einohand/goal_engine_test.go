@@ -391,7 +391,7 @@ func lossFailsRun(t *testing.T) {
 		events = append(events, ev)
 	}
 	last := events[len(events)-1]
-	if last.Kind != domain.EventAgentStep || !strings.Contains(last.Text, "1 durable write(s) failed") || !strings.Contains(last.Text, "disk full") {
+	if last.Kind != domain.EventAgentStep || !strings.Contains(last.Text, "2 durable write(s) failed") || !strings.Contains(last.Text, "disk full") {
 		t.Fatalf("last event = %s %q", last.Kind, last.Text)
 	}
 	if status, _, _ := h.st.ExecutionResult(last.ExecutionID); status != "failed" {

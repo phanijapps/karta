@@ -200,7 +200,12 @@ func helpForVerb(inv []domain.Tool, del *delegator, verb string) toolResult {
 		if t.Def().Name != inner {
 			continue
 		}
-		return toolResult{inner: ToolName, output: verbHelp(verb, t, usage, jsonVerb), started: time.Now()}
+		output := verbHelp(verb, t, usage, jsonVerb)
+		if inner == surfaceToolName {
+			output, _, _ = strings.Cut(output, "\nExample:")
+			output += "\nImage comparisons: use one publication command, with up to four Image blocks. Use verified PNG or JPEG attachments, up to 4096 pixels per side and 8 MiB each, 16 MiB total. Replace the example filenames.\n" + surfaceImageExample
+		}
+		return toolResult{inner: ToolName, output: output, started: time.Now()}
 	}
 	return refusalResult(ToolName, CodeNotOffered, fmt.Sprintf("`karta %s` is not offered to this run; run `karta help`", shown))
 }

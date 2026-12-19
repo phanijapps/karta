@@ -24,7 +24,7 @@ func scenarioMemorySearch(ctx context.Context, d *Driver) error {
 		return fmt.Errorf("hits: %v (%w)", r, err)
 	}
 	top := r.JSON200.Items[0]
-	if top.Record.Kind != c.Fact || top.Record.Provenance.Source != c.MemoryProvenanceSourceDistiller || top.Record.Provenance.SessionId == nil || *top.Record.Provenance.SessionId != "seed-session-1" || len(top.Lanes) == 0 {
+	if top.Record.Kind != c.MemoryKindFact || top.Record.Provenance.Source != c.MemoryProvenanceSourceDistiller || top.Record.Provenance.SessionId == nil || *top.Record.Provenance.SessionId != "seed-session-1" || len(top.Lanes) == 0 {
 		return fmt.Errorf("the seeded fact ranks first with lanes and distiller provenance: %+v", top)
 	}
 	// a bad kind and a malformed limit are typed 400s; an unknown anchor is 404

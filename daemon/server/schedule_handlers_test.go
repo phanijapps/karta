@@ -109,3 +109,36 @@ func TestScheduleCRUDRoundTrip(t *testing.T) {
 	}
 	_ = os.RemoveAll(filepath.Dir(""))
 }
+
+func TestSchedulePreviewDoesNotPersist(t *testing.T) {
+	t.Parallel()
+	daemon, reg := newScheduleServer(t)
+	defer daemon.Close()
+	res, err := http.Post(daemon.URL+"/api/schedules/preview", "application/json", bytes.NewBufferString(`{"schedule":"0 7 * * *"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	var preview struct {
+		NextFire  time.Time `json:"next_fire"`
+		LocalTime string    `json:"local_time"`
+		Timezone  string    `json:"timezone"`
+	}
+	if err := json.NewDecoder(res.Body).Decode(&preview); err != nil {
+		t.Fatal(err)
+	}
+	if res.StatusCode != http.StatusOK || !preview.NextFire.Equal(time.Date(2026, 11, 23, 7, 0, 0, 0, time.UTC)) || preview.LocalTime == "" || preview.Timezone == "" {
+		t.Fatalf("preview wrong: %d %+v", res.StatusCode, preview)
+	}
+	if len(reg.Snapshot().Schedules) != 0 {
+		t.Fatal("preview persisted a schedule")
+	}
+	bad, err := http.Post(daemon.URL+"/api/schedules/preview", "application/json", bytes.NewBufferString(`{"schedule":"invalid"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer bad.Body.Close()
+	if bad.StatusCode != http.StatusBadRequest {
+		t.Fatalf("invalid preview: %d", bad.StatusCode)
+	}
+}

@@ -14,14 +14,14 @@ export type ShownMode = 'expanded' | 'rail';
 /** Which panel is open as a transient overlay drawer (narrow windows). */
 export type Drawer = 'left' | 'right' | null;
 /** The right panel's tabs. */
-export type PanelTab = 'work' | 'context';
+export type PanelTab = 'work' | 'context' | 'outputs';
 
 export const CENTRE_FLOOR = 360;
-export const RAIL_WIDTH = 48;
-export const LEFT = { min: 200, max: 480, default: 260, dockAt: 768 } as const;
-export const RIGHT = { min: 280, max: 560, default: 320, dockAt: 1280 } as const;
+export const RAIL_WIDTH = 67;
+export const LEFT = { min: 200, max: 480, default: 205, dockAt: 801 } as const;
+export const RIGHT = { min: 220, max: 560, default: 265, dockAt: 801 } as const;
 
-export const PANEL_TABS: readonly PanelTab[] = ['work', 'context'];
+export const PANEL_TABS: readonly PanelTab[] = ['outputs', 'work'];
 
 export function clamp(n: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, n));
@@ -72,18 +72,20 @@ function finite(n: number, fallback: number): number {
   return Number.isFinite(n) ? n : fallback;
 }
 
-export function computeLayout(p: LayoutPrefs, viewportW: number, drawer: Drawer): LayoutView {
+export function computeLayout(p: LayoutPrefs, viewportW: number, drawer: Drawer, viewportH = Infinity): LayoutView {
   const w = finite(viewportW, 0);
-  const wideL = w >= LEFT.dockAt;
-  const wideR = w >= RIGHT.dockAt;
+  const shortWindow = w <= 1000 && viewportH <= 500;
+  const wideL = w >= LEFT.dockAt && !shortWindow;
+  const wideR = w >= RIGHT.dockAt && !shortWindow;
   const effLeft: LayoutView['effLeft'] = !wideL ? (drawer === 'left' ? 'drawer' : 'closed') : p.leftMode;
   const effRight: LayoutView['effRight'] = !wideR ? (drawer === 'right' ? 'drawer' : 'closed') : p.rightMode;
 
   const rightDocked = effRight === 'docked';
-  const rightWant = clamp(finite(p.rightWidth, RIGHT.default), RIGHT.min, RIGHT.max);
+  const compact = w <= 1000;
+  const rightWant = compact ? RIGHT.min : clamp(finite(p.rightWidth, RIGHT.default), RIGHT.min, RIGHT.max);
 
   const leftMax = w - (wideR && rightDocked ? rightWant : 0) - CENTRE_FLOOR;
-  const leftW = effLeft === 'expanded' ? clamp(finite(p.leftWidth, LEFT.default), LEFT.min, Math.min(LEFT.max, leftMax)) : effLeft === 'rail' ? RAIL_WIDTH : 0;
+  const leftW = effLeft === 'expanded' ? compact ? 160 : clamp(finite(p.leftWidth, LEFT.default), LEFT.min, Math.min(LEFT.max, leftMax)) : effLeft === 'rail' ? compact ? 60 : RAIL_WIDTH : 0;
 
 
   const rightMax = w - leftW - CENTRE_FLOOR;
@@ -98,8 +100,8 @@ export function computeLayout(p: LayoutPrefs, viewportW: number, drawer: Drawer)
     rightMax,
     leftW,
     rightW,
-    leftRange: [LEFT.min, Math.max(LEFT.min, Math.min(LEFT.max, leftMax))],
-    rightRange: [RIGHT.min, Math.max(RIGHT.min, Math.min(RIGHT.max, rightMax))],
+    leftRange: compact ? [160,160] : [LEFT.min, Math.max(LEFT.min, Math.min(LEFT.max, leftMax))],
+    rightRange: compact ? [RIGHT.min, RIGHT.min] : [RIGHT.min, Math.max(RIGHT.min, Math.min(RIGHT.max, rightMax))],
   };
 }
 
@@ -122,7 +124,7 @@ export function gridTracks(v: LayoutView): string {
 }
 
 /** The effective tab: the user's global preference, else the session-type default. */
-export function effectiveTab(preference: PanelTab | null, isResearch: boolean): PanelTab {
-  return preference ?? (isResearch ? 'work' : 'context');
+export function effectiveTab(preference: PanelTab | null, _isResearch: boolean): PanelTab {
+  return preference === 'work' ? 'work' : 'outputs';
 }
 

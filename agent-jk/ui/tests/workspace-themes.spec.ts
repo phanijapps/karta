@@ -22,12 +22,12 @@ async function rendered(page: Page, colour: string): Promise<string> {
     const ctx = canvas.getContext('2d')!;
     ctx.fillStyle = c;
     ctx.fillRect(0, 0, 1, 1);
-    const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
-    return `${r},${g},${b}`;
+    const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+    return `${r},${g},${b},${a}`;
   }, colour);
 }
 /** A computed colour as rendered, polled (buttons transition their background over 120 ms). */
-async function expectColour(page: Page, selector: string, colour: string, prop: 'backgroundColor' | 'color' | 'borderTopColor' | 'outlineColor' = 'backgroundColor') {
+async function expectColour(page: Page, selector: string, colour: string, prop: 'backgroundColor' | 'color' | 'borderTopColor' | 'borderLeftColor' | 'outlineColor' = 'backgroundColor') {
   await expect.poll(() => page.locator(selector).first().evaluate((el, p) => getComputedStyle(el)[p], prop).then((c) => rendered(page, c))).toBe(await rendered(page, colour));
 }
 
@@ -72,13 +72,15 @@ test('Graphite is today: the registry reproduces the shell\'s colours in both sc
   await mockResearch(page); // hermetic: wards, sessions, transcript, state, events (never the daemon)
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/');
+  await themeRadio(await openAppearance(page), 'graphite').click();
+  await page.keyboard.press('Escape');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'graphite');
   await expect(page.locator('html')).toHaveAttribute('data-scheme', 'light');
   const light = resolved('graphite', 'light');
   await expectColour(page, 'body', light['--ds-color-background']);
   await expectColour(page, 'body', light['--ds-color-text'], 'color');
-  await expectColour(page, '.sidebar .live-dot', light['--ds-color-success']);
-  await expectColour(page, '.composer', light['--ds-color-border-strong'], 'borderTopColor'); // input boundaries
+  await expectColour(page, '.sidebar .live-dot', light['--ds-color-navigation-success']);
+  await expectColour(page, '.composer', light['--ds-color-composer-border'], 'borderTopColor'); // input boundaries
   await expectColour(page, 'button.send', light['--ds-color-primary']); // the filled emphasis
   expect(await page.locator('meta[name="theme-color"]').getAttribute('content')).toBe(light['--ds-color-background']);
   // Dark follows the system until overridden.
@@ -87,7 +89,7 @@ test('Graphite is today: the registry reproduces the shell\'s colours in both sc
   const dark = resolved('graphite', 'dark');
   await expectColour(page, 'body', dark['--ds-color-background']);
   await expectColour(page, 'body', dark['--ds-color-text'], 'color');
-  await expectColour(page, '.composer', dark['--ds-color-border-strong'], 'borderTopColor');
+  await expectColour(page, '.composer', dark['--ds-color-composer-border'], 'borderTopColor');
   await expectColour(page, 'button.send', dark['--ds-color-primary']);
 });
 
@@ -95,6 +97,8 @@ test('selecting a theme re-colours every surface from the registry and no elemen
   await mockResearch(page);
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/');
+  await themeRadio(await openAppearance(page), 'graphite').click();
+  await page.keyboard.press('Escape');
   await openResearch(page);
   // Graphite's achromatic sidebar and hover greys are its signature; a
   // tinted theme cannot render them, so after the switch none may remain.
@@ -115,7 +119,7 @@ test('selecting a theme re-colours every surface from the registry and no elemen
     }).length;
   }, colour);
   const graphiteLight = resolved('graphite', 'light');
-  const tracers = [graphiteLight['--ds-color-sidebar'], graphiteLight['--ds-color-hover']];
+  const tracers = [graphiteLight['--ds-color-rail-background'], graphiteLight['--ds-color-index-background']];
   for (const c of tracers) expect(await tracer(c)).toBeGreaterThan(0);
   const dialog = await openAppearance(page);
   await themeRadio(dialog, 'violet').click();
@@ -125,9 +129,9 @@ test('selecting a theme re-colours every surface from the registry and no elemen
   await expect(dialog.getByRole('radio', { name: /Graphite/ })).toHaveAttribute('aria-checked', 'false');
   const violet = resolved('violet', 'light');
   await expectColour(page, 'body', violet['--ds-color-background']);
-  await expectColour(page, 'nav.sidebar', violet['--ds-color-sidebar']);
+  await expectColour(page, 'nav.sidebar', violet['--ds-color-rail-background']);
   await expectColour(page, 'button.send', violet['--ds-color-accent']);
-  await expectColour(page, '.sidebar .live-dot', violet['--ds-color-success']);
+  await expectColour(page, '.sidebar .live-dot', violet['--ds-color-navigation-success']);
   for (const c of tracers) expect(await tracer(c)).toBe(0);
   // The dark variant of the same theme, then back to Graphite: the registry drives both.
   await dialog.getByRole('radio', { name: 'Dark', exact: true }).click();
@@ -144,7 +148,7 @@ test('the pickers are APG radio groups: arrows wrap, Home/End jump, selection fo
   await page.goto('/');
   const dialog = await openAppearance(page);
   const graphite = dialog.getByRole('radio', { name: /Graphite/ });
-  await graphite.focus();
+  await graphite.click();
   await expect(graphite).toBeFocused();
   await expect(graphite).toHaveAttribute('tabindex', '0');
   await expect(dialog.getByRole('radio', { name: /Violet/ })).toHaveAttribute('tabindex', '-1');
@@ -205,23 +209,23 @@ test('System follows the OS live; Light or Dark stays fixed; the header toggle m
   await openAppearance(page);
   await expect(dialog.getByRole('radio', { name: 'Light', exact: true })).toHaveAttribute('aria-checked', 'true');
   // The PWA theme-color follows every change.
-  expect(await page.locator('meta[name="theme-color"]').getAttribute('content')).toBe(resolved('graphite', 'light')['--ds-color-background']);
+  expect(await page.locator('meta[name="theme-color"]').getAttribute('content')).toBe(resolved('signature', 'light')['--ds-color-background']);
   await themeRadio(dialog, 'teal').click();
   await dialog.getByRole('radio', { name: 'Dark', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'teal');
   expect(await page.locator('meta[name="theme-color"]').getAttribute('content')).toBe(resolved('teal', 'dark')['--ds-color-background']);
   await dialog.getByRole('button', { name: 'Reset appearance' }).click();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'graphite');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'signature');
   await expect(dialog.getByRole('radio', { name: 'System', exact: true })).toHaveAttribute('aria-checked', 'true');
   await expect(page.locator('html')).toHaveAttribute('data-scheme', 'dark'); // System, and the OS is dark right now
   // With no stored preferences (the shared mock answers an empty document): a
-  // NON-default choice, then a reload, returns to Graphite + System; System
+  // NON-default choice, then a reload, returns to Signature + System; System
   // follows the OS again after the reload (ui-preferences covers persistence).
   await themeRadio(dialog, 'violet').click();
   await dialog.getByRole('radio', { name: 'Light', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'violet');
   await page.reload();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'graphite');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'signature');
   await expect(page.locator('html')).toHaveAttribute('data-scheme', 'dark'); // System again: the OS is dark right now
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).toHaveAttribute('data-scheme', 'light'); // and it follows the OS again
@@ -324,6 +328,8 @@ test('Appearance reflows at 320px and survives 200% text', async ({ page }) => {
 test('navigation keeps hover, selection and keyboard focus distinct', async ({ page }) => {
   await mockResearch(page);
   await page.goto('/');
+  await themeRadio(await openAppearance(page), 'graphite').click();
+  await page.keyboard.press('Escape');
   const navigation = page.getByRole('navigation', { name: 'Workspace navigation' });
   const chats = navigation.getByRole('button', { name: 'Chats', exact: true });
   const agents = navigation.getByRole('button', { name: 'Agents', exact: true });
@@ -332,8 +338,8 @@ test('navigation keeps hover, selection and keyboard focus distinct', async ({ p
     const palette = resolved('graphite', scheme);
     await expect(chats).toHaveAttribute('aria-current', 'page');
     await agents.hover();
-    await expectColour(page, '.nav-row[aria-label="Agents"]', palette['--ds-color-hover']);
-    await expectColour(page, '.nav-row[aria-label="Chats"]', `color-mix(in oklch, ${palette['--ds-color-hover']} 90%, ${palette['--ds-color-text']})`);
+    await expectColour(page, '.nav-row[aria-label="Agents"]', palette['--ds-color-navigation-hover']);
+    await expectColour(page, '.nav-row[aria-label="Chats"]', palette['--ds-color-rail-selected']);
     await expect(chats).toHaveCSS('box-shadow', 'none');
     await expect(chats).toHaveCSS('font-weight', '600');
     await expect(agents).toHaveCSS('transition-duration', '0.13s');
@@ -353,17 +359,17 @@ test('View work opens the recorded turn and restores the reader’s focus', asyn
   await mockResearch(page);
   await page.goto('/');
   await openResearch(page);
-  await page.getByRole('tab', { name: 'Context' }).click();
-  const work = page.getByRole('button', { name: 'View work', exact: true });
+  await page.getByRole('tab', { name: 'Outputs' }).click();
+  const work = page.getByRole('button', { name: 'View log', exact: true });
   await work.click();
-  const turn = page.getByRole('tabpanel', { name: 'Work' }).locator('details[data-work-key=u1]');
+  const turn = page.getByRole('tabpanel', { name: 'Log' }).locator('details[data-work-key=u1]');
   await expect(turn).toHaveAttribute('open', '');
   await expect(turn.locator('summary')).toBeFocused();
   await expect(turn).toContainText('builder-agent');
   await expect(turn).toContainText('failed');
   await page.keyboard.press('Escape');
   await expect(work).toBeFocused();
-  await expect(page.getByRole('tabpanel', { name: 'Work' })).toHaveCount(0);
+  await expect(page.getByRole('tabpanel', { name: 'Log' })).toHaveCount(0);
 
   await page.setViewportSize({ width: 960, height: 640 });
   await work.click();
@@ -373,4 +379,117 @@ test('View work opens the recorded turn and restores the reader’s focus', asyn
   await page.keyboard.press('Escape');
   await expect(drawer).toHaveCount(0);
   await expect(work).toBeFocused();
+});
+
+test('palette changes keep the mounted workspace and its result geometry', async ({ page }) => {
+  await mockResearch(page);
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 1400, height: 870 });
+  await page.route('**/api/models', (r) => r.fulfill({ json: { models: [{ provider: 'local', id: 'preview' }, { provider: 'local', id: 'preview-override' }] } }));
+  await page.route('**/api/chat/default-model', (r) => r.fulfill({ json: { model: 'local/preview' } }));
+  await page.addInitScript(() => {
+    const NativeEventSource = window.EventSource;
+    let streams = 0;
+    window.EventSource = class extends NativeEventSource {
+      constructor(url: string | URL, options?: EventSourceInit) {
+        super(url, options);
+        if (String(url).includes('/sessions/r-stock/events')) streams++;
+      }
+    };
+    Object.defineProperty(window, 'themeTestStreams', { get: () => streams });
+  });
+  const streamCount = () => page.evaluate(() =>
+    (window as Window & { themeTestStreams?: number }).themeTestStreams);
+  await page.route('**/api/sessions/r-stock/events', (r) =>
+    r.fulfill({ contentType: 'text/event-stream', body: 'event: replay_done\ndata: {}\n\n' }));
+  await page.route('**/api/chat/messages?**', (r) => r.fulfill({ json: {
+    messages: [
+      { id: 'question', seq: 1, role: 'user', content: 'Compare the reports.', created_at: NOW },
+      { id: 'msg-decision', seq: 2, role: 'assistant', content: 'Start with **Report A**.\n\n' + 'The results are available below.\n\n'.repeat(25), created_at: NOW,
+        surface: { message: { version: '1.0', createSurface: {
+          surfaceId: 'msg-decision', catalogId: 'https://karta.local/ui/catalog/v2',
+          components: [
+            { id: 'root', component: 'Column', children: ['summary', 'metrics'] },
+            { id: 'summary', component: 'Summary', title: 'Recommendation and evidence for the next planning meeting across the entire workspace', text: 'Report A' },
+            { id: 'metrics', component: 'Metrics', title: 'Evidence', text: 'One source is provisional.', columns: ['Sources'], rows: [['4']] },
+          ],
+        } } } },
+    ], next_cursor: 2, truncated: false,
+  } }));
+  await page.goto('/research/r-stock');
+  const model = page.getByRole('combobox', { name: 'Chat model' });
+  await expect(model).toHaveAttribute('title', 'local/preview');
+  await model.click();
+  await page.getByRole('option', { name: 'preview-override', exact: true }).click();
+  await expect(model).toHaveAttribute('title', 'local/preview-override');
+  const result = page.getByRole('group', { name: 'Generated result' });
+  await expect(result).toBeAttached();
+  const handle = await result.elementHandle();
+  const transcript = page.locator('.transcript');
+  await page.locator('#composer-input').fill('Keep this draft.');
+  await transcript.evaluate((el) => { el.scrollTop = 55; });
+  const layout = () => page.evaluate(() => {
+    const measure = (selector: string) => {
+      const el = document.querySelector(selector);
+      return el ? [el.getBoundingClientRect().width, el.getBoundingClientRect().height, getComputedStyle(el).display] : null;
+    };
+    return {
+      header: measure('.workspace-brand'), nav: measure('.nav-footer'), workspace: measure('.workspace'),
+      column: measure('.main-column'), composer: measure('.composer'), panel: measure('.right-panel'),
+      workLabel: measure('.work-label'), result: measure('.result-card'), metrics: measure('.metric-values'),
+      typography: getComputedStyle(document.querySelector('.lead-summary .summary')!).fontFamily,
+    };
+  });
+  const before = await layout();
+  const url = page.url();
+  const dialog = await openAppearance(page);
+  const scroll = await transcript.evaluate((el) => el.scrollTop);
+  await expect.poll(streamCount).toBe(1);
+  for (const theme of ['warm-paper', 'graphite', 'high-contrast', 'signature'] as const) {
+    const radio = themeRadio(dialog, theme);
+    await radio.click();
+    await expect(radio).toBeFocused();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await expect.poll(layout).toEqual(before);
+    await expectColour(page, '.result-heading', resolved(theme, 'light')['--ds-color-result-header']);
+    const frameColor = theme === 'high-contrast' ? 'black' : 'transparent';
+    await expectColour(page, '.conversation-sidebar', frameColor, 'borderLeftColor');
+    await expectColour(page, '.result-card', frameColor, 'borderTopColor');
+    expect(await handle!.evaluate((node) => node.isConnected)).toBe(true);
+    expect(await transcript.evaluate((el) => el.scrollTop)).toBe(scroll);
+  }
+  await expect(dialog.getByRole('radio', { name: 'System', exact: true })).toHaveAttribute('aria-checked', 'true');
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await expect(page.locator('html')).toHaveAttribute('data-scheme', 'dark');
+  await expect.poll(layout).toEqual(before);
+  await page.keyboard.press('Escape');
+  expect(page.url()).toBe(url);
+  await expect.poll(streamCount).toBe(1);
+  await expect(page.locator('#composer-input')).toHaveValue('Keep this draft.');
+  await expect(model).toHaveAttribute('title', 'local/preview-override');
+  await expect(page.getByRole('tabpanel', { name: 'Outputs' })).toBeVisible();
+  await expect(result.getByText('One source is provisional.', { exact: true })).toBeAttached();
+  await page.setViewportSize({ width: 390, height: 720 });
+  await page.locator('html').evaluate((el) => { el.dataset.fontSize = 'extra-large'; });
+  const heading = await result.locator('.result-heading').boundingBox();
+  const body = await result.locator('.lead-summary').boundingBox();
+  expect(heading!.height).toBeGreaterThan(44);
+  expect(body!.y).toBeGreaterThanOrEqual(heading!.y + heading!.height);
+  await page.getByRole('button', { name: 'Toggle right sidebar · Outputs' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Session context' });
+  await expect(drawer).toBeVisible();
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await expect(page.locator('html')).toHaveAttribute('data-scheme', 'light');
+  await expect(drawer).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await page.route('**/api/ui/preferences', (r) => r.fulfill({ json: {
+    epoch: 1, appearance: { theme: 'warm-paper', scheme: 'light' },
+    layout: { left_width: 214, right_width: 255, right_mode: 'docked', right_tab: 'outputs' },
+  } }));
+  await page.setViewportSize({ width: 1400, height: 870 });
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'warm-paper');
+  await expect(result).toBeAttached();
+  await expect.poll(layout).toEqual(before);
 });

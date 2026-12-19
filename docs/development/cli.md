@@ -17,6 +17,56 @@ cd backend && go build -o /tmp/zbot ./cmd/zbot    # `task build` is `go build ./
 bind (`http://127.0.0.1:8787`, a constant in the CLI). A bare `host:port`
 gets `http://`.
 
+## Access through SSH
+
+Set the listener in the daemon's active `config.yaml` and restart that instance.
+
+```yaml
+server:
+  address: 127.0.0.1:8787
+```
+
+From the client machine, use the host's existing OpenSSH service.
+
+```sh
+ssh -N -o ExitOnForwardFailure=yes \
+  -L 127.0.0.1:18787:127.0.0.1:8787 operator@karta-host
+```
+
+Open `http://127.0.0.1:18787/` in the browser. From a second terminal, check health and observe a session from `zbot sessions list`. Then check that the direct request fails from the client machine.
+
+```sh
+zbot --address 127.0.0.1:18787 health
+zbot --address 127.0.0.1:18787 sessions watch SESSION_ID
+curl --connect-timeout 3 http://karta-host:8787/healthz
+```
+
+OpenSSH authenticates the operator. A key that can forward to the daemon grants access to the full local API. Keep the client side of the tunnel on loopback as shown.
+
+## Programmatic stdio
+
+Run `zbot stdio` locally or `ssh -T operator@karta-host zbot stdio` on a trusted host. It reads one UTF-8 JSON-RPC 2.0 request per line on stdin, writes responses and notifications on stdout, and sends diagnostics to stderr. Read stdout while writing requests so progress can flow concurrently. This command uses Karta JSON-RPC version 1.
+
+| Request | Parameters and behavior |
+|---|---|
+| `initialize` | Send `protocol_version: 1` first. The response echoes the version. |
+| `session.create` | Creates a research session and returns its `id`. |
+| `session.attach` | `session_id` reads the existing session state. |
+| `session.subscribe` | `session_id` replaces the current stream. `session.event` notifications include the session, the original request ID as `subscription_id`, and the original `event` and `data`. Deduplicate persisted Timeline events by `data.id`. `session.events_closed` reports the stream's end or error. |
+| `session.unsubscribe` | Ends observation on this connection. |
+| `goal.submit` | `session_id`, client-generated `submission_id`, and `input` with `goal`, optional `model` as `provider/model`, and optional `budget`. Returns the stored receipt. |
+| `goal.read` | `session_id` and `submission_id` read the receipt including saved output. |
+| `goal.cancel` | `session_id` and `submission_id` request cancellation of that attempt. Read the receipt for its settled outcome. |
+
+After initialization and session creation, submit a goal with the returned session ID and a model configured on the daemon.
+
+```jsonl
+{"jsonrpc":"2.0","id":3,"method":"goal.submit","params":{"session_id":"research-123","submission_id":"client-001","input":{"goal":"Summarize open items","model":"local/m"}}}
+{"jsonrpc":"2.0","id":4,"method":"goal.read","params":{"session_id":"research-123","submission_id":"client-001"}}
+```
+
+Keep the `submission_id` and input before sending. After a disconnect, initialize again and repeat the same submission or read its receipt. The JSON-RPC request ID can change. Changing the goal, model, or budget under the same submission ID returns `submission_conflict`. Closing stdin detaches from accepted work. A daemon restart can interrupt the run, and the receipt then reports `interrupted` with any saved output.
+
 ## Commands (the foundation slice)
 
 | Command | What it prints | Exit |
@@ -27,6 +77,7 @@ gets `http://`.
 | `zbot sessions watch <id>` | one line per streamed event — the replay first, then the live frames — until the stream ends or Ctrl-C | 0 / 1 (typed 404 for an unknown id) / 130 (Ctrl-C) |
 | `zbot wards list` | one line per ward: name · title · lint · findings · archetype | 0 |
 | `zbot prefs get` | the stored layout, appearance and reserved epoch as the daemon returns them (saves nothing) | 0 |
+| `zbot stdio` | versioned JSON-RPC messages on stdout | 0 on EOF, 1 on a local stream error |
 | `zbot daemon start` | detached: `zbotd <pid> at <address>` once health answers; `--foreground`: attached until Ctrl-C | 0 / 1 (busy address, early exit, timeout) / 2 / 130 (Ctrl-C) |
 | `zbot daemon status` | `zbotd ok · zbotd · version … at <address>` + `memory embeddings <on (model) · N pending | off — <reason>; run zbot daemon setup>` | 0 / 1 |
 | `zbot daemon setup` | runs `zbotd --setup` attached: fetches the ONNX runtime and the embedding model ONCE under the home (digest-pinned), smoke-tests, prints paths and sizes | 0 / 1 |
@@ -270,3 +321,9 @@ The manifest's `gaps` list names what the web client derives today that a
 second client would have to copy, with the proposed contract fix — the
 input to the next contract-first change. The CLI records them; it never
 copies them.
+
+## Connector lifecycle
+
+Use `zbot connectors preview ACTION SCOPE TARGET` to get the affected scope and revision. Save that JSON for `zbot connectors apply OPERATION_ID PREVIEW_FILE`, and use `zbot connectors status OPERATION_ID` to inspect the result. The CLI reads the operator token from `ZBOT_API_TOKEN` and sends it only to the loopback daemon. [Connector operator guide](connector-workers.md#pause-disconnect-or-remove-a-connector)
+
+Use `zbot connectors setup view`, `set`, and `secret` for descriptor-driven settings. The `link`, `complete`, `refresh`, and `revoke` commands exercise synthetic OAuth through the same local operator API. [Connector OAuth setup](connector-workers.md#configure-and-link-a-synthetic-oauth-account)

@@ -14,13 +14,17 @@ the product importable; the constitution forbids both (rules 6.3/6.4).
 
 - `main.go` — the Wails app (behind `//go:build !nogui`): flags `-home`,
   `-daemon`, `-address`, `-timeout` parsed before anything GUI; one
-  window (Karta, 1280×800); readiness via the sidecar, then `SetURL`.
+  window (Karta, 1400×840 where the work area permits); readiness via the sidecar, then `SetURL`.
+- `artifact_window.go` — a separate artifact webview on the existing daemon origin. The parent window authorizes the open and acknowledges source-chat navigation before the artifact window closes.
 - `main_nogui.go` — the `-tags nogui` stub, so vet/test/lint run without
   the webkit headers. The GUI file is linted WITH the real tag.
 - `pages.go` — the shell's whole UI: the "starting" and "did not start"
   pages, inline HTML, no assets, no theme of its own.
-- `icon-512.png` — a copy of `agent-jk/ui/public/icon-512.png` (the
-  product's icon, as the window's).
+- `native_attachment_drop_gtk3.go` — Linux GTK3 external file drops. The
+  native drop signal is the source of the local files. The shell stages them
+  through the generated daemon client and passes scoped references to the
+  conversation composer. JavaScript supplies no file paths to the shell.
+- `brand_generated.go`, `icon-512.png`, and `karta.desktop` are generated from the repository brand manifest. They supply the desktop title, startup copy, icon, and Linux launcher display metadata.
 - `sidecar/` — the process manager: plain Go, no cgo, tested headless
   against a fake product and (env-gated) the real one.
 - `webkitprobe/` (tag `webkit`) — cgo over the system WebKitGTK, the window's
@@ -30,13 +34,15 @@ the product importable; the constitution forbids both (rules 6.3/6.4).
   that the agent creation fields and action can receive pointer input.
   `TestWindowModelMetadata` holds Settings →
   Providers' Model metadata block to the bundled snapshot's provenance.
+  `TestWindowConnectorSources` checks the compact source menu and focus
+  restoration against the built frontend and a loopback connector fixture.
   **One session per process**: a second `New` after a session has quit
   aborts inside GTK, so each parity test is its own `go test` in
   `task test:desktop`. `task test:desktop` clears the display
   variables so the tests never use your screen; a hand `go test -tags
   webkit,nogui` with DISPLAY set opens a real window for a few seconds.
 
-**Build:** `task build:desktop` → `desktop/bin/karta` with
+**Build:** `task build:desktop` → `desktop/bin/karta` with `karta-bridge` and
 `desktop/bin/agent-jk` beside it (the product, UI embedded). Linux builds
 with `-tags gtk3` (`DESKTOP_TAGS`): Wails v3 defaults to GTK4/WebKitGTK-6.0
 and keeps the GTK3/WebKitGTK-4.1 stack (`libgtk-3-dev`,

@@ -15,6 +15,144 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AgentDetailLegacySource.
+const (
+	AgentDetailLegacySourceDedicated AgentDetailLegacySource = "dedicated"
+	AgentDetailLegacySourceInline    AgentDetailLegacySource = "inline"
+	AgentDetailLegacySourceShared    AgentDetailLegacySource = "shared"
+)
+
+// Valid indicates whether the value is a known member of the AgentDetailLegacySource enum.
+func (e AgentDetailLegacySource) Valid() bool {
+	switch e {
+	case AgentDetailLegacySourceDedicated:
+		return true
+	case AgentDetailLegacySourceInline:
+		return true
+	case AgentDetailLegacySourceShared:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentDraftRequestSection.
+const (
+	AgentDraftRequestSectionGoal           AgentDraftRequestSection = "goal"
+	AgentDraftRequestSectionGuardrails     AgentDraftRequestSection = "guardrails"
+	AgentDraftRequestSectionIdentity       AgentDraftRequestSection = "identity"
+	AgentDraftRequestSectionName           AgentDraftRequestSection = "name"
+	AgentDraftRequestSectionProcedure      AgentDraftRequestSection = "procedure"
+	AgentDraftRequestSectionSoul           AgentDraftRequestSection = "soul"
+	AgentDraftRequestSectionToolsAndMemory AgentDraftRequestSection = "tools_and_memory"
+	AgentDraftRequestSectionVerification   AgentDraftRequestSection = "verification"
+	AgentDraftRequestSectionWorkflow       AgentDraftRequestSection = "workflow"
+)
+
+// Valid indicates whether the value is a known member of the AgentDraftRequestSection enum.
+func (e AgentDraftRequestSection) Valid() bool {
+	switch e {
+	case AgentDraftRequestSectionGoal:
+		return true
+	case AgentDraftRequestSectionGuardrails:
+		return true
+	case AgentDraftRequestSectionIdentity:
+		return true
+	case AgentDraftRequestSectionName:
+		return true
+	case AgentDraftRequestSectionProcedure:
+		return true
+	case AgentDraftRequestSectionSoul:
+		return true
+	case AgentDraftRequestSectionToolsAndMemory:
+		return true
+	case AgentDraftRequestSectionVerification:
+		return true
+	case AgentDraftRequestSectionWorkflow:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentPromptPreviewLegacySource.
+const (
+	AgentPromptPreviewLegacySourceDedicated AgentPromptPreviewLegacySource = "dedicated"
+	AgentPromptPreviewLegacySourceInline    AgentPromptPreviewLegacySource = "inline"
+	AgentPromptPreviewLegacySourceShared    AgentPromptPreviewLegacySource = "shared"
+)
+
+// Valid indicates whether the value is a known member of the AgentPromptPreviewLegacySource enum.
+func (e AgentPromptPreviewLegacySource) Valid() bool {
+	switch e {
+	case AgentPromptPreviewLegacySourceDedicated:
+		return true
+	case AgentPromptPreviewLegacySourceInline:
+		return true
+	case AgentPromptPreviewLegacySourceShared:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentPromptPreviewScope.
+const (
+	Authored AgentPromptPreviewScope = "authored"
+)
+
+// Valid indicates whether the value is a known member of the AgentPromptPreviewScope enum.
+func (e AgentPromptPreviewScope) Valid() bool {
+	switch e {
+	case Authored:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentPromptPreviewSoulSource.
+const (
+	AgentPromptPreviewSoulSourceAbsent     AgentPromptPreviewSoulSource = "absent"
+	AgentPromptPreviewSoulSourceInherited  AgentPromptPreviewSoulSource = "inherited"
+	AgentPromptPreviewSoulSourceInline     AgentPromptPreviewSoulSource = "inline"
+	AgentPromptPreviewSoulSourceLegacyFile AgentPromptPreviewSoulSource = "legacy_file"
+)
+
+// Valid indicates whether the value is a known member of the AgentPromptPreviewSoulSource enum.
+func (e AgentPromptPreviewSoulSource) Valid() bool {
+	switch e {
+	case AgentPromptPreviewSoulSourceAbsent:
+		return true
+	case AgentPromptPreviewSoulSourceInherited:
+		return true
+	case AgentPromptPreviewSoulSourceInline:
+		return true
+	case AgentPromptPreviewSoulSourceLegacyFile:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentPromptPreviewRequestMode.
+const (
+	AgentPromptPreviewRequestModeConfigure AgentPromptPreviewRequestMode = "configure"
+	AgentPromptPreviewRequestModeCreate    AgentPromptPreviewRequestMode = "create"
+)
+
+// Valid indicates whether the value is a known member of the AgentPromptPreviewRequestMode enum.
+func (e AgentPromptPreviewRequestMode) Valid() bool {
+	switch e {
+	case AgentPromptPreviewRequestModeConfigure:
+		return true
+	case AgentPromptPreviewRequestModeCreate:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AgentSetupAction.
 const (
 	AgentSetupActionCreate     AgentSetupAction = "create"
@@ -42,6 +180,21 @@ func (e AgentSetupAction) Valid() bool {
 	case AgentSetupActionRelink:
 		return true
 	case AgentSetupActionReplace:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentSurfaceMessageVersion.
+const (
+	N10 AgentSurfaceMessageVersion = "1.0"
+)
+
+// Valid indicates whether the value is a known member of the AgentSurfaceMessageVersion enum.
+func (e AgentSurfaceMessageVersion) Valid() bool {
+	switch e {
+	case N10:
 		return true
 	default:
 		return false
@@ -129,6 +282,54 @@ func (e AlayaToolInvokedPayloadProvenanceSource) Valid() bool {
 	}
 }
 
+// Defines values for ArtifactInteractiveInputKind.
+const (
+	Click  ArtifactInteractiveInputKind = "click"
+	Key    ArtifactInteractiveInputKind = "key"
+	Scroll ArtifactInteractiveInputKind = "scroll"
+	Text   ArtifactInteractiveInputKind = "text"
+)
+
+// Valid indicates whether the value is a known member of the ArtifactInteractiveInputKind enum.
+func (e ArtifactInteractiveInputKind) Valid() bool {
+	switch e {
+	case Click:
+		return true
+	case Key:
+		return true
+	case Scroll:
+		return true
+	case Text:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AttachmentSubmissionStatus.
+const (
+	AttachmentSubmissionStatusAccepted    AttachmentSubmissionStatus = "accepted"
+	AttachmentSubmissionStatusQueued      AttachmentSubmissionStatus = "queued"
+	AttachmentSubmissionStatusUndelivered AttachmentSubmissionStatus = "undelivered"
+	AttachmentSubmissionStatusUnknown     AttachmentSubmissionStatus = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the AttachmentSubmissionStatus enum.
+func (e AttachmentSubmissionStatus) Valid() bool {
+	switch e {
+	case AttachmentSubmissionStatusAccepted:
+		return true
+	case AttachmentSubmissionStatusQueued:
+		return true
+	case AttachmentSubmissionStatusUndelivered:
+		return true
+	case AttachmentSubmissionStatusUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ChatDeltaKind.
 const (
 	Content   ChatDeltaKind = "content"
@@ -168,6 +369,834 @@ func (e ChatMessageRole) Valid() bool {
 	case ChatMessageRoleTool:
 		return true
 	case ChatMessageRoleUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ComponentMutationOperation.
+const (
+	PublishComponentLayout ComponentMutationOperation = "publish"
+	RetireComponentLayout  ComponentMutationOperation = "retire"
+	SaveComponentLayout    ComponentMutationOperation = "save"
+)
+
+// Valid indicates whether the value is a known member of the ComponentMutationOperation enum.
+func (e ComponentMutationOperation) Valid() bool {
+	switch e {
+	case PublishComponentLayout:
+		return true
+	case RetireComponentLayout:
+		return true
+	case SaveComponentLayout:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorActivationBlocker.
+const (
+	ListenerUnavailable ConnectorActivationBlocker = "listener_unavailable"
+	OperatorManaged     ConnectorActivationBlocker = "operator_managed"
+	PlatformUnsupported ConnectorActivationBlocker = "platform_unsupported"
+	RuntimeUnavailable  ConnectorActivationBlocker = "runtime_unavailable"
+	SetupRequired       ConnectorActivationBlocker = "setup_required"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorActivationBlocker enum.
+func (e ConnectorActivationBlocker) Valid() bool {
+	switch e {
+	case ListenerUnavailable:
+		return true
+	case OperatorManaged:
+		return true
+	case PlatformUnsupported:
+		return true
+	case RuntimeUnavailable:
+		return true
+	case SetupRequired:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorActivationErrorCode.
+const (
+	ConnectorActivationErrorCodeConnectorActivationBlocked      ConnectorActivationErrorCode = "connector_activation_blocked"
+	ConnectorActivationErrorCodeConnectorActivationFailed       ConnectorActivationErrorCode = "connector_activation_failed"
+	ConnectorActivationErrorCodeConnectorIntegrityFailed        ConnectorActivationErrorCode = "connector_integrity_failed"
+	ConnectorActivationErrorCodeConnectorResumeIdentityRequired ConnectorActivationErrorCode = "connector_resume_identity_required"
+	ConnectorActivationErrorCodeInvalidRequest                  ConnectorActivationErrorCode = "invalid_request"
+	ConnectorActivationErrorCodeUnavailable                     ConnectorActivationErrorCode = "unavailable"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorActivationErrorCode enum.
+func (e ConnectorActivationErrorCode) Valid() bool {
+	switch e {
+	case ConnectorActivationErrorCodeConnectorActivationBlocked:
+		return true
+	case ConnectorActivationErrorCodeConnectorActivationFailed:
+		return true
+	case ConnectorActivationErrorCodeConnectorIntegrityFailed:
+		return true
+	case ConnectorActivationErrorCodeConnectorResumeIdentityRequired:
+		return true
+	case ConnectorActivationErrorCodeInvalidRequest:
+		return true
+	case ConnectorActivationErrorCodeUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorActivationOfferRuntime.
+const (
+	ConnectorActivationOfferRuntimeNative ConnectorActivationOfferRuntime = "native"
+	ConnectorActivationOfferRuntimeNode   ConnectorActivationOfferRuntime = "node"
+	ConnectorActivationOfferRuntimePython ConnectorActivationOfferRuntime = "python"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorActivationOfferRuntime enum.
+func (e ConnectorActivationOfferRuntime) Valid() bool {
+	switch e {
+	case ConnectorActivationOfferRuntimeNative:
+		return true
+	case ConnectorActivationOfferRuntimeNode:
+		return true
+	case ConnectorActivationOfferRuntimePython:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorApprovedSourceKind.
+const (
+	Git ConnectorApprovedSourceKind = "git"
+	Zip ConnectorApprovedSourceKind = "zip"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorApprovedSourceKind enum.
+func (e ConnectorApprovedSourceKind) Valid() bool {
+	switch e {
+	case Git:
+		return true
+	case Zip:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorAvailabilityReason.
+const (
+	ConnectorAvailabilityReasonAppPaused              ConnectorAvailabilityReason = "app_paused"
+	ConnectorAvailabilityReasonAuthorizationRequired  ConnectorAvailabilityReason = "authorization_required"
+	ConnectorAvailabilityReasonCapabilityUnnegotiated ConnectorAvailabilityReason = "capability_unnegotiated"
+	ConnectorAvailabilityReasonConnectionDisabled     ConnectorAvailabilityReason = "connection_disabled"
+	ConnectorAvailabilityReasonConnectionRetired      ConnectorAvailabilityReason = "connection_retired"
+	ConnectorAvailabilityReasonListenerOff            ConnectorAvailabilityReason = "listener_off"
+	ConnectorAvailabilityReasonRouteDisabled          ConnectorAvailabilityReason = "route_disabled"
+	ConnectorAvailabilityReasonScopeNotGranted        ConnectorAvailabilityReason = "scope_not_granted"
+	ConnectorAvailabilityReasonUnknown                ConnectorAvailabilityReason = "unknown"
+	ConnectorAvailabilityReasonWorkerUnannounced      ConnectorAvailabilityReason = "worker_unannounced"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorAvailabilityReason enum.
+func (e ConnectorAvailabilityReason) Valid() bool {
+	switch e {
+	case ConnectorAvailabilityReasonAppPaused:
+		return true
+	case ConnectorAvailabilityReasonAuthorizationRequired:
+		return true
+	case ConnectorAvailabilityReasonCapabilityUnnegotiated:
+		return true
+	case ConnectorAvailabilityReasonConnectionDisabled:
+		return true
+	case ConnectorAvailabilityReasonConnectionRetired:
+		return true
+	case ConnectorAvailabilityReasonListenerOff:
+		return true
+	case ConnectorAvailabilityReasonRouteDisabled:
+		return true
+	case ConnectorAvailabilityReasonScopeNotGranted:
+		return true
+	case ConnectorAvailabilityReasonUnknown:
+		return true
+	case ConnectorAvailabilityReasonWorkerUnannounced:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorAvailabilityStatus.
+const (
+	ConnectorAvailabilityStatusBlocked    ConnectorAvailabilityStatus = "blocked"
+	ConnectorAvailabilityStatusConfigured ConnectorAvailabilityStatus = "configured"
+	ConnectorAvailabilityStatusEligible   ConnectorAvailabilityStatus = "eligible"
+	ConnectorAvailabilityStatusUnknown    ConnectorAvailabilityStatus = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorAvailabilityStatus enum.
+func (e ConnectorAvailabilityStatus) Valid() bool {
+	switch e {
+	case ConnectorAvailabilityStatusBlocked:
+		return true
+	case ConnectorAvailabilityStatusConfigured:
+		return true
+	case ConnectorAvailabilityStatusEligible:
+		return true
+	case ConnectorAvailabilityStatusUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorCapabilityCatalogSource.
+const (
+	Registration    ConnectorCapabilityCatalogSource = "registration"
+	ReviewedPackage ConnectorCapabilityCatalogSource = "reviewed_package"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorCapabilityCatalogSource enum.
+func (e ConnectorCapabilityCatalogSource) Valid() bool {
+	switch e {
+	case Registration:
+		return true
+	case ReviewedPackage:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorConfigurationStatus.
+const (
+	ConnectorConfigurationStatusComplete    ConnectorConfigurationStatus = "complete"
+	ConnectorConfigurationStatusIncomplete  ConnectorConfigurationStatus = "incomplete"
+	ConnectorConfigurationStatusNotRequired ConnectorConfigurationStatus = "not_required"
+	ConnectorConfigurationStatusUnknown     ConnectorConfigurationStatus = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorConfigurationStatus enum.
+func (e ConnectorConfigurationStatus) Valid() bool {
+	switch e {
+	case ConnectorConfigurationStatusComplete:
+		return true
+	case ConnectorConfigurationStatusIncomplete:
+		return true
+	case ConnectorConfigurationStatusNotRequired:
+		return true
+	case ConnectorConfigurationStatusUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorDeclaredActionEffect.
+const (
+	Read  ConnectorDeclaredActionEffect = "read"
+	Write ConnectorDeclaredActionEffect = "write"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorDeclaredActionEffect enum.
+func (e ConnectorDeclaredActionEffect) Valid() bool {
+	switch e {
+	case Read:
+		return true
+	case Write:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorInventoryAppGuideStatus.
+const (
+	ConnectorInventoryAppGuideStatusAvailable   ConnectorInventoryAppGuideStatus = "available"
+	ConnectorInventoryAppGuideStatusChanged     ConnectorInventoryAppGuideStatus = "changed"
+	ConnectorInventoryAppGuideStatusLegacy      ConnectorInventoryAppGuideStatus = "legacy"
+	ConnectorInventoryAppGuideStatusMissing     ConnectorInventoryAppGuideStatus = "missing"
+	ConnectorInventoryAppGuideStatusUnavailable ConnectorInventoryAppGuideStatus = "unavailable"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorInventoryAppGuideStatus enum.
+func (e ConnectorInventoryAppGuideStatus) Valid() bool {
+	switch e {
+	case ConnectorInventoryAppGuideStatusAvailable:
+		return true
+	case ConnectorInventoryAppGuideStatusChanged:
+		return true
+	case ConnectorInventoryAppGuideStatusLegacy:
+		return true
+	case ConnectorInventoryAppGuideStatusMissing:
+		return true
+	case ConnectorInventoryAppGuideStatusUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorInventoryAppSourceIntegrity.
+const (
+	ConnectorInventoryAppSourceIntegrityChanged     ConnectorInventoryAppSourceIntegrity = "changed"
+	ConnectorInventoryAppSourceIntegrityLegacy      ConnectorInventoryAppSourceIntegrity = "legacy"
+	ConnectorInventoryAppSourceIntegrityUnavailable ConnectorInventoryAppSourceIntegrity = "unavailable"
+	ConnectorInventoryAppSourceIntegrityVerified    ConnectorInventoryAppSourceIntegrity = "verified"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorInventoryAppSourceIntegrity enum.
+func (e ConnectorInventoryAppSourceIntegrity) Valid() bool {
+	switch e {
+	case ConnectorInventoryAppSourceIntegrityChanged:
+		return true
+	case ConnectorInventoryAppSourceIntegrityLegacy:
+		return true
+	case ConnectorInventoryAppSourceIntegrityUnavailable:
+		return true
+	case ConnectorInventoryAppSourceIntegrityVerified:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorInventoryConnectionAuthorization.
+const (
+	ConnectorInventoryConnectionAuthorizationExpired           ConnectorInventoryConnectionAuthorization = "expired"
+	ConnectorInventoryConnectionAuthorizationLinked            ConnectorInventoryConnectionAuthorization = "linked"
+	ConnectorInventoryConnectionAuthorizationReconnectRequired ConnectorInventoryConnectionAuthorization = "reconnect_required"
+	ConnectorInventoryConnectionAuthorizationRevoked           ConnectorInventoryConnectionAuthorization = "revoked"
+	ConnectorInventoryConnectionAuthorizationUnlinked          ConnectorInventoryConnectionAuthorization = "unlinked"
+	ConnectorInventoryConnectionAuthorizationUnmanaged         ConnectorInventoryConnectionAuthorization = "unmanaged"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorInventoryConnectionAuthorization enum.
+func (e ConnectorInventoryConnectionAuthorization) Valid() bool {
+	switch e {
+	case ConnectorInventoryConnectionAuthorizationExpired:
+		return true
+	case ConnectorInventoryConnectionAuthorizationLinked:
+		return true
+	case ConnectorInventoryConnectionAuthorizationReconnectRequired:
+		return true
+	case ConnectorInventoryConnectionAuthorizationRevoked:
+		return true
+	case ConnectorInventoryConnectionAuthorizationUnlinked:
+		return true
+	case ConnectorInventoryConnectionAuthorizationUnmanaged:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorInventoryConnectionEventSource.
+const (
+	ConnectorInventoryConnectionEventSourceUnconfigured ConnectorInventoryConnectionEventSource = "unconfigured"
+	ConnectorInventoryConnectionEventSourceUnmanaged    ConnectorInventoryConnectionEventSource = "unmanaged"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorInventoryConnectionEventSource enum.
+func (e ConnectorInventoryConnectionEventSource) Valid() bool {
+	switch e {
+	case ConnectorInventoryConnectionEventSourceUnconfigured:
+		return true
+	case ConnectorInventoryConnectionEventSourceUnmanaged:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorInventoryConnectionWorkerStatus.
+const (
+	ConnectorInventoryConnectionWorkerStatusAwaitingAnnouncement ConnectorInventoryConnectionWorkerStatus = "awaiting_announcement"
+	ConnectorInventoryConnectionWorkerStatusDisabled             ConnectorInventoryConnectionWorkerStatus = "disabled"
+	ConnectorInventoryConnectionWorkerStatusListenerOff          ConnectorInventoryConnectionWorkerStatus = "listener_off"
+	ConnectorInventoryConnectionWorkerStatusManifestReceived     ConnectorInventoryConnectionWorkerStatus = "manifest_received"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorInventoryConnectionWorkerStatus enum.
+func (e ConnectorInventoryConnectionWorkerStatus) Valid() bool {
+	switch e {
+	case ConnectorInventoryConnectionWorkerStatusAwaitingAnnouncement:
+		return true
+	case ConnectorInventoryConnectionWorkerStatusDisabled:
+		return true
+	case ConnectorInventoryConnectionWorkerStatusListenerOff:
+		return true
+	case ConnectorInventoryConnectionWorkerStatusManifestReceived:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorInventoryRouteReplyMode.
+const (
+	ConnectorInventoryRouteReplyModeNone       ConnectorInventoryRouteReplyMode = "none"
+	ConnectorInventoryRouteReplyModeSameOrigin ConnectorInventoryRouteReplyMode = "same_origin"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorInventoryRouteReplyMode enum.
+func (e ConnectorInventoryRouteReplyMode) Valid() bool {
+	switch e {
+	case ConnectorInventoryRouteReplyModeNone:
+		return true
+	case ConnectorInventoryRouteReplyModeSameOrigin:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorInventoryRouteSessionPolicy.
+const (
+	PerOrigin ConnectorInventoryRouteSessionPolicy = "per_origin"
+	PerSender ConnectorInventoryRouteSessionPolicy = "per_sender"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorInventoryRouteSessionPolicy enum.
+func (e ConnectorInventoryRouteSessionPolicy) Valid() bool {
+	switch e {
+	case PerOrigin:
+		return true
+	case PerSender:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorLifecycleAction.
+const (
+	Disable    ConnectorLifecycleAction = "disable"
+	Disconnect ConnectorLifecycleAction = "disconnect"
+	Enable     ConnectorLifecycleAction = "enable"
+	Purge      ConnectorLifecycleAction = "purge"
+	RemoveApp  ConnectorLifecycleAction = "remove_app"
+	Uninstall  ConnectorLifecycleAction = "uninstall"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorLifecycleAction enum.
+func (e ConnectorLifecycleAction) Valid() bool {
+	switch e {
+	case Disable:
+		return true
+	case Disconnect:
+		return true
+	case Enable:
+		return true
+	case Purge:
+		return true
+	case RemoveApp:
+		return true
+	case Uninstall:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorLifecycleCleanupStatus.
+const (
+	ConnectorLifecycleCleanupStatusCleanupPending        ConnectorLifecycleCleanupStatus = "cleanup_pending"
+	ConnectorLifecycleCleanupStatusCompleted             ConnectorLifecycleCleanupStatus = "completed"
+	ConnectorLifecycleCleanupStatusManualCleanupRequired ConnectorLifecycleCleanupStatus = "manual_cleanup_required"
+	ConnectorLifecycleCleanupStatusNotRequested          ConnectorLifecycleCleanupStatus = "not_requested"
+	ConnectorLifecycleCleanupStatusSharedRetained        ConnectorLifecycleCleanupStatus = "shared_retained"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorLifecycleCleanupStatus enum.
+func (e ConnectorLifecycleCleanupStatus) Valid() bool {
+	switch e {
+	case ConnectorLifecycleCleanupStatusCleanupPending:
+		return true
+	case ConnectorLifecycleCleanupStatusCompleted:
+		return true
+	case ConnectorLifecycleCleanupStatusManualCleanupRequired:
+		return true
+	case ConnectorLifecycleCleanupStatusNotRequested:
+		return true
+	case ConnectorLifecycleCleanupStatusSharedRetained:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorLifecycleEvidenceOutcome.
+const (
+	ConfirmedSucceeded ConnectorLifecycleEvidenceOutcome = "confirmed_succeeded"
+	ConfirmedUnsent    ConnectorLifecycleEvidenceOutcome = "confirmed_unsent"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorLifecycleEvidenceOutcome enum.
+func (e ConnectorLifecycleEvidenceOutcome) Valid() bool {
+	switch e {
+	case ConfirmedSucceeded:
+		return true
+	case ConfirmedUnsent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorLifecycleOperationLocalStatus.
+const (
+	Applied ConnectorLifecycleOperationLocalStatus = "applied"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorLifecycleOperationLocalStatus enum.
+func (e ConnectorLifecycleOperationLocalStatus) Valid() bool {
+	switch e {
+	case Applied:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorLifecycleScope.
+const (
+	App        ConnectorLifecycleScope = "app"
+	Connection ConnectorLifecycleScope = "connection"
+	Launch     ConnectorLifecycleScope = "launch"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorLifecycleScope enum.
+func (e ConnectorLifecycleScope) Valid() bool {
+	switch e {
+	case App:
+		return true
+	case Connection:
+		return true
+	case Launch:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorMobileApprovalState.
+const (
+	ConnectorMobileApprovalStateApproved ConnectorMobileApprovalState = "approved"
+	ConnectorMobileApprovalStateNone     ConnectorMobileApprovalState = "none"
+	ConnectorMobileApprovalStatePending  ConnectorMobileApprovalState = "pending"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorMobileApprovalState enum.
+func (e ConnectorMobileApprovalState) Valid() bool {
+	switch e {
+	case ConnectorMobileApprovalStateApproved:
+		return true
+	case ConnectorMobileApprovalStateNone:
+		return true
+	case ConnectorMobileApprovalStatePending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorPackageReviewActivationResult.
+const (
+	ConnectorPackageReviewActivationResultEnabled ConnectorPackageReviewActivationResult = "enabled"
+	ConnectorPackageReviewActivationResultFailed  ConnectorPackageReviewActivationResult = "failed"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorPackageReviewActivationResult enum.
+func (e ConnectorPackageReviewActivationResult) Valid() bool {
+	switch e {
+	case ConnectorPackageReviewActivationResultEnabled:
+		return true
+	case ConnectorPackageReviewActivationResultFailed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorPackageReviewRuntime.
+const (
+	ConnectorPackageReviewRuntimeNative ConnectorPackageReviewRuntime = "native"
+	ConnectorPackageReviewRuntimeNode   ConnectorPackageReviewRuntime = "node"
+	ConnectorPackageReviewRuntimePython ConnectorPackageReviewRuntime = "python"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorPackageReviewRuntime enum.
+func (e ConnectorPackageReviewRuntime) Valid() bool {
+	switch e {
+	case ConnectorPackageReviewRuntimeNative:
+		return true
+	case ConnectorPackageReviewRuntimeNode:
+		return true
+	case ConnectorPackageReviewRuntimePython:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorResumeStatusState.
+const (
+	ConnectorResumeStatusStateAttentionRequired ConnectorResumeStatusState = "attention_required"
+	ConnectorResumeStatusStatePaused            ConnectorResumeStatusState = "paused"
+	ConnectorResumeStatusStateReady             ConnectorResumeStatusState = "ready"
+	ConnectorResumeStatusStateRetryWait         ConnectorResumeStatusState = "retry_wait"
+	ConnectorResumeStatusStateStarting          ConnectorResumeStatusState = "starting"
+	ConnectorResumeStatusStateStopped           ConnectorResumeStatusState = "stopped"
+	ConnectorResumeStatusStateStopping          ConnectorResumeStatusState = "stopping"
+	ConnectorResumeStatusStateTemporary         ConnectorResumeStatusState = "temporary"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorResumeStatusState enum.
+func (e ConnectorResumeStatusState) Valid() bool {
+	switch e {
+	case ConnectorResumeStatusStateAttentionRequired:
+		return true
+	case ConnectorResumeStatusStatePaused:
+		return true
+	case ConnectorResumeStatusStateReady:
+		return true
+	case ConnectorResumeStatusStateRetryWait:
+		return true
+	case ConnectorResumeStatusStateStarting:
+		return true
+	case ConnectorResumeStatusStateStopped:
+		return true
+	case ConnectorResumeStatusStateStopping:
+		return true
+	case ConnectorResumeStatusStateTemporary:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorSetupViewAuthorization.
+const (
+	ConnectorSetupViewAuthorizationExpired           ConnectorSetupViewAuthorization = "expired"
+	ConnectorSetupViewAuthorizationLinked            ConnectorSetupViewAuthorization = "linked"
+	ConnectorSetupViewAuthorizationReconnectRequired ConnectorSetupViewAuthorization = "reconnect_required"
+	ConnectorSetupViewAuthorizationRevoked           ConnectorSetupViewAuthorization = "revoked"
+	ConnectorSetupViewAuthorizationUnlinked          ConnectorSetupViewAuthorization = "unlinked"
+	ConnectorSetupViewAuthorizationUnmanaged         ConnectorSetupViewAuthorization = "unmanaged"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorSetupViewAuthorization enum.
+func (e ConnectorSetupViewAuthorization) Valid() bool {
+	switch e {
+	case ConnectorSetupViewAuthorizationExpired:
+		return true
+	case ConnectorSetupViewAuthorizationLinked:
+		return true
+	case ConnectorSetupViewAuthorizationReconnectRequired:
+		return true
+	case ConnectorSetupViewAuthorizationRevoked:
+		return true
+	case ConnectorSetupViewAuthorizationUnlinked:
+		return true
+	case ConnectorSetupViewAuthorizationUnmanaged:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorSetupViewEventSource.
+const (
+	ConnectorSetupViewEventSourceUnconfigured ConnectorSetupViewEventSource = "unconfigured"
+	ConnectorSetupViewEventSourceUnmanaged    ConnectorSetupViewEventSource = "unmanaged"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorSetupViewEventSource enum.
+func (e ConnectorSetupViewEventSource) Valid() bool {
+	switch e {
+	case ConnectorSetupViewEventSourceUnconfigured:
+		return true
+	case ConnectorSetupViewEventSourceUnmanaged:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorSetupViewSecrets.
+const (
+	ConnectorSetupViewSecretsConfigured ConnectorSetupViewSecrets = "configured"
+	ConnectorSetupViewSecretsMissing    ConnectorSetupViewSecrets = "missing"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorSetupViewSecrets enum.
+func (e ConnectorSetupViewSecrets) Valid() bool {
+	switch e {
+	case ConnectorSetupViewSecretsConfigured:
+		return true
+	case ConnectorSetupViewSecretsMissing:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorSummaryRuntimeState.
+const (
+	ConnectorSummaryRuntimeStateAttentionRequired ConnectorSummaryRuntimeState = "attention_required"
+	ConnectorSummaryRuntimeStatePaused            ConnectorSummaryRuntimeState = "paused"
+	ConnectorSummaryRuntimeStateReady             ConnectorSummaryRuntimeState = "ready"
+	ConnectorSummaryRuntimeStateRetryWait         ConnectorSummaryRuntimeState = "retry_wait"
+	ConnectorSummaryRuntimeStateStarting          ConnectorSummaryRuntimeState = "starting"
+	ConnectorSummaryRuntimeStateStopped           ConnectorSummaryRuntimeState = "stopped"
+	ConnectorSummaryRuntimeStateStopping          ConnectorSummaryRuntimeState = "stopping"
+	ConnectorSummaryRuntimeStateTemporary         ConnectorSummaryRuntimeState = "temporary"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorSummaryRuntimeState enum.
+func (e ConnectorSummaryRuntimeState) Valid() bool {
+	switch e {
+	case ConnectorSummaryRuntimeStateAttentionRequired:
+		return true
+	case ConnectorSummaryRuntimeStatePaused:
+		return true
+	case ConnectorSummaryRuntimeStateReady:
+		return true
+	case ConnectorSummaryRuntimeStateRetryWait:
+		return true
+	case ConnectorSummaryRuntimeStateStarting:
+		return true
+	case ConnectorSummaryRuntimeStateStopped:
+		return true
+	case ConnectorSummaryRuntimeStateStopping:
+		return true
+	case ConnectorSummaryRuntimeStateTemporary:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorUxMetadataCategory.
+const (
+	ConnectorUxMetadataCategoryActivity      ConnectorUxMetadataCategory = "activity"
+	ConnectorUxMetadataCategoryAutomation    ConnectorUxMetadataCategory = "automation"
+	ConnectorUxMetadataCategoryCommunication ConnectorUxMetadataCategory = "communication"
+	ConnectorUxMetadataCategoryData          ConnectorUxMetadataCategory = "data"
+	ConnectorUxMetadataCategoryOther         ConnectorUxMetadataCategory = "other"
+	ConnectorUxMetadataCategoryProductivity  ConnectorUxMetadataCategory = "productivity"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorUxMetadataCategory enum.
+func (e ConnectorUxMetadataCategory) Valid() bool {
+	switch e {
+	case ConnectorUxMetadataCategoryActivity:
+		return true
+	case ConnectorUxMetadataCategoryAutomation:
+		return true
+	case ConnectorUxMetadataCategoryCommunication:
+		return true
+	case ConnectorUxMetadataCategoryData:
+		return true
+	case ConnectorUxMetadataCategoryOther:
+		return true
+	case ConnectorUxMetadataCategoryProductivity:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorUxMetadataIcon.
+const (
+	ConnectorUxMetadataIconActivity  ConnectorUxMetadataIcon = "activity"
+	ConnectorUxMetadataIconCalendar  ConnectorUxMetadataIcon = "calendar"
+	ConnectorUxMetadataIconConnector ConnectorUxMetadataIcon = "connector"
+	ConnectorUxMetadataIconDatabase  ConnectorUxMetadataIcon = "database"
+	ConnectorUxMetadataIconDocument  ConnectorUxMetadataIcon = "document"
+	ConnectorUxMetadataIconMail      ConnectorUxMetadataIcon = "mail"
+	ConnectorUxMetadataIconMessage   ConnectorUxMetadataIcon = "message"
+	ConnectorUxMetadataIconWebhook   ConnectorUxMetadataIcon = "webhook"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorUxMetadataIcon enum.
+func (e ConnectorUxMetadataIcon) Valid() bool {
+	switch e {
+	case ConnectorUxMetadataIconActivity:
+		return true
+	case ConnectorUxMetadataIconCalendar:
+		return true
+	case ConnectorUxMetadataIconConnector:
+		return true
+	case ConnectorUxMetadataIconDatabase:
+		return true
+	case ConnectorUxMetadataIconDocument:
+		return true
+	case ConnectorUxMetadataIconMail:
+		return true
+	case ConnectorUxMetadataIconMessage:
+		return true
+	case ConnectorUxMetadataIconWebhook:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorUxMetadataSchemaVersion.
+const (
+	N1 ConnectorUxMetadataSchemaVersion = 1
+)
+
+// Valid indicates whether the value is a known member of the ConnectorUxMetadataSchemaVersion enum.
+func (e ConnectorUxMetadataSchemaVersion) Valid() bool {
+	switch e {
+	case N1:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorWorkerEventType.
+const (
+	MessageReceived ConnectorWorkerEventType = "message.received"
+	ResourceChanged ConnectorWorkerEventType = "resource.changed"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorWorkerEventType enum.
+func (e ConnectorWorkerEventType) Valid() bool {
+	switch e {
+	case MessageReceived:
+		return true
+	case ResourceChanged:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectorWorkerJobKind.
+const (
+	Action ConnectorWorkerJobKind = "action"
+	Reply  ConnectorWorkerJobKind = "reply"
+)
+
+// Valid indicates whether the value is a known member of the ConnectorWorkerJobKind enum.
+func (e ConnectorWorkerJobKind) Valid() bool {
+	switch e {
+	case Action:
+		return true
+	case Reply:
 		return true
 	default:
 		return false
@@ -462,6 +1491,33 @@ func (e GoalPlanStepStatus) Valid() bool {
 	}
 }
 
+// Defines values for GoalSubmissionStatus.
+const (
+	GoalSubmissionStatusCancelled   GoalSubmissionStatus = "cancelled"
+	GoalSubmissionStatusCompleted   GoalSubmissionStatus = "completed"
+	GoalSubmissionStatusFailed      GoalSubmissionStatus = "failed"
+	GoalSubmissionStatusInterrupted GoalSubmissionStatus = "interrupted"
+	GoalSubmissionStatusRunning     GoalSubmissionStatus = "running"
+)
+
+// Valid indicates whether the value is a known member of the GoalSubmissionStatus enum.
+func (e GoalSubmissionStatus) Valid() bool {
+	switch e {
+	case GoalSubmissionStatusCancelled:
+		return true
+	case GoalSubmissionStatusCompleted:
+		return true
+	case GoalSubmissionStatusFailed:
+		return true
+	case GoalSubmissionStatusInterrupted:
+		return true
+	case GoalSubmissionStatusRunning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HealthService.
 const (
 	Zbotd HealthService = "zbotd"
@@ -624,6 +1680,42 @@ func (e KnowledgeTypeStatus) Valid() bool {
 	}
 }
 
+// Defines values for LayoutBlockComponent.
+const (
+	LayoutBlockComponentChart    LayoutBlockComponent = "Chart"
+	LayoutBlockComponentImage    LayoutBlockComponent = "Image"
+	LayoutBlockComponentMetrics  LayoutBlockComponent = "Metrics"
+	LayoutBlockComponentSources  LayoutBlockComponent = "Sources"
+	LayoutBlockComponentSticker  LayoutBlockComponent = "Sticker"
+	LayoutBlockComponentSummary  LayoutBlockComponent = "Summary"
+	LayoutBlockComponentTable    LayoutBlockComponent = "Table"
+	LayoutBlockComponentTimeline LayoutBlockComponent = "Timeline"
+)
+
+// Valid indicates whether the value is a known member of the LayoutBlockComponent enum.
+func (e LayoutBlockComponent) Valid() bool {
+	switch e {
+	case LayoutBlockComponentChart:
+		return true
+	case LayoutBlockComponentImage:
+		return true
+	case LayoutBlockComponentMetrics:
+		return true
+	case LayoutBlockComponentSources:
+		return true
+	case LayoutBlockComponentSticker:
+		return true
+	case LayoutBlockComponentSummary:
+		return true
+	case LayoutBlockComponentTable:
+		return true
+	case LayoutBlockComponentTimeline:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for McpTransportsKind.
 const (
 	McpTransportsKindHttp  McpTransportsKind = "http"
@@ -779,22 +1871,22 @@ func (e MemoryEmbeddingsHealthProducer) Valid() bool {
 
 // Defines values for MemoryEmbeddingsHealthReason.
 const (
-	ColdCache  MemoryEmbeddingsHealthReason = "cold_cache"
-	Empty      MemoryEmbeddingsHealthReason = ""
-	InitFailed MemoryEmbeddingsHealthReason = "init_failed"
-	NoModel    MemoryEmbeddingsHealthReason = "no_model"
+	MemoryEmbeddingsHealthReasonColdCache  MemoryEmbeddingsHealthReason = "cold_cache"
+	MemoryEmbeddingsHealthReasonEmpty      MemoryEmbeddingsHealthReason = ""
+	MemoryEmbeddingsHealthReasonInitFailed MemoryEmbeddingsHealthReason = "init_failed"
+	MemoryEmbeddingsHealthReasonNoModel    MemoryEmbeddingsHealthReason = "no_model"
 )
 
 // Valid indicates whether the value is a known member of the MemoryEmbeddingsHealthReason enum.
 func (e MemoryEmbeddingsHealthReason) Valid() bool {
 	switch e {
-	case ColdCache:
+	case MemoryEmbeddingsHealthReasonColdCache:
 		return true
-	case Empty:
+	case MemoryEmbeddingsHealthReasonEmpty:
 		return true
-	case InitFailed:
+	case MemoryEmbeddingsHealthReasonInitFailed:
 		return true
-	case NoModel:
+	case MemoryEmbeddingsHealthReasonNoModel:
 		return true
 	default:
 		return false
@@ -803,34 +1895,34 @@ func (e MemoryEmbeddingsHealthReason) Valid() bool {
 
 // Defines values for MemoryKind.
 const (
-	Correction      MemoryKind = "correction"
-	Fact            MemoryKind = "fact"
-	Observation     MemoryKind = "observation"
-	Preference      MemoryKind = "preference"
-	Procedure       MemoryKind = "procedure"
-	ResourceAgent   MemoryKind = "resource_agent"
-	ResourceMcpTool MemoryKind = "resource_mcp_tool"
-	ResourceSkill   MemoryKind = "resource_skill"
+	MemoryKindCorrection      MemoryKind = "correction"
+	MemoryKindFact            MemoryKind = "fact"
+	MemoryKindObservation     MemoryKind = "observation"
+	MemoryKindPreference      MemoryKind = "preference"
+	MemoryKindProcedure       MemoryKind = "procedure"
+	MemoryKindResourceAgent   MemoryKind = "resource_agent"
+	MemoryKindResourceMcpTool MemoryKind = "resource_mcp_tool"
+	MemoryKindResourceSkill   MemoryKind = "resource_skill"
 )
 
 // Valid indicates whether the value is a known member of the MemoryKind enum.
 func (e MemoryKind) Valid() bool {
 	switch e {
-	case Correction:
+	case MemoryKindCorrection:
 		return true
-	case Fact:
+	case MemoryKindFact:
 		return true
-	case Observation:
+	case MemoryKindObservation:
 		return true
-	case Preference:
+	case MemoryKindPreference:
 		return true
-	case Procedure:
+	case MemoryKindProcedure:
 		return true
-	case ResourceAgent:
+	case MemoryKindResourceAgent:
 		return true
-	case ResourceMcpTool:
+	case MemoryKindResourceMcpTool:
 		return true
-	case ResourceSkill:
+	case MemoryKindResourceSkill:
 		return true
 	default:
 		return false
@@ -852,6 +1944,36 @@ func (e MemoryProvenanceSource) Valid() bool {
 	case MemoryProvenanceSourceDistiller:
 		return true
 	case MemoryProvenanceSourceUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MemoryRecallContextStatus.
+const (
+	MemoryRecallContextStatusAdded       MemoryRecallContextStatus = "added"
+	MemoryRecallContextStatusDisabled    MemoryRecallContextStatus = "disabled"
+	MemoryRecallContextStatusEmpty       MemoryRecallContextStatus = "empty"
+	MemoryRecallContextStatusFailed      MemoryRecallContextStatus = "failed"
+	MemoryRecallContextStatusOmitted     MemoryRecallContextStatus = "omitted"
+	MemoryRecallContextStatusUnavailable MemoryRecallContextStatus = "unavailable"
+)
+
+// Valid indicates whether the value is a known member of the MemoryRecallContextStatus enum.
+func (e MemoryRecallContextStatus) Valid() bool {
+	switch e {
+	case MemoryRecallContextStatusAdded:
+		return true
+	case MemoryRecallContextStatusDisabled:
+		return true
+	case MemoryRecallContextStatusEmpty:
+		return true
+	case MemoryRecallContextStatusFailed:
+		return true
+	case MemoryRecallContextStatusOmitted:
+		return true
+	case MemoryRecallContextStatusUnavailable:
 		return true
 	default:
 		return false
@@ -915,6 +2037,27 @@ func (e ModelCatalogStatusOrigin) Valid() bool {
 	case ModelCatalogStatusOriginNone:
 		return true
 	case ModelCatalogStatusOriginRefreshed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ModelEntryChatCapability.
+const (
+	ModelEntryChatCapabilityChat    ModelEntryChatCapability = "chat"
+	ModelEntryChatCapabilityNonChat ModelEntryChatCapability = "non_chat"
+	ModelEntryChatCapabilityUnknown ModelEntryChatCapability = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the ModelEntryChatCapability enum.
+func (e ModelEntryChatCapability) Valid() bool {
+	switch e {
+	case ModelEntryChatCapabilityChat:
+		return true
+	case ModelEntryChatCapabilityNonChat:
+		return true
+	case ModelEntryChatCapabilityUnknown:
 		return true
 	default:
 		return false
@@ -1211,28 +2354,28 @@ func (e ProviderLocality) Valid() bool {
 
 // Defines values for ProviderMutationErrorCode.
 const (
-	DuplicateName      ProviderMutationErrorCode = "duplicate_name"
-	InvalidProvider    ProviderMutationErrorCode = "invalid_provider"
-	InvalidRequest     ProviderMutationErrorCode = "invalid_request"
-	KeyringUnavailable ProviderMutationErrorCode = "keyring_unavailable"
-	OriginProtected    ProviderMutationErrorCode = "origin_protected"
-	ProviderLimit      ProviderMutationErrorCode = "provider_limit"
+	ProviderMutationErrorCodeDuplicateName      ProviderMutationErrorCode = "duplicate_name"
+	ProviderMutationErrorCodeInvalidProvider    ProviderMutationErrorCode = "invalid_provider"
+	ProviderMutationErrorCodeInvalidRequest     ProviderMutationErrorCode = "invalid_request"
+	ProviderMutationErrorCodeKeyringUnavailable ProviderMutationErrorCode = "keyring_unavailable"
+	ProviderMutationErrorCodeOriginProtected    ProviderMutationErrorCode = "origin_protected"
+	ProviderMutationErrorCodeProviderLimit      ProviderMutationErrorCode = "provider_limit"
 )
 
 // Valid indicates whether the value is a known member of the ProviderMutationErrorCode enum.
 func (e ProviderMutationErrorCode) Valid() bool {
 	switch e {
-	case DuplicateName:
+	case ProviderMutationErrorCodeDuplicateName:
 		return true
-	case InvalidProvider:
+	case ProviderMutationErrorCodeInvalidProvider:
 		return true
-	case InvalidRequest:
+	case ProviderMutationErrorCodeInvalidRequest:
 		return true
-	case KeyringUnavailable:
+	case ProviderMutationErrorCodeKeyringUnavailable:
 		return true
-	case OriginProtected:
+	case ProviderMutationErrorCodeOriginProtected:
 		return true
-	case ProviderLimit:
+	case ProviderMutationErrorCodeProviderLimit:
 		return true
 	default:
 		return false
@@ -1580,13 +2723,13 @@ func (e SessionSummaryType) Valid() bool {
 
 // Defines values for ShutdownAcceptedStatus.
 const (
-	Stopping ShutdownAcceptedStatus = "stopping"
+	ShutdownAcceptedStatusStopping ShutdownAcceptedStatus = "stopping"
 )
 
 // Valid indicates whether the value is a known member of the ShutdownAcceptedStatus enum.
 func (e ShutdownAcceptedStatus) Valid() bool {
 	switch e {
-	case Stopping:
+	case ShutdownAcceptedStatusStopping:
 		return true
 	default:
 		return false
@@ -1701,6 +2844,72 @@ func (e SkillInstallStatus) Valid() bool {
 	}
 }
 
+// Defines values for SpeechJobState.
+const (
+	SpeechJobStateCompleted  SpeechJobState = "completed"
+	SpeechJobStateFailed     SpeechJobState = "failed"
+	SpeechJobStateGenerating SpeechJobState = "generating"
+	SpeechJobStatePreparing  SpeechJobState = "preparing"
+)
+
+// Valid indicates whether the value is a known member of the SpeechJobState enum.
+func (e SpeechJobState) Valid() bool {
+	switch e {
+	case SpeechJobStateCompleted:
+		return true
+	case SpeechJobStateFailed:
+		return true
+	case SpeechJobStateGenerating:
+		return true
+	case SpeechJobStatePreparing:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SpeechProfileEngine.
+const (
+	SpeechProfileEngineLocalHttp  SpeechProfileEngine = "local-http"
+	SpeechProfileEnginePiper      SpeechProfileEngine = "piper"
+	SpeechProfileEngineSherpaOnnx SpeechProfileEngine = "sherpa-onnx"
+)
+
+// Valid indicates whether the value is a known member of the SpeechProfileEngine enum.
+func (e SpeechProfileEngine) Valid() bool {
+	switch e {
+	case SpeechProfileEngineLocalHttp:
+		return true
+	case SpeechProfileEnginePiper:
+		return true
+	case SpeechProfileEngineSherpaOnnx:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SpeechProfileRegistrationEngine.
+const (
+	SpeechProfileRegistrationEngineLocalHttp  SpeechProfileRegistrationEngine = "local-http"
+	SpeechProfileRegistrationEnginePiper      SpeechProfileRegistrationEngine = "piper"
+	SpeechProfileRegistrationEngineSherpaOnnx SpeechProfileRegistrationEngine = "sherpa-onnx"
+)
+
+// Valid indicates whether the value is a known member of the SpeechProfileRegistrationEngine enum.
+func (e SpeechProfileRegistrationEngine) Valid() bool {
+	switch e {
+	case SpeechProfileRegistrationEngineLocalHttp:
+		return true
+	case SpeechProfileRegistrationEnginePiper:
+		return true
+	case SpeechProfileRegistrationEngineSherpaOnnx:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SteeringEventStatus.
 const (
 	SteeringEventStatusConfirmed   SteeringEventStatus = "confirmed"
@@ -1708,6 +2917,7 @@ const (
 	SteeringEventStatusQueued      SteeringEventStatus = "queued"
 	SteeringEventStatusUndelivered SteeringEventStatus = "undelivered"
 	SteeringEventStatusUnknown     SteeringEventStatus = "unknown"
+	SteeringEventStatusWithdrawn   SteeringEventStatus = "withdrawn"
 )
 
 // Valid indicates whether the value is a known member of the SteeringEventStatus enum.
@@ -1722,6 +2932,89 @@ func (e SteeringEventStatus) Valid() bool {
 	case SteeringEventStatusUndelivered:
 		return true
 	case SteeringEventStatusUnknown:
+		return true
+	case SteeringEventStatusWithdrawn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SurfaceChartKind.
+const (
+	Bar  SurfaceChartKind = "bar"
+	Line SurfaceChartKind = "line"
+)
+
+// Valid indicates whether the value is a known member of the SurfaceChartKind enum.
+func (e SurfaceChartKind) Valid() bool {
+	switch e {
+	case Bar:
+		return true
+	case Line:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SurfaceComponentComponent.
+const (
+	SurfaceComponentComponentChart    SurfaceComponentComponent = "Chart"
+	SurfaceComponentComponentColumn   SurfaceComponentComponent = "Column"
+	SurfaceComponentComponentImage    SurfaceComponentComponent = "Image"
+	SurfaceComponentComponentMetrics  SurfaceComponentComponent = "Metrics"
+	SurfaceComponentComponentSources  SurfaceComponentComponent = "Sources"
+	SurfaceComponentComponentSticker  SurfaceComponentComponent = "Sticker"
+	SurfaceComponentComponentSummary  SurfaceComponentComponent = "Summary"
+	SurfaceComponentComponentTable    SurfaceComponentComponent = "Table"
+	SurfaceComponentComponentTimeline SurfaceComponentComponent = "Timeline"
+)
+
+// Valid indicates whether the value is a known member of the SurfaceComponentComponent enum.
+func (e SurfaceComponentComponent) Valid() bool {
+	switch e {
+	case SurfaceComponentComponentChart:
+		return true
+	case SurfaceComponentComponentColumn:
+		return true
+	case SurfaceComponentComponentImage:
+		return true
+	case SurfaceComponentComponentMetrics:
+		return true
+	case SurfaceComponentComponentSources:
+		return true
+	case SurfaceComponentComponentSticker:
+		return true
+	case SurfaceComponentComponentSummary:
+		return true
+	case SurfaceComponentComponentTable:
+		return true
+	case SurfaceComponentComponentTimeline:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SurfaceComponentSticker.
+const (
+	Celebrate SurfaceComponentSticker = "celebrate"
+	Heart     SurfaceComponentSticker = "heart"
+	Thanks    SurfaceComponentSticker = "thanks"
+	ThumbsUp  SurfaceComponentSticker = "thumbs-up"
+)
+
+// Valid indicates whether the value is a known member of the SurfaceComponentSticker enum.
+func (e SurfaceComponentSticker) Valid() bool {
+	switch e {
+	case Celebrate:
+		return true
+	case Heart:
+		return true
+	case Thanks:
+		return true
+	case ThumbsUp:
 		return true
 	default:
 		return false
@@ -1768,6 +3061,7 @@ func (e SynthesisCandidateUnavailableReason) Valid() bool {
 const (
 	TimelineEventKindAgentStep           TimelineEventKind = "agent_step"
 	TimelineEventKindAlayaToolInvoked    TimelineEventKind = "alaya_tool_invoked"
+	TimelineEventKindArtifactPublished   TimelineEventKind = "artifact_published"
 	TimelineEventKindChatDelta           TimelineEventKind = "chat_delta"
 	TimelineEventKindCompactionTriggered TimelineEventKind = "compaction_triggered"
 	TimelineEventKindDelegation          TimelineEventKind = "delegation"
@@ -1779,6 +3073,7 @@ const (
 	TimelineEventKindFollowGranted       TimelineEventKind = "follow_granted"
 	TimelineEventKindGoalProgress        TimelineEventKind = "goal_progress"
 	TimelineEventKindHookDecision        TimelineEventKind = "hook_decision"
+	TimelineEventKindMemoryRecallContext TimelineEventKind = "memory_recall_context"
 	TimelineEventKindPlanCreated         TimelineEventKind = "plan_created"
 	TimelineEventKindPlanStepCancelled   TimelineEventKind = "plan_step_cancelled"
 	TimelineEventKindPlanStepCompleted   TimelineEventKind = "plan_step_completed"
@@ -1790,6 +3085,7 @@ const (
 	TimelineEventKindPostPinned          TimelineEventKind = "post_pinned"
 	TimelineEventKindPostReposted        TimelineEventKind = "post_reposted"
 	TimelineEventKindSession             TimelineEventKind = "session"
+	TimelineEventKindSurfacePublished    TimelineEventKind = "surface_published"
 	TimelineEventKindToolCall            TimelineEventKind = "tool_call"
 	TimelineEventKindWardCreated         TimelineEventKind = "ward_created"
 	TimelineEventKindWardEntered         TimelineEventKind = "ward_entered"
@@ -1801,6 +3097,8 @@ func (e TimelineEventKind) Valid() bool {
 	case TimelineEventKindAgentStep:
 		return true
 	case TimelineEventKindAlayaToolInvoked:
+		return true
+	case TimelineEventKindArtifactPublished:
 		return true
 	case TimelineEventKindChatDelta:
 		return true
@@ -1824,6 +3122,8 @@ func (e TimelineEventKind) Valid() bool {
 		return true
 	case TimelineEventKindHookDecision:
 		return true
+	case TimelineEventKindMemoryRecallContext:
+		return true
 	case TimelineEventKindPlanCreated:
 		return true
 	case TimelineEventKindPlanStepCancelled:
@@ -1845,6 +3145,8 @@ func (e TimelineEventKind) Valid() bool {
 	case TimelineEventKindPostReposted:
 		return true
 	case TimelineEventKindSession:
+		return true
+	case TimelineEventKindSurfacePublished:
 		return true
 	case TimelineEventKindToolCall:
 		return true
@@ -1981,6 +3283,7 @@ func (e UiLayoutRightMode) Valid() bool {
 const (
 	UiLayoutRightTabContext     UiLayoutRightTab = "context"
 	UiLayoutRightTabLessThannil UiLayoutRightTab = "<nil>"
+	UiLayoutRightTabOutputs     UiLayoutRightTab = "outputs"
 	UiLayoutRightTabWork        UiLayoutRightTab = "work"
 )
 
@@ -1990,6 +3293,8 @@ func (e UiLayoutRightTab) Valid() bool {
 	case UiLayoutRightTabContext:
 		return true
 	case UiLayoutRightTabLessThannil:
+		return true
+	case UiLayoutRightTabOutputs:
 		return true
 	case UiLayoutRightTabWork:
 		return true
@@ -2282,12 +3587,15 @@ type Agent struct {
 // AgentCreate defines model for AgentCreate.
 type AgentCreate struct {
 	// AlayaEnabled Enable Alaya tools, automatic recall, and distillation. Defaults to true.
-	AlayaEnabled      *bool     `json:"alaya_enabled,omitempty"`
-	AllowedSubagents  *[]string `json:"allowed_subagents,omitempty"`
-	Compaction        *string   `json:"compaction,omitempty"`
-	Description       *string   `json:"description,omitempty"`
-	DisplayName       *string   `json:"display_name,omitempty"`
-	Folder            *string   `json:"folder,omitempty"`
+	AlayaEnabled     *bool     `json:"alaya_enabled,omitempty"`
+	AllowedSubagents *[]string `json:"allowed_subagents,omitempty"`
+	Compaction       *string   `json:"compaction,omitempty"`
+	Description      *string   `json:"description,omitempty"`
+	DisplayName      *string   `json:"display_name,omitempty"`
+	Folder           *string   `json:"folder,omitempty"`
+
+	// GenerativeUi Enable generated result cards on eligible ward-agent turns.
+	GenerativeUi      *bool     `json:"generative_ui,omitempty"`
 	MaxParallel       *int      `json:"max_parallel,omitempty"`
 	MaxSteps          *int      `json:"max_steps,omitempty"`
 	Mcps              *[]string `json:"mcps,omitempty"`
@@ -2295,10 +3603,16 @@ type AgentCreate struct {
 	MemoryRecallLimit *int      `json:"memory_recall_limit,omitempty"`
 	Model             *string   `json:"model,omitempty"`
 	Name              string    `json:"name"`
-	PromptKind        *string   `json:"prompt_kind,omitempty"`
-	Skills            *bool     `json:"skills,omitempty"`
-	SystemPrompt      *string   `json:"system_prompt,omitempty"`
-	Tools             *[]string `json:"tools,omitempty"`
+
+	// OperatingInstructions Agent-authored sections. Guided ward setup requires a goal, workflow, and guardrails.
+	OperatingInstructions *AgentOperatingInstructions `json:"operating_instructions,omitempty"`
+	PromptKind            *string                     `json:"prompt_kind,omitempty"`
+	Skills                *bool                       `json:"skills,omitempty"`
+
+	// Soul Authored SOUL.md text. Empty means inherit the prompt kind persona.
+	Soul         *string   `json:"soul,omitempty"`
+	SystemPrompt *string   `json:"system_prompt,omitempty"`
+	Tools        *[]string `json:"tools,omitempty"`
 
 	// Type Omit to create a companion. Ward agents require an existing ward.
 	Type *AgentType `json:"type,omitempty"`
@@ -2320,8 +3634,16 @@ type AgentDetail struct {
 	Description      *string   `json:"description,omitempty"`
 	DisplayName      *string   `json:"display_name,omitempty"`
 	Folder           *string   `json:"folder,omitempty"`
-	MaxParallel      *int      `json:"max_parallel,omitempty"`
-	MaxSteps         *int      `json:"max_steps,omitempty"`
+
+	// GenerativeUi Enable generated result cards on eligible ward-agent turns.
+	GenerativeUi *bool `json:"generative_ui,omitempty"`
+
+	// InheritedSoul Read-only persona from the selected prompt kind, when available locally.
+	InheritedSoul        *string                  `json:"inherited_soul,omitempty"`
+	LegacySource         *AgentDetailLegacySource `json:"legacy_source,omitempty"`
+	LegacySourceRevision *string                  `json:"legacy_source_revision,omitempty"`
+	MaxParallel          *int                     `json:"max_parallel,omitempty"`
+	MaxSteps             *int                     `json:"max_steps,omitempty"`
 
 	// Mcps MCP server allowlist (empty array = zero MCP servers; absent = all configured servers).
 	Mcps *[]string `json:"mcps,omitempty"`
@@ -2331,10 +3653,19 @@ type AgentDetail struct {
 	MemoryRecallLimit int     `json:"memory_recall_limit"`
 	Model             *string `json:"model,omitempty"`
 	Name              string  `json:"name"`
-	PromptKind        *string `json:"prompt_kind,omitempty"`
+
+	// OperatingInstructions Agent-authored sections. Guided ward setup requires a goal, workflow, and guardrails.
+	OperatingInstructions *AgentOperatingInstructions `json:"operating_instructions,omitempty"`
+	PromptKind            *string                     `json:"prompt_kind,omitempty"`
+
+	// Revision Revision of the saved configuration and custom Soul.
+	Revision *string `json:"revision,omitempty"`
 
 	// Skills Whether `karta skill list/search` are offered.
-	Skills       bool    `json:"skills"`
+	Skills bool `json:"skills"`
+
+	// Soul Authored SOUL.md text. Empty means inherit the prompt kind persona.
+	Soul         *string `json:"soul,omitempty"`
 	Source       *string `json:"source,omitempty"`
 	SystemPrompt string  `json:"system_prompt"`
 
@@ -2352,31 +3683,95 @@ type AgentDetail struct {
 	WardPrompt *bool `json:"ward_prompt,omitempty"`
 }
 
+// AgentDetailLegacySource defines model for AgentDetail.LegacySource.
+type AgentDetailLegacySource string
+
 // AgentDraft defines model for AgentDraft.
 type AgentDraft struct {
 	ErrorHandling string `json:"error_handling"`
 	Procedures    string `json:"procedures"`
-	Workflow      string `json:"workflow"`
+
+	// SectionText The generated text for a single requested wizard section.
+	SectionText *string `json:"section_text,omitempty"`
+	Workflow    string  `json:"workflow"`
 }
 
 // AgentDraftRequest defines model for AgentDraftRequest.
 type AgentDraftRequest struct {
 	// AdoptPath Existing folder being linked. Karta checks its model policy locally before sending the draft input.
-	AdoptPath        *string             `json:"adopt_path,omitempty"`
-	Goal             string              `json:"goal"`
-	Notes            *string             `json:"notes,omitempty"`
-	SetupFingerprint *string             `json:"setup_fingerprint,omitempty"`
-	SetupLocation    *AgentSetupLocation `json:"setup_location,omitempty"`
+	AdoptPath *string `json:"adopt_path,omitempty"`
+	Goal      string  `json:"goal"`
+	Notes     *string `json:"notes,omitempty"`
+
+	// Section Request one wizard section instead of the legacy three-section draft.
+	Section          *AgentDraftRequestSection `json:"section,omitempty"`
+	SetupFingerprint *string                   `json:"setup_fingerprint,omitempty"`
+	SetupLocation    *AgentSetupLocation       `json:"setup_location,omitempty"`
 
 	// Ward Existing ward whose local-model policy applies to this draft.
 	Ward *string `json:"ward,omitempty"`
 }
+
+// AgentDraftRequestSection Request one wizard section instead of the legacy three-section draft.
+type AgentDraftRequestSection string
 
 // AgentList defines model for AgentList.
 type AgentList struct {
 	Agents     []Agent              `json:"agents"`
 	LoadErrors *[]RegistryLoadError `json:"load_errors,omitempty"`
 }
+
+// AgentOperatingInstructions Agent-authored sections. Guided ward setup requires a goal, workflow, and guardrails.
+type AgentOperatingInstructions struct {
+	Goal       *string `json:"goal,omitempty"`
+	Guardrails *string `json:"guardrails,omitempty"`
+	Identity   *string `json:"identity,omitempty"`
+	Procedure  *string `json:"procedure,omitempty"`
+
+	// Soul Custom Soul Markdown. An explicit empty value selects inheritance on update.
+	Soul           *string `json:"soul,omitempty"`
+	ToolsAndMemory *string `json:"tools_and_memory,omitempty"`
+	Verification   *string `json:"verification,omitempty"`
+	Workflow       *string `json:"workflow,omitempty"`
+}
+
+// AgentPromptPatch defines model for AgentPromptPatch.
+type AgentPromptPatch struct {
+	LegacySourceRevision *string `json:"legacy_source_revision,omitempty"`
+
+	// OperatingInstructions Agent-authored sections. Guided ward setup requires a goal, workflow, and guardrails.
+	OperatingInstructions *AgentOperatingInstructions `json:"operating_instructions,omitempty"`
+	PromptKind            *string                     `json:"prompt_kind,omitempty"`
+	SystemPrompt          *string                     `json:"system_prompt,omitempty"`
+}
+
+// AgentPromptPreview defines model for AgentPromptPreview.
+type AgentPromptPreview struct {
+	CompiledPrompt string                          `json:"compiled_prompt"`
+	LegacySource   *AgentPromptPreviewLegacySource `json:"legacy_source,omitempty"`
+	Scope          AgentPromptPreviewScope         `json:"scope"`
+	SoulSource     AgentPromptPreviewSoulSource    `json:"soul_source"`
+}
+
+// AgentPromptPreviewLegacySource defines model for AgentPromptPreview.LegacySource.
+type AgentPromptPreviewLegacySource string
+
+// AgentPromptPreviewScope defines model for AgentPromptPreview.Scope.
+type AgentPromptPreviewScope string
+
+// AgentPromptPreviewSoulSource defines model for AgentPromptPreview.SoulSource.
+type AgentPromptPreviewSoulSource string
+
+// AgentPromptPreviewRequest defines model for AgentPromptPreviewRequest.
+type AgentPromptPreviewRequest struct {
+	Draft    AgentPromptPatch              `json:"draft"`
+	Mode     AgentPromptPreviewRequestMode `json:"mode"`
+	Name     *string                       `json:"name,omitempty"`
+	Revision *string                       `json:"revision,omitempty"`
+}
+
+// AgentPromptPreviewRequestMode defines model for AgentPromptPreviewRequest.Mode.
+type AgentPromptPreviewRequestMode string
 
 // AgentSetupAction defines model for AgentSetupAction.
 type AgentSetupAction string
@@ -2399,11 +3794,14 @@ type AgentSetupInspection struct {
 	Actions         []AgentSetupAction `json:"actions"`
 	Fingerprint     string             `json:"fingerprint"`
 	HasInstructions bool               `json:"has_instructions"`
-	LocalOnly       bool               `json:"local_only"`
-	LocalityUnknown bool               `json:"locality_unknown"`
-	Message         *string            `json:"message,omitempty"`
-	Path            string             `json:"path"`
-	RegisteredPath  *string            `json:"registered_path,omitempty"`
+
+	// InheritedSoul Read-only persona from the selected prompt kind, when available locally.
+	InheritedSoul   *string `json:"inherited_soul,omitempty"`
+	LocalOnly       bool    `json:"local_only"`
+	LocalityUnknown bool    `json:"locality_unknown"`
+	Message         *string `json:"message,omitempty"`
+	Path            string  `json:"path"`
+	RegisteredPath  *string `json:"registered_path,omitempty"`
 }
 
 // AgentSetupLocation defines model for AgentSetupLocation.
@@ -2414,28 +3812,59 @@ type AgentSetupLocation struct {
 	Path *string `json:"path,omitempty"`
 }
 
+// AgentSurface defines model for AgentSurface.
+type AgentSurface struct {
+	LayoutId       *string `json:"layout_id,omitempty"`
+	LayoutRevision *int    `json:"layout_revision,omitempty"`
+	Message        struct {
+		CreateSurface struct {
+			CatalogId  string             `json:"catalogId"`
+			Components []SurfaceComponent `json:"components"`
+			SurfaceId  string             `json:"surfaceId"`
+		} `json:"createSurface"`
+		Version AgentSurfaceMessageVersion `json:"version"`
+	} `json:"message"`
+	ReviewExecutionId *string `json:"review_execution_id,omitempty"`
+}
+
+// AgentSurfaceMessageVersion defines model for AgentSurface.Message.Version.
+type AgentSurfaceMessageVersion string
+
 // AgentType Ward agents lead ward sessions. Companions receive delegated work.
 type AgentType string
 
 // AgentUpdate defines model for AgentUpdate.
 type AgentUpdate struct {
 	// AlayaEnabled Enable Alaya tools, automatic recall, and distillation. Defaults to true.
-	AlayaEnabled      *bool     `json:"alaya_enabled,omitempty"`
-	AllowedSubagents  *[]string `json:"allowed_subagents,omitempty"`
-	Compaction        *string   `json:"compaction,omitempty"`
-	Description       *string   `json:"description,omitempty"`
-	DisplayName       *string   `json:"display_name,omitempty"`
-	Folder            *string   `json:"folder,omitempty"`
+	AlayaEnabled     *bool     `json:"alaya_enabled,omitempty"`
+	AllowedSubagents *[]string `json:"allowed_subagents,omitempty"`
+	Compaction       *string   `json:"compaction,omitempty"`
+	Description      *string   `json:"description,omitempty"`
+	DisplayName      *string   `json:"display_name,omitempty"`
+	Folder           *string   `json:"folder,omitempty"`
+
+	// GenerativeUi Enable generated result cards on eligible ward-agent turns.
+	GenerativeUi      *bool     `json:"generative_ui,omitempty"`
 	MaxParallel       *int      `json:"max_parallel,omitempty"`
 	MaxSteps          *int      `json:"max_steps,omitempty"`
 	Mcps              *[]string `json:"mcps,omitempty"`
 	MemoryRecall      *bool     `json:"memory_recall,omitempty"`
 	MemoryRecallLimit *int      `json:"memory_recall_limit,omitempty"`
 	Model             *string   `json:"model,omitempty"`
-	PromptKind        *string   `json:"prompt_kind,omitempty"`
-	Skills            *bool     `json:"skills,omitempty"`
-	SystemPrompt      *string   `json:"system_prompt,omitempty"`
-	Tools             *[]string `json:"tools,omitempty"`
+
+	// OperatingInstructions Omitted sections keep their saved values. Send an empty string to clear a section.
+	OperatingInstructions *AgentOperatingInstructions `json:"operating_instructions,omitempty"`
+	PromptKind            *string                     `json:"prompt_kind,omitempty"`
+	PromptPatch           *AgentPromptPatch           `json:"prompt_patch,omitempty"`
+
+	// Revision If supplied, reject the edit when the saved agent changed.
+	Revision *string `json:"revision,omitempty"`
+	Skills   *bool   `json:"skills,omitempty"`
+
+	// Soul Authored SOUL.md text. Empty means inherit the prompt kind persona.
+	Soul         *string   `json:"soul,omitempty"`
+	SystemPrompt *string   `json:"system_prompt,omitempty"`
+	Tools        *[]string `json:"tools,omitempty"`
 
 	// Type Omit to retain the stored agent type.
 	Type *AgentType `json:"type,omitempty"`
@@ -2468,6 +3897,121 @@ type AlayaToolInvokedPayloadOutcome string
 
 // AlayaToolInvokedPayloadProvenanceSource defines model for AlayaToolInvokedPayload.Provenance.Source.
 type AlayaToolInvokedPayloadProvenanceSource string
+
+// Artifact defines model for Artifact.
+type Artifact struct {
+	Agent           string             `json:"agent"`
+	CurrentRevision string             `json:"current_revision"`
+	ExecutionId     string             `json:"execution_id"`
+	Id              string             `json:"id"`
+	Published       bool               `json:"published"`
+	Revisions       []ArtifactRevision `json:"revisions"`
+	SessionId       string             `json:"session_id"`
+	Title           string             `json:"title"`
+	Ward            string             `json:"ward"`
+}
+
+// ArtifactInteractiveInput defines model for ArtifactInteractiveInput.
+type ArtifactInteractiveInput struct {
+	Delta *int                         `json:"delta,omitempty"`
+	Key   *string                      `json:"key,omitempty"`
+	Kind  ArtifactInteractiveInputKind `json:"kind"`
+	Text  *string                      `json:"text,omitempty"`
+	X     *int                         `json:"x,omitempty"`
+	Y     *int                         `json:"y,omitempty"`
+}
+
+// ArtifactInteractiveInputKind defines model for ArtifactInteractiveInput.Kind.
+type ArtifactInteractiveInputKind string
+
+// ArtifactInteractiveSession defines model for ArtifactInteractiveSession.
+type ArtifactInteractiveSession struct {
+	Height int    `json:"height"`
+	Id     string `json:"id"`
+	Token  string `json:"token"`
+	Width  int    `json:"width"`
+}
+
+// ArtifactReceipt defines model for ArtifactReceipt.
+type ArtifactReceipt struct {
+	ContentUrl string `json:"content_url"`
+	Id         string `json:"id"`
+	RevisionId string `json:"revision_id"`
+	ViewerUrl  string `json:"viewer_url"`
+}
+
+// ArtifactRevision defines model for ArtifactRevision.
+type ArtifactRevision struct {
+	CreatedAt string `json:"created_at"`
+	Digest    string `json:"digest"`
+	Filename  string `json:"filename"`
+	Id        string `json:"id"`
+	Mime      string `json:"mime"`
+
+	// ShareAllowed Source policy permits explicit guest sharing
+	ShareAllowed *bool `json:"share_allowed,omitempty"`
+	Size         int64 `json:"size"`
+}
+
+// ArtifactSettings defines model for ArtifactSettings.
+type ArtifactSettings struct {
+	Enabled              bool    `json:"enabled"`
+	ExternalSharing      bool    `json:"external_sharing"`
+	InteractiveAvailable *bool   `json:"interactive_available,omitempty"`
+	InteractiveHtml      bool    `json:"interactive_html"`
+	OfficeAvailable      *bool   `json:"office_available,omitempty"`
+	RichPreviews         bool    `json:"rich_previews"`
+	ShareAddress         *string `json:"share_address,omitempty"`
+	ShareBaseUrl         *string `json:"share_base_url,omitempty"`
+}
+
+// ArtifactShare defines model for ArtifactShare.
+type ArtifactShare struct {
+	ExpiresAt  string `json:"expires_at"`
+	Id         string `json:"id"`
+	RevisionId string `json:"revision_id"`
+}
+
+// ArtifactShareReceipt defines model for ArtifactShareReceipt.
+type ArtifactShareReceipt struct {
+	ExpiresAt  string `json:"expires_at"`
+	Id         string `json:"id"`
+	RevisionId string `json:"revision_id"`
+	Url        string `json:"url"`
+}
+
+// ArtifactViewport defines model for ArtifactViewport.
+type ArtifactViewport struct {
+	Height int `json:"height"`
+	Width  int `json:"width"`
+}
+
+// AttachmentSubmission defines model for AttachmentSubmission.
+type AttachmentSubmission struct {
+	Attachments []ChatAttachment `json:"attachments"`
+	Id          string           `json:"id"`
+
+	// SavedMessage The user row was recorded even if the run did not deliver it to the model.
+	SavedMessage *bool                      `json:"saved_message,omitempty"`
+	Status       AttachmentSubmissionStatus `json:"status"`
+}
+
+// AttachmentSubmissionStatus defines model for AttachmentSubmission.Status.
+type AttachmentSubmissionStatus string
+
+// ChatAttachment defines model for ChatAttachment.
+type ChatAttachment struct {
+	Id   string `json:"id"`
+	Name string `json:"name"`
+	Size int64  `json:"size"`
+}
+
+// ChatAttachmentLimits defines model for ChatAttachmentLimits.
+type ChatAttachmentLimits struct {
+	MaxFileBytes    int64 `json:"max_file_bytes"`
+	MaxFiles        int   `json:"max_files"`
+	MaxMessageBytes int64 `json:"max_message_bytes"`
+}
 
 // ChatDelta defines model for ChatDelta.
 type ChatDelta struct {
@@ -2502,12 +4046,13 @@ type ChatExchangeFailure struct {
 // ChatMessage defines model for ChatMessage.
 type ChatMessage struct {
 	// Agent The acting agent — `root` for root and chat rows (rows that predate attribution arrive as `root` too), the delegated sub-agent's name for a child's rows.
-	Agent            *string   `json:"agent,omitempty"`
-	CompletionTokens *int      `json:"completion_tokens,omitempty"`
-	Content          string    `json:"content"`
-	CreatedAt        time.Time `json:"created_at"`
-	ExecutionId      *Id       `json:"execution_id,omitempty"`
-	Id               string    `json:"id"`
+	Agent            *string           `json:"agent,omitempty"`
+	Attachments      *[]ChatAttachment `json:"attachments,omitempty"`
+	CompletionTokens *int              `json:"completion_tokens,omitempty"`
+	Content          string            `json:"content"`
+	CreatedAt        time.Time         `json:"created_at"`
+	ExecutionId      *Id               `json:"execution_id,omitempty"`
+	Id               string            `json:"id"`
 
 	// Model Provenance — which model answered (assistant rows).
 	Model *string `json:"model,omitempty"`
@@ -2519,10 +4064,12 @@ type ChatMessage struct {
 	Provider *string `json:"provider,omitempty"`
 
 	// Reasoning The model's final reasoning/thinking text (assistant rows from reasoning models; null when the model produced none).
-	Reasoning  *string         `json:"reasoning,omitempty"`
-	Role       ChatMessageRole `json:"role"`
-	Seq        int             `json:"seq"`
-	ToolCallId *string         `json:"tool_call_id,omitempty"`
+	Reasoning    *string         `json:"reasoning,omitempty"`
+	Role         ChatMessageRole `json:"role"`
+	Seq          int             `json:"seq"`
+	SubmissionId *string         `json:"submission_id,omitempty"`
+	Surface      *AgentSurface   `json:"surface,omitempty"`
+	ToolCallId   *string         `json:"tool_call_id,omitempty"`
 
 	// ToolCalls JSON array of tool calls (assistant intent rows).
 	ToolCalls *string `json:"tool_calls,omitempty"`
@@ -2534,6 +4081,8 @@ type ChatMessageRole string
 
 // ChatSend defines model for ChatSend.
 type ChatSend struct {
+	AttachmentIds *[]string `json:"attachment_ids,omitempty"`
+
 	// Model Qualified selection from the picker (`provider/model-id`).
 	Model string `json:"model"`
 
@@ -2544,7 +4093,12 @@ type ChatSend struct {
 	// since 38b). Default `default` (the quick chat). Unknown ids
 	// fail 404.
 	SessionId *string `json:"session_id,omitempty"`
-	Text      string  `json:"text"`
+
+	// SubmissionId Stable client identifier for an attachment-bearing send and its retries.
+	SubmissionId *string `json:"submission_id,omitempty"`
+
+	// Text May be empty when attachments are included.
+	Text string `json:"text"`
 }
 
 // ChatSync defines model for ChatSync.
@@ -2564,6 +4118,728 @@ type CompactionStats struct {
 	TokensAfter    int    `json:"tokens_after"`
 	TokensBefore   int    `json:"tokens_before"`
 }
+
+// ComponentAgent defines model for ComponentAgent.
+type ComponentAgent struct {
+	Id   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// ComponentCatalog defines model for ComponentCatalog.
+type ComponentCatalog struct {
+	Agents    []ComponentAgent       `json:"agents"`
+	Layouts   []ComponentLayoutEntry `json:"layouts"`
+	LoadError *string                `json:"load_error,omitempty"`
+}
+
+// ComponentLayout defines model for ComponentLayout.
+type ComponentLayout struct {
+	// AgentIds Omit for all eligible agents. An empty list grants access to nobody.
+	AgentIds    *[]string     `json:"agent_ids,omitempty"`
+	Blocks      []LayoutBlock `json:"blocks"`
+	Description string        `json:"description"`
+	Title       string        `json:"title"`
+}
+
+// ComponentLayoutEntry defines model for ComponentLayoutEntry.
+type ComponentLayoutEntry struct {
+	BuiltIn    bool             `json:"built_in"`
+	Draft      *ComponentLayout `json:"draft,omitempty"`
+	Generation int              `json:"generation"`
+	Id         string           `json:"id"`
+	Published  *ComponentLayout `json:"published,omitempty"`
+	Retired    bool             `json:"retired"`
+	Revision   int              `json:"revision"`
+}
+
+// ComponentMutation defines model for ComponentMutation.
+type ComponentMutation struct {
+	Generation int                        `json:"generation"`
+	Id         string                     `json:"id"`
+	Layout     *ComponentLayout           `json:"layout,omitempty"`
+	Operation  ComponentMutationOperation `json:"operation"`
+}
+
+// ComponentMutationOperation defines model for ComponentMutation.Operation.
+type ComponentMutationOperation string
+
+// ComponentPreview defines model for ComponentPreview.
+type ComponentPreview struct {
+	Layout ComponentLayout `json:"layout"`
+
+	// SampleValues JSON object of typed sample values for the draft.
+	SampleValues string `json:"sample_values"`
+}
+
+// ConnectorActionGrantDraft defines model for ConnectorActionGrantDraft.
+type ConnectorActionGrantDraft struct {
+	Agent     ConnectorWorkerId            `json:"agent"`
+	Operation ConnectorWorkerActionVersion `json:"operation"`
+	Scope     ConnectorWorkerId            `json:"scope"`
+}
+
+// ConnectorActivation defines model for ConnectorActivation.
+type ConnectorActivation struct {
+	Agent ConnectorWorkerId `json:"agent"`
+
+	// AutomaticStart Explicit local approval for automatic startup of the reviewed package. Omitted or false authorizes the current lifetime only.
+	AutomaticStart *bool             `json:"automatic_start,omitempty"`
+	Scope          ConnectorWorkerId `json:"scope"`
+}
+
+// ConnectorActivationBlocker defines model for ConnectorActivationBlocker.
+type ConnectorActivationBlocker string
+
+// ConnectorActivationErrorCode defines model for ConnectorActivationErrorCode.
+type ConnectorActivationErrorCode string
+
+// ConnectorActivationOffer defines model for ConnectorActivationOffer.
+type ConnectorActivationOffer struct {
+	Actions []ConnectorWorkerActionVersion `json:"actions"`
+
+	// AutomaticStartSupported This host supports verified automatic worker recovery.
+	AutomaticStartSupported *bool `json:"automatic_start_supported,omitempty"`
+
+	// IntegrityRecorded Import recorded a file-tree digest that will be checked before activation.
+	IntegrityRecorded bool                            `json:"integrity_recorded"`
+	Runtime           ConnectorActivationOfferRuntime `json:"runtime"`
+}
+
+// ConnectorActivationOfferRuntime defines model for ConnectorActivationOffer.Runtime.
+type ConnectorActivationOfferRuntime string
+
+// ConnectorAppAssociation defines model for ConnectorAppAssociation.
+type ConnectorAppAssociation struct {
+	Blockers          []string                     `json:"blockers"`
+	ConnectionIds     []ConnectorWorkerId          `json:"connection_ids"`
+	Editable          bool                         `json:"editable"`
+	LatestOperationId *ConnectorWorkerId           `json:"latest_operation_id,omitempty"`
+	Launches          []ConnectorAssociationLaunch `json:"launches"`
+	OauthSupported    bool                         `json:"oauth_supported"`
+	Paused            *bool                        `json:"paused,omitempty"`
+	Retired           *bool                        `json:"retired,omitempty"`
+	Revision          string                       `json:"revision"`
+}
+
+// ConnectorApprovedSource defines model for ConnectorApprovedSource.
+type ConnectorApprovedSource struct {
+	GitUrl   *string                     `json:"git_url,omitempty"`
+	Kind     ConnectorApprovedSourceKind `json:"kind"`
+	Revision string                      `json:"revision"`
+}
+
+// ConnectorApprovedSourceKind defines model for ConnectorApprovedSource.Kind.
+type ConnectorApprovedSourceKind string
+
+// ConnectorAssociationEdit defines model for ConnectorAssociationEdit.
+type ConnectorAssociationEdit struct {
+	ActionGrants []ConnectorActionGrantDraft `json:"action_grants"`
+	Revision     string                      `json:"revision"`
+	Routes       []ConnectorRouteDraft       `json:"routes"`
+}
+
+// ConnectorAssociationLaunch defines model for ConnectorAssociationLaunch.
+type ConnectorAssociationLaunch struct {
+	Approved          bool               `json:"approved"`
+	Detached          bool               `json:"detached"`
+	Id                ConnectorWorkerId  `json:"id"`
+	LatestOperationId *ConnectorWorkerId `json:"latest_operation_id,omitempty"`
+}
+
+// ConnectorAssociationView defines model for ConnectorAssociationView.
+type ConnectorAssociationView struct {
+	ActionGrants []ConnectorActionGrantDraft `json:"action_grants"`
+	Blockers     []string                    `json:"blockers"`
+	Catalog      ConnectorCapabilityCatalog  `json:"catalog"`
+	Editable     bool                        `json:"editable"`
+	Revision     string                      `json:"revision"`
+	Routes       []ConnectorRouteDraft       `json:"routes"`
+}
+
+// ConnectorAvailabilityReason defines model for ConnectorAvailabilityReason.
+type ConnectorAvailabilityReason string
+
+// ConnectorAvailabilityStatus defines model for ConnectorAvailabilityStatus.
+type ConnectorAvailabilityStatus string
+
+// ConnectorCapabilityCatalog defines model for ConnectorCapabilityCatalog.
+type ConnectorCapabilityCatalog struct {
+	Actions    []ConnectorDeclaredAction        `json:"actions"`
+	EventTypes []ConnectorWorkerEventType       `json:"event_types"`
+	JobKinds   []ConnectorWorkerJobKind         `json:"job_kinds"`
+	Source     ConnectorCapabilityCatalogSource `json:"source"`
+}
+
+// ConnectorCapabilityCatalogSource defines model for ConnectorCapabilityCatalog.Source.
+type ConnectorCapabilityCatalogSource string
+
+// ConnectorConfigurationStatus defines model for ConnectorConfigurationStatus.
+type ConnectorConfigurationStatus string
+
+// ConnectorConnectionRegistration defines model for ConnectorConnectionRegistration.
+type ConnectorConnectionRegistration struct {
+	ConnectionId      ConnectorWorkerId `json:"connection_id"`
+	LaunchId          ConnectorWorkerId `json:"launch_id"`
+	ProviderAccountId *string           `json:"provider_account_id,omitempty"`
+	Revision          string            `json:"revision"`
+}
+
+// ConnectorDeclaredAction defines model for ConnectorDeclaredAction.
+type ConnectorDeclaredAction struct {
+	Effect      ConnectorDeclaredActionEffect `json:"effect"`
+	InputBytes  int                           `json:"input_bytes"`
+	Operation   ConnectorWorkerActionVersion  `json:"operation"`
+	ResultBytes int                           `json:"result_bytes"`
+}
+
+// ConnectorDeclaredActionEffect defines model for ConnectorDeclaredAction.Effect.
+type ConnectorDeclaredActionEffect string
+
+// ConnectorDesktopBootstrap defines model for ConnectorDesktopBootstrap.
+type ConnectorDesktopBootstrap struct {
+	Ticket *string `json:"ticket,omitempty"`
+}
+
+// ConnectorDesktopSession defines model for ConnectorDesktopSession.
+type ConnectorDesktopSession struct {
+	Session *string `json:"session,omitempty"`
+}
+
+// ConnectorFieldValidation defines model for ConnectorFieldValidation.
+type ConnectorFieldValidation struct {
+	Choices   *[]ConnectorSetupChoice `json:"choices,omitempty"`
+	MaxLength *int                    `json:"max_length,omitempty"`
+	Maximum   *int64                  `json:"maximum,omitempty"`
+	MinLength *int                    `json:"min_length,omitempty"`
+	Minimum   *int64                  `json:"minimum,omitempty"`
+}
+
+// ConnectorInventory defines model for ConnectorInventory.
+type ConnectorInventory struct {
+	Apps []ConnectorInventoryApp `json:"apps"`
+}
+
+// ConnectorInventoryActionGrant defines model for ConnectorInventoryActionGrant.
+type ConnectorInventoryActionGrant struct {
+	Agent              string                       `json:"agent"`
+	AvailabilityStatus *ConnectorAvailabilityStatus `json:"availability_status,omitempty"`
+
+	// Effective The action version is eligible under the current connection authorization. The execution and resource grant are checked when called.
+	Effective         bool                         `json:"effective"`
+	Operation         ConnectorWorkerActionVersion `json:"operation"`
+	Scope             string                       `json:"scope"`
+	UnavailableReason *ConnectorAvailabilityReason `json:"unavailable_reason,omitempty"`
+}
+
+// ConnectorInventoryApp defines model for ConnectorInventoryApp.
+type ConnectorInventoryApp struct {
+	ApprovedSource      *ConnectorApprovedSource       `json:"approved_source,omitempty"`
+	Catalog             *ConnectorCapabilityCatalog    `json:"catalog,omitempty"`
+	ConfigurationStatus *ConnectorConfigurationStatus  `json:"configuration_status,omitempty"`
+	Connections         []ConnectorInventoryConnection `json:"connections"`
+
+	// Documentation Optional installed package README.md as untrusted Markdown; local operator inventory only.
+	Documentation   *string                               `json:"documentation,omitempty"`
+	GuideStatus     *ConnectorInventoryAppGuideStatus     `json:"guide_status,omitempty"`
+	Id              ConnectorWorkerId                     `json:"id"`
+	Label           string                                `json:"label"`
+	SourceIntegrity *ConnectorInventoryAppSourceIntegrity `json:"source_integrity,omitempty"`
+	Ux              *ConnectorUxMetadata                  `json:"ux,omitempty"`
+
+	// Version Installed package version when available.
+	Version *string `json:"version,omitempty"`
+}
+
+// ConnectorInventoryAppGuideStatus defines model for ConnectorInventoryApp.GuideStatus.
+type ConnectorInventoryAppGuideStatus string
+
+// ConnectorInventoryAppSourceIntegrity defines model for ConnectorInventoryApp.SourceIntegrity.
+type ConnectorInventoryAppSourceIntegrity string
+
+// ConnectorInventoryConnection defines model for ConnectorInventoryConnection.
+type ConnectorInventoryConnection struct {
+	ActionGrants        []ConnectorInventoryActionGrant            `json:"action_grants"`
+	Activation          *ConnectorActivationOffer                  `json:"activation,omitempty"`
+	AppPaused           bool                                       `json:"app_paused"`
+	Authorization       *ConnectorInventoryConnectionAuthorization `json:"authorization,omitempty"`
+	ConfigurationStatus *ConnectorConfigurationStatus              `json:"configuration_status,omitempty"`
+	Enabled             bool                                       `json:"enabled"`
+	EventSource         *ConnectorInventoryConnectionEventSource   `json:"event_source,omitempty"`
+	Id                  ConnectorWorkerId                          `json:"id"`
+	LatestOperationId   *ConnectorWorkerId                         `json:"latest_operation_id,omitempty"`
+	OauthSupported      bool                                       `json:"oauth_supported"`
+	Resume              *ConnectorResumeStatus                     `json:"resume,omitempty"`
+	Retired             bool                                       `json:"retired"`
+	Routes              []ConnectorInventoryRoute                  `json:"routes"`
+	WorkerStatus        ConnectorInventoryConnectionWorkerStatus   `json:"worker_status"`
+}
+
+// ConnectorInventoryConnectionAuthorization defines model for ConnectorInventoryConnection.Authorization.
+type ConnectorInventoryConnectionAuthorization string
+
+// ConnectorInventoryConnectionEventSource defines model for ConnectorInventoryConnection.EventSource.
+type ConnectorInventoryConnectionEventSource string
+
+// ConnectorInventoryConnectionWorkerStatus defines model for ConnectorInventoryConnection.WorkerStatus.
+type ConnectorInventoryConnectionWorkerStatus string
+
+// ConnectorInventoryRoute defines model for ConnectorInventoryRoute.
+type ConnectorInventoryRoute struct {
+	Agent              string                               `json:"agent"`
+	AvailabilityStatus *ConnectorAvailabilityStatus         `json:"availability_status,omitempty"`
+	Enabled            bool                                 `json:"enabled"`
+	EventType          ConnectorWorkerEventType             `json:"event_type"`
+	Id                 ConnectorWorkerId                    `json:"id"`
+	Match              map[string]string                    `json:"match"`
+	ReplyMode          ConnectorInventoryRouteReplyMode     `json:"reply_mode"`
+	SessionPolicy      ConnectorInventoryRouteSessionPolicy `json:"session_policy"`
+	UnavailableReason  *ConnectorAvailabilityReason         `json:"unavailable_reason,omitempty"`
+}
+
+// ConnectorInventoryRouteReplyMode defines model for ConnectorInventoryRoute.ReplyMode.
+type ConnectorInventoryRouteReplyMode string
+
+// ConnectorInventoryRouteSessionPolicy defines model for ConnectorInventoryRoute.SessionPolicy.
+type ConnectorInventoryRouteSessionPolicy string
+
+// ConnectorLifecycleAction defines model for ConnectorLifecycleAction.
+type ConnectorLifecycleAction string
+
+// ConnectorLifecycleApply defines model for ConnectorLifecycleApply.
+type ConnectorLifecycleApply struct {
+	Input    ConnectorLifecycleInput `json:"input"`
+	Revision string                  `json:"revision"`
+}
+
+// ConnectorLifecycleCleanup defines model for ConnectorLifecycleCleanup.
+type ConnectorLifecycleCleanup struct {
+	OwnerId    ConnectorWorkerId               `json:"owner_id"`
+	ResourceId ConnectorWorkerId               `json:"resource_id"`
+	Scope      ConnectorLifecycleScope         `json:"scope"`
+	Status     ConnectorLifecycleCleanupStatus `json:"status"`
+}
+
+// ConnectorLifecycleCleanupStatus defines model for ConnectorLifecycleCleanup.Status.
+type ConnectorLifecycleCleanupStatus string
+
+// ConnectorLifecycleEvidence defines model for ConnectorLifecycleEvidence.
+type ConnectorLifecycleEvidence struct {
+	EvidenceRef       ConnectorWorkerProviderId         `json:"evidence_ref"`
+	Outcome           ConnectorLifecycleEvidenceOutcome `json:"outcome"`
+	ProviderReceiptId *ConnectorWorkerProviderId        `json:"provider_receipt_id,omitempty"`
+}
+
+// ConnectorLifecycleEvidenceOutcome defines model for ConnectorLifecycleEvidence.Outcome.
+type ConnectorLifecycleEvidenceOutcome string
+
+// ConnectorLifecycleImpact defines model for ConnectorLifecycleImpact.
+type ConnectorLifecycleImpact struct {
+	AppId           ConnectorWorkerId                  `json:"app_id"`
+	BegunJobs       int                                `json:"begun_jobs"`
+	ConnectionId    ConnectorWorkerId                  `json:"connection_id"`
+	DrainUntil      *time.Time                         `json:"drain_until,omitempty"`
+	Events          int                                `json:"events"`
+	Generation      int                                `json:"generation"`
+	LaunchId        ConnectorWorkerId                  `json:"launch_id"`
+	PendingEvents   int                                `json:"pending_events"`
+	PendingJobs     int                                `json:"pending_jobs"`
+	Routes          []ConnectorWorkerId                `json:"routes"`
+	UnknownAttempts []ConnectorLifecycleUnknownAttempt `json:"unknown_attempts"`
+	UnknownJobs     []ConnectorWorkerId                `json:"unknown_jobs"`
+}
+
+// ConnectorLifecycleInput defines model for ConnectorLifecycleInput.
+type ConnectorLifecycleInput struct {
+	Action ConnectorLifecycleAction `json:"action"`
+
+	// HardRevoke Refuse all subsequent reports and end begun leases immediately.
+	HardRevoke *bool `json:"hard_revoke,omitempty"`
+
+	// ProviderCleanup Approve cleanup of eligible operator-declared provider resources.
+	ProviderCleanup *bool                   `json:"provider_cleanup,omitempty"`
+	Scope           ConnectorLifecycleScope `json:"scope"`
+	TargetId        ConnectorWorkerId       `json:"target_id"`
+}
+
+// ConnectorLifecycleOperation defines model for ConnectorLifecycleOperation.
+type ConnectorLifecycleOperation struct {
+	Affected    []ConnectorLifecycleImpact             `json:"affected"`
+	AppliedAt   time.Time                              `json:"applied_at"`
+	Cleanup     []ConnectorLifecycleCleanup            `json:"cleanup"`
+	LocalStatus ConnectorLifecycleOperationLocalStatus `json:"local_status"`
+	OperationId ConnectorWorkerId                      `json:"operation_id"`
+	Preview     ConnectorLifecyclePreview              `json:"preview"`
+}
+
+// ConnectorLifecycleOperationLocalStatus defines model for ConnectorLifecycleOperation.LocalStatus.
+type ConnectorLifecycleOperationLocalStatus string
+
+// ConnectorLifecyclePreview defines model for ConnectorLifecyclePreview.
+type ConnectorLifecyclePreview struct {
+	Affected     []ConnectorLifecycleImpact  `json:"affected"`
+	Blockers     []string                    `json:"blockers"`
+	Cleanup      []ConnectorLifecycleCleanup `json:"cleanup"`
+	Input        ConnectorLifecycleInput     `json:"input"`
+	ManagedFiles []string                    `json:"managed_files"`
+	Revision     string                      `json:"revision"`
+}
+
+// ConnectorLifecycleScope defines model for ConnectorLifecycleScope.
+type ConnectorLifecycleScope string
+
+// ConnectorLifecycleUnknownAttempt defines model for ConnectorLifecycleUnknownAttempt.
+type ConnectorLifecycleUnknownAttempt struct {
+	ExecutionAttempt int               `json:"execution_attempt"`
+	JobId            ConnectorWorkerId `json:"job_id"`
+}
+
+// ConnectorMobileApproval defines model for ConnectorMobileApproval.
+type ConnectorMobileApproval struct {
+	Code  *string                      `json:"code,omitempty"`
+	State ConnectorMobileApprovalState `json:"state"`
+}
+
+// ConnectorMobileApprovalState defines model for ConnectorMobileApproval.State.
+type ConnectorMobileApprovalState string
+
+// ConnectorMobileDecision defines model for ConnectorMobileDecision.
+type ConnectorMobileDecision struct {
+	Approve bool   `json:"approve"`
+	Code    string `json:"code"`
+}
+
+// ConnectorMobileOffer defines model for ConnectorMobileOffer.
+type ConnectorMobileOffer struct {
+	Activation ConnectorActivationOffer `json:"activation"`
+	AppId      ConnectorWorkerId        `json:"app_id"`
+	Enabled    bool                     `json:"enabled"`
+	Id         ConnectorWorkerId        `json:"id"`
+}
+
+// ConnectorMobileRequest defines model for ConnectorMobileRequest.
+type ConnectorMobileRequest struct {
+	Code       string `json:"code"`
+	Credential string `json:"credential"`
+}
+
+// ConnectorMobileView defines model for ConnectorMobileView.
+type ConnectorMobileView struct {
+	Approval ConnectorMobileApproval `json:"approval"`
+	Offers   []ConnectorMobileOffer  `json:"offers"`
+}
+
+// ConnectorOAuthCompletion defines model for ConnectorOAuthCompletion.
+type ConnectorOAuthCompletion struct {
+	RedirectUrl *string `json:"redirect_url,omitempty"`
+}
+
+// ConnectorOAuthOptions defines model for ConnectorOAuthOptions.
+type ConnectorOAuthOptions = map[string]interface{}
+
+// ConnectorOAuthStart defines model for ConnectorOAuthStart.
+type ConnectorOAuthStart struct {
+	AuthorizationUrl string    `json:"authorization_url"`
+	ExpiresAt        time.Time `json:"expires_at"`
+}
+
+// ConnectorPackageApproval defines model for ConnectorPackageApproval.
+type ConnectorPackageApproval struct {
+	// Activation Explicit approval to start an eligible installed worker after registration.
+	Activation *ConnectorActivation `json:"activation,omitempty"`
+
+	// Commit The reviewed Git commit or ZIP SHA-256 digest.
+	Commit string `json:"commit"`
+
+	// ReplaceRevision Explicit expected installed revision for a compatible stopped-package replacement.
+	ReplaceRevision *string `json:"replace_revision,omitempty"`
+}
+
+// ConnectorPackageReview defines model for ConnectorPackageReview.
+type ConnectorPackageReview struct {
+	// Activation Present when the reviewed package supports managed startup.
+	Activation          *ConnectorActivationOffer     `json:"activation,omitempty"`
+	ActivationErrorCode *ConnectorActivationErrorCode `json:"activation_error_code,omitempty"`
+
+	// ActivationResult Present on install when activation was requested. A failure leaves the package installed for recovery.
+	ActivationResult            *ConnectorPackageReviewActivationResult `json:"activation_result,omitempty"`
+	ActivationUnavailableReason *ConnectorActivationBlocker             `json:"activation_unavailable_reason,omitempty"`
+
+	// Commit Git commit for a Git source or SHA-256 of the selected ZIP bytes.
+	Commit          string                     `json:"commit"`
+	DeclaredActions *[]ConnectorDeclaredAction `json:"declared_actions,omitempty"`
+	Entrypoint      string                     `json:"entrypoint"`
+	EventTypes      []ConnectorWorkerEventType `json:"event_types"`
+	Fields          []ConnectorSetupField      `json:"fields"`
+
+	// GitUrl HTTPS repository URL. Present for Git reviews.
+	GitUrl         *string                       `json:"git_url,omitempty"`
+	Id             ConnectorWorkerId             `json:"id"`
+	JobKinds       []ConnectorWorkerJobKind      `json:"job_kinds"`
+	Label          string                        `json:"label"`
+	ReadmeIncluded *bool                         `json:"readme_included,omitempty"`
+	ReviewId       ConnectorWorkerId             `json:"review_id"`
+	Runtime        ConnectorPackageReviewRuntime `json:"runtime"`
+	Ux             *ConnectorUxMetadata          `json:"ux,omitempty"`
+	Version        string                        `json:"version"`
+}
+
+// ConnectorPackageReviewActivationResult Present on install when activation was requested. A failure leaves the package installed for recovery.
+type ConnectorPackageReviewActivationResult string
+
+// ConnectorPackageReviewRuntime defines model for ConnectorPackageReview.Runtime.
+type ConnectorPackageReviewRuntime string
+
+// ConnectorPackageSource defines model for ConnectorPackageSource.
+type ConnectorPackageSource struct {
+	GitUrl string `json:"git_url"`
+}
+
+// ConnectorResumeRevision defines model for ConnectorResumeRevision.
+type ConnectorResumeRevision struct {
+	Revision string `json:"revision"`
+}
+
+// ConnectorResumeStatus defines model for ConnectorResumeStatus.
+type ConnectorResumeStatus struct {
+	Agent          ConnectorWorkerId          `json:"agent"`
+	AutomaticStart bool                       `json:"automatic_start"`
+	DesiredEnabled bool                       `json:"desired_enabled"`
+	LastAttemptAt  *time.Time                 `json:"last_attempt_at,omitempty"`
+	NextRetryAt    *time.Time                 `json:"next_retry_at,omitempty"`
+	Reason         *string                    `json:"reason,omitempty"`
+	Revision       string                     `json:"revision"`
+	Scope          ConnectorWorkerId          `json:"scope"`
+	State          ConnectorResumeStatusState `json:"state"`
+}
+
+// ConnectorResumeStatusState defines model for ConnectorResumeStatus.State.
+type ConnectorResumeStatusState string
+
+// ConnectorRetainedVersion defines model for ConnectorRetainedVersion.
+type ConnectorRetainedVersion struct {
+	// Available Recorded package copy exists and may be reviewed. Integrity is checked at review.
+	Available bool                    `json:"available"`
+	Source    ConnectorApprovedSource `json:"source"`
+}
+
+// ConnectorRouteDraft defines model for ConnectorRouteDraft.
+type ConnectorRouteDraft struct {
+	Agent     ConnectorWorkerId        `json:"agent"`
+	Enabled   bool                     `json:"enabled"`
+	EventType ConnectorWorkerEventType `json:"event_type"`
+	Id        ConnectorWorkerId        `json:"id"`
+	Match     map[string]string        `json:"match"`
+
+	// ReplyMode none or same_origin.
+	ReplyMode string `json:"reply_mode"`
+
+	// SessionPolicy per_origin or per_sender.
+	SessionPolicy string `json:"session_policy"`
+}
+
+// ConnectorSetupChoice Exactly one typed value matching the declared field kind is required.
+type ConnectorSetupChoice struct {
+	IntegerValue *int64  `json:"integer_value,omitempty"`
+	Label        string  `json:"label"`
+	TextValue    *string `json:"text_value,omitempty"`
+}
+
+// ConnectorSetupField defines model for ConnectorSetupField.
+type ConnectorSetupField struct {
+	Key        string                    `json:"key"`
+	Kind       string                    `json:"kind"`
+	Label      string                    `json:"label"`
+	Required   bool                      `json:"required"`
+	Scope      string                    `json:"scope"`
+	Validation *ConnectorFieldValidation `json:"validation,omitempty"`
+}
+
+// ConnectorSetupPresentation defines model for ConnectorSetupPresentation.
+type ConnectorSetupPresentation struct {
+	Fields        map[string]ConnectorUxField `json:"fields"`
+	Groups        []ConnectorUxGroup          `json:"groups"`
+	ScopePurposes map[string]string           `json:"scope_purposes"`
+	Steps         map[string]ConnectorUxStep  `json:"steps"`
+}
+
+// ConnectorSetupSecretInput defines model for ConnectorSetupSecretInput.
+type ConnectorSetupSecretInput struct {
+	Revision string  `json:"revision"`
+	Value    *string `json:"value,omitempty"`
+}
+
+// ConnectorSetupSettings defines model for ConnectorSetupSettings.
+type ConnectorSetupSettings struct {
+	Revision string                 `json:"revision"`
+	Values   map[string]interface{} `json:"values"`
+}
+
+// ConnectorSetupStep defines model for ConnectorSetupStep.
+type ConnectorSetupStep struct {
+	Key   string `json:"key"`
+	Kind  string `json:"kind"`
+	Label string `json:"label"`
+	Scope string `json:"scope"`
+}
+
+// ConnectorSetupView defines model for ConnectorSetupView.
+type ConnectorSetupView struct {
+	AccountId              *string                         `json:"account_id,omitempty"`
+	Authorization          ConnectorSetupViewAuthorization `json:"authorization"`
+	DefinitionId           string                          `json:"definition_id"`
+	EventScopeRequirements map[string][]string             `json:"event_scope_requirements"`
+	EventSource            ConnectorSetupViewEventSource   `json:"event_source"`
+	EventTypes             []ConnectorWorkerEventType      `json:"event_types"`
+	ExpiresAt              *time.Time                      `json:"expires_at,omitempty"`
+	Fields                 []ConnectorSetupField           `json:"fields"`
+	GrantedScopes          []string                        `json:"granted_scopes"`
+	Id                     string                          `json:"id"`
+	JobKinds               []ConnectorWorkerJobKind        `json:"job_kinds"`
+	JobScopeRequirements   map[string][]string             `json:"job_scope_requirements"`
+	Label                  string                          `json:"label"`
+	OauthPendingUntil      *time.Time                      `json:"oauth_pending_until,omitempty"`
+
+	// OauthStartAllowed Current local setup authority permits starting or completing synthetic OAuth. Worker admission remains independently fenced.
+	OauthStartAllowed *bool                                `json:"oauth_start_allowed,omitempty"`
+	RequestedScopes   []string                             `json:"requested_scopes"`
+	Revision          string                               `json:"revision"`
+	Scope             string                               `json:"scope"`
+	Secrets           map[string]ConnectorSetupViewSecrets `json:"secrets"`
+	SetupPresentation *ConnectorSetupPresentation          `json:"setup_presentation,omitempty"`
+	SetupVersion      int                                  `json:"setup_version"`
+	Steps             []ConnectorSetupStep                 `json:"steps"`
+	Values            map[string]interface{}               `json:"values"`
+}
+
+// ConnectorSetupViewAuthorization defines model for ConnectorSetupView.Authorization.
+type ConnectorSetupViewAuthorization string
+
+// ConnectorSetupViewEventSource defines model for ConnectorSetupView.EventSource.
+type ConnectorSetupViewEventSource string
+
+// ConnectorSetupViewSecrets defines model for ConnectorSetupView.Secrets.
+type ConnectorSetupViewSecrets string
+
+// ConnectorStartupPolicy defines model for ConnectorStartupPolicy.
+type ConnectorStartupPolicy struct {
+	AutomaticStart bool   `json:"automatic_start"`
+	Revision       string `json:"revision"`
+}
+
+// ConnectorSummary defines model for ConnectorSummary.
+type ConnectorSummary struct {
+	// DesiredEnabled Present for a managed single-connection app with saved startup preference.
+	DesiredEnabled *bool                         `json:"desired_enabled,omitempty"`
+	Enabled        bool                          `json:"enabled"`
+	Id             ConnectorWorkerId             `json:"id"`
+	Label          string                        `json:"label"`
+	RuntimeState   *ConnectorSummaryRuntimeState `json:"runtime_state,omitempty"`
+}
+
+// ConnectorSummaryRuntimeState defines model for ConnectorSummary.RuntimeState.
+type ConnectorSummaryRuntimeState string
+
+// ConnectorSummaryList defines model for ConnectorSummaryList.
+type ConnectorSummaryList struct {
+	Apps []ConnectorSummary `json:"apps"`
+}
+
+// ConnectorUxAction defines model for ConnectorUxAction.
+type ConnectorUxAction struct {
+	Description string                       `json:"description"`
+	Example     *ConnectorUxExample          `json:"example,omitempty"`
+	Label       string                       `json:"label"`
+	Operation   ConnectorWorkerActionVersion `json:"operation"`
+}
+
+// ConnectorUxEvent defines model for ConnectorUxEvent.
+type ConnectorUxEvent struct {
+	Description string `json:"description"`
+	Label       string `json:"label"`
+}
+
+// ConnectorUxExample defines model for ConnectorUxExample.
+type ConnectorUxExample struct {
+	Input  *map[string]interface{} `json:"input,omitempty"`
+	Prompt string                  `json:"prompt"`
+}
+
+// ConnectorUxField defines model for ConnectorUxField.
+type ConnectorUxField struct {
+	Description *string            `json:"description,omitempty"`
+	GroupId     *ConnectorWorkerId `json:"group_id,omitempty"`
+	Placeholder *string            `json:"placeholder,omitempty"`
+}
+
+// ConnectorUxGroup defines model for ConnectorUxGroup.
+type ConnectorUxGroup struct {
+	Description *string           `json:"description,omitempty"`
+	Id          ConnectorWorkerId `json:"id"`
+	Label       string            `json:"label"`
+
+	// Scope App or connection scope.
+	Scope string `json:"scope"`
+}
+
+// ConnectorUxMetadata defines model for ConnectorUxMetadata.
+type ConnectorUxMetadata struct {
+	Actions       *[]ConnectorUxAction             `json:"actions,omitempty"`
+	Category      *ConnectorUxMetadataCategory     `json:"category,omitempty"`
+	Events        *map[string]ConnectorUxEvent     `json:"events,omitempty"`
+	Fields        *map[string]ConnectorUxField     `json:"fields,omitempty"`
+	Groups        *[]ConnectorUxGroup              `json:"groups,omitempty"`
+	Icon          *ConnectorUxMetadataIcon         `json:"icon,omitempty"`
+	SchemaVersion ConnectorUxMetadataSchemaVersion `json:"schema_version"`
+	ScopePurposes *map[string]string               `json:"scope_purposes,omitempty"`
+	Steps         *map[string]ConnectorUxStep      `json:"steps,omitempty"`
+	Summary       string                           `json:"summary"`
+}
+
+// ConnectorUxMetadataCategory defines model for ConnectorUxMetadata.Category.
+type ConnectorUxMetadataCategory string
+
+// ConnectorUxMetadataIcon defines model for ConnectorUxMetadata.Icon.
+type ConnectorUxMetadataIcon string
+
+// ConnectorUxMetadataSchemaVersion defines model for ConnectorUxMetadata.SchemaVersion.
+type ConnectorUxMetadataSchemaVersion int
+
+// ConnectorUxStep defines model for ConnectorUxStep.
+type ConnectorUxStep struct {
+	Description string `json:"description"`
+}
+
+// ConnectorVersionConfirmation defines model for ConnectorVersionConfirmation.
+type ConnectorVersionConfirmation struct {
+	Revision string `json:"revision"`
+}
+
+// ConnectorVersions defines model for ConnectorVersions.
+type ConnectorVersions struct {
+	Blockers        []string                   `json:"blockers"`
+	CanReplace      bool                       `json:"can_replace"`
+	CurrentRevision *string                    `json:"current_revision,omitempty"`
+	Retained        []ConnectorRetainedVersion `json:"retained"`
+	Revision        string                     `json:"revision"`
+}
+
+// ConnectorWorkerActionVersion defines model for ConnectorWorkerActionVersion.
+type ConnectorWorkerActionVersion struct {
+	Name    ConnectorWorkerId `json:"name"`
+	Version int               `json:"version"`
+}
+
+// ConnectorWorkerEventType defines model for ConnectorWorkerEventType.
+type ConnectorWorkerEventType string
+
+// ConnectorWorkerId defines model for ConnectorWorkerId.
+type ConnectorWorkerId = string
+
+// ConnectorWorkerJobKind defines model for ConnectorWorkerJobKind.
+type ConnectorWorkerJobKind string
+
+// ConnectorWorkerProviderId defines model for ConnectorWorkerProviderId.
+type ConnectorWorkerProviderId = string
 
 // CreateSessionRequest defines model for CreateSessionRequest.
 type CreateSessionRequest struct {
@@ -2709,9 +4985,12 @@ type EntityPage struct {
 
 // Error defines model for Error.
 type Error struct {
-	Code      string `json:"code"`
-	Message   string `json:"message"`
-	SessionId *Id    `json:"session_id,omitempty"`
+	Code    string `json:"code"`
+	Message string `json:"message"`
+
+	// Path Safe field or package JSON pointer when applicable.
+	Path      *string `json:"path,omitempty"`
+	SessionId *Id     `json:"session_id,omitempty"`
 }
 
 // EvidenceReview A bounded independent relevance assessment, not factual verification.
@@ -2844,6 +5123,34 @@ type GoalRequest struct {
 	SessionId *Id     `json:"session_id,omitempty"`
 }
 
+// GoalSubmission defines model for GoalSubmission.
+type GoalSubmission struct {
+	Error  *string `json:"error,omitempty"`
+	Result *struct {
+		MessageId Id     `json:"message_id"`
+		Text      string `json:"text"`
+	} `json:"result,omitempty"`
+
+	// RunId Individual attempt ID also accepted by guarded session cancellation.
+	RunId        string               `json:"run_id"`
+	SessionId    Id                   `json:"session_id"`
+	Status       GoalSubmissionStatus `json:"status"`
+	SubmissionId string               `json:"submission_id"`
+}
+
+// GoalSubmissionStatus defines model for GoalSubmission.Status.
+type GoalSubmissionStatus string
+
+// GoalSubmissionInput defines model for GoalSubmissionInput.
+type GoalSubmissionInput struct {
+	// Budget Optional run-specific limits. Goal, child and model time limits apply only when explicitly supplied for the run; retrieval limits may use daemon configuration. Child and retrieval deadlines cannot extend a parent deadline.
+	Budget *GoalExecutionBudget `json:"budget,omitempty"`
+	Goal   string               `json:"goal"`
+
+	// Model Optional provider/model override. Otherwise use the assigned agent's model.
+	Model *string `json:"model,omitempty"`
+}
+
 // Health defines model for Health.
 type Health struct {
 	Memory  *MemoryHealth `json:"memory,omitempty"`
@@ -2952,6 +5259,17 @@ type KnowledgeTypePage struct {
 
 // KnowledgeTypeStatus defines model for KnowledgeTypeStatus.
 type KnowledgeTypeStatus string
+
+// LayoutBlock defines model for LayoutBlock.
+type LayoutBlock struct {
+	Columns   *[]string            `json:"columns,omitempty"`
+	Component LayoutBlockComponent `json:"component"`
+	Input     string               `json:"input"`
+	Title     string               `json:"title"`
+}
+
+// LayoutBlockComponent defines model for LayoutBlock.Component.
+type LayoutBlockComponent string
 
 // Mcp defines model for Mcp.
 type Mcp struct {
@@ -3143,6 +5461,18 @@ type MemoryProvenance struct {
 // MemoryProvenanceSource defines model for MemoryProvenance.Source.
 type MemoryProvenanceSource string
 
+// MemoryRecallContext Daemon-owned summary of automatic Alaya context. Carries neither the query nor retrieved contents.
+type MemoryRecallContext struct {
+	// GoalMessageId The user message that started the turn.
+	GoalMessageId  string                    `json:"goal_message_id"`
+	KnowledgeCount int                       `json:"knowledge_count"`
+	MemoryCount    int                       `json:"memory_count"`
+	Status         MemoryRecallContextStatus `json:"status"`
+}
+
+// MemoryRecallContextStatus defines model for MemoryRecallContext.Status.
+type MemoryRecallContextStatus string
+
 // MemoryRecord defines model for MemoryRecord.
 type MemoryRecord struct {
 	Confidence      float64          `json:"confidence"`
@@ -3242,6 +5572,9 @@ type ModelEntry struct {
 	// AcceptedEfforts The reasoning effort levels the bound vendor declares the model accepts; absent outside a bound match.
 	AcceptedEfforts *[]string `json:"accepted_efforts,omitempty"`
 
+	// ChatCapability Chat generation eligibility from provider declarations and bound metadata. Unknown models remain available in the Unverified group.
+	ChatCapability *ModelEntryChatCapability `json:"chat_capability,omitempty"`
+
 	// ContextWindow The window the provider reported at refresh (Ollama); absent when the provider does not report one.
 	ContextWindow *int `json:"context_window,omitempty"`
 
@@ -3268,6 +5601,9 @@ type ModelEntry struct {
 	// WindowSource Where a model's resolved context window came from — the one chain, in order: the operator's `model_limits.yaml` (`file`), the provider's own report (`ollama`), the model-metadata vendor the configured provider is bound to (`catalog`), the residual built-in table for local families (`table`), the model-metadata catalog's cross-vendor minimum (`catalog-min`, the smallest context any vendor publishes for this exact id — conservative, labelled), then the 128K default (`fallback`).
 	WindowSource *WindowSource `json:"window_source,omitempty"`
 }
+
+// ModelEntryChatCapability Chat generation eligibility from provider declarations and bound metadata. Unknown models remain available in the Unverified group.
+type ModelEntryChatCapability string
 
 // ModelList defines model for ModelList.
 type ModelList struct {
@@ -3668,6 +6004,22 @@ type ScheduleList struct {
 	Schedules []Schedule `json:"schedules"`
 }
 
+// SchedulePreview defines model for SchedulePreview.
+type SchedulePreview struct {
+	// LocalTime Next fire formatted by the daemon in its local time.
+	LocalTime string    `json:"local_time"`
+	NextFire  time.Time `json:"next_fire"`
+
+	// Timezone Daemon timezone abbreviation with UTC offset at next fire.
+	Timezone string `json:"timezone"`
+}
+
+// SchedulePreviewRequest defines model for SchedulePreviewRequest.
+type SchedulePreviewRequest struct {
+	// Schedule A supported cron expression or descriptor.
+	Schedule string `json:"schedule"`
+}
+
 // Session defines model for Session.
 type Session struct {
 	Agent     *string   `json:"agent,omitempty"`
@@ -3700,6 +6052,12 @@ type SessionRun string
 // and immutable (the session model: no mode toggle).
 type SessionType string
 
+// SessionDraft defines model for SessionDraft.
+type SessionDraft struct {
+	Revision int64  `json:"revision"`
+	Text     string `json:"text"`
+}
+
 // SessionExecution defines model for SessionExecution.
 type SessionExecution struct {
 	Agent      string               `json:"agent"`
@@ -3730,6 +6088,9 @@ type SessionList struct {
 
 // SessionState defines model for SessionState.
 type SessionState struct {
+	// CancellableRunId The opaque identifier of the current engine attempt that can accept cancellation. Absent while idle, starting, stopping, or terminal.
+	CancellableRunId *string `json:"cancellable_run_id,omitempty"`
+
 	// Executions The session's execution rows (root, the intent analyst, every delegated child) with their token usage — the run's cost, readable without a new endpoint.
 	Executions *[]SessionExecution `json:"executions,omitempty"`
 
@@ -3947,6 +6308,72 @@ type SkillUpdate struct {
 	Name *string `json:"name,omitempty"`
 }
 
+// SpeechJob defines model for SpeechJob.
+type SpeechJob struct {
+	Error         *string        `json:"error,omitempty"`
+	Id            string         `json:"id"`
+	ReadySegments int            `json:"ready_segments"`
+	State         SpeechJobState `json:"state"`
+
+	// Token Capability returned only on creation
+	Token         *string `json:"token,omitempty"`
+	TotalSegments int     `json:"total_segments"`
+}
+
+// SpeechJobState defines model for SpeechJob.State.
+type SpeechJobState string
+
+// SpeechProfile defines model for SpeechProfile.
+type SpeechProfile struct {
+	Engine  SpeechProfileEngine `json:"engine"`
+	Id      string              `json:"id"`
+	Model   string              `json:"model"`
+	Name    string              `json:"name"`
+	Ready   bool                `json:"ready"`
+	Version string              `json:"version"`
+	Voices  []SpeechVoice       `json:"voices"`
+}
+
+// SpeechProfileEngine defines model for SpeechProfile.Engine.
+type SpeechProfileEngine string
+
+// SpeechProfileRegistration defines model for SpeechProfileRegistration.
+type SpeechProfileRegistration struct {
+	// Directory Relative directory within the local speech model store
+	Directory *string `json:"directory,omitempty"`
+
+	// Endpoint Loopback HTTP speech endpoint for the local HTTP adapter
+	Endpoint *string                         `json:"endpoint,omitempty"`
+	Engine   SpeechProfileRegistrationEngine `json:"engine"`
+	Id       string                          `json:"id"`
+	Model    string                          `json:"model"`
+	Name     string                          `json:"name"`
+	Version  string                          `json:"version"`
+	Voices   []SpeechVoice                   `json:"voices"`
+}
+
+// SpeechProfileRegistrationEngine defines model for SpeechProfileRegistration.Engine.
+type SpeechProfileRegistrationEngine string
+
+// SpeechSelection defines model for SpeechSelection.
+type SpeechSelection struct {
+	ProfileId string  `json:"profile_id"`
+	Speed     float64 `json:"speed"`
+	VoiceId   string  `json:"voice_id"`
+}
+
+// SpeechStatus defines model for SpeechStatus.
+type SpeechStatus struct {
+	Profiles []SpeechProfile  `json:"profiles"`
+	Selected *SpeechSelection `json:"selected,omitempty"`
+}
+
+// SpeechVoice defines model for SpeechVoice.
+type SpeechVoice struct {
+	Id   string `json:"id"`
+	Name string `json:"name"`
+}
+
 // SteerResult defines model for SteerResult.
 type SteerResult struct {
 	// Queued Messages queued for the session's next model call, including this one. 1 means the message will be read at the very next call; higher means earlier steers are still waiting.
@@ -3955,19 +6382,72 @@ type SteerResult struct {
 
 // SteeringEvent One user steering submission. The ID correlates lifecycle events; queued means accepted but does not claim model delivery. Text is present on the queued event so an undelivered instruction is recoverable.
 type SteeringEvent struct {
-	// Status dispatched means the exact instruction was included in a request handed to the model; no response has been observed yet. confirmed means a successful non-streaming response or the first real stream chunk was observed for a request containing the exact instruction; it does not prove that the model followed it. unknown includes ambiguous provider failures. undelivered means the instruction remained queued when the run ended, or preparation failed before model invocation. Events recorded before confirmed existed carry dispatched only after a response was observed, so a dispatched event with no later outcome in an ended run is a delivered instruction.
+	// HasAttachments The queued submission includes files recoverable through the attachment submission endpoint.
+	HasAttachments *bool `json:"has_attachments,omitempty"`
+
+	// Status dispatched means the exact instruction was included in a request handed to the model; no response has been observed yet. confirmed means a successful non-streaming response or the first real stream chunk was observed for a request containing the exact instruction; it does not prove that the model followed it. unknown includes ambiguous provider failures. withdrawn means the operator removed it from the live queue before delivery. undelivered means the instruction remained queued when the run ended, or preparation failed before model invocation. Events recorded before confirmed existed carry dispatched only after a response was observed, so a dispatched event with no later outcome in an ended run is a delivered instruction.
 	Status       SteeringEventStatus `json:"status"`
 	SubmissionId Id                  `json:"submission_id"`
 	Text         *string             `json:"text,omitempty"`
 }
 
-// SteeringEventStatus dispatched means the exact instruction was included in a request handed to the model; no response has been observed yet. confirmed means a successful non-streaming response or the first real stream chunk was observed for a request containing the exact instruction; it does not prove that the model followed it. unknown includes ambiguous provider failures. undelivered means the instruction remained queued when the run ended, or preparation failed before model invocation. Events recorded before confirmed existed carry dispatched only after a response was observed, so a dispatched event with no later outcome in an ended run is a delivered instruction.
+// SteeringEventStatus dispatched means the exact instruction was included in a request handed to the model; no response has been observed yet. confirmed means a successful non-streaming response or the first real stream chunk was observed for a request containing the exact instruction; it does not prove that the model followed it. unknown includes ambiguous provider failures. withdrawn means the operator removed it from the live queue before delivery. undelivered means the instruction remained queued when the run ended, or preparation failed before model invocation. Events recorded before confirmed existed carry dispatched only after a response was observed, so a dispatched event with no later outcome in an ended run is a delivered instruction.
 type SteeringEventStatus string
 
 // Subgraph defines model for Subgraph.
 type Subgraph struct {
 	Entities      []Entity       `json:"entities"`
 	Relationships []Relationship `json:"relationships"`
+}
+
+// SurfaceChart defines model for SurfaceChart.
+type SurfaceChart struct {
+	Kind   SurfaceChartKind `json:"kind"`
+	Labels []string         `json:"labels"`
+	Series []SurfaceSeries  `json:"series"`
+	Unit   string           `json:"unit"`
+}
+
+// SurfaceChartKind defines model for SurfaceChart.Kind.
+type SurfaceChartKind string
+
+// SurfaceComponent defines model for SurfaceComponent.
+type SurfaceComponent struct {
+	Chart     *SurfaceChart             `json:"chart,omitempty"`
+	Children  *[]string                 `json:"children,omitempty"`
+	Columns   *[]string                 `json:"columns,omitempty"`
+	Component SurfaceComponentComponent `json:"component"`
+	Id        string                    `json:"id"`
+	Image     *SurfaceImage             `json:"image,omitempty"`
+	Rows      *[][]string               `json:"rows,omitempty"`
+	Sticker   *SurfaceComponentSticker  `json:"sticker,omitempty"`
+	Text      *string                   `json:"text,omitempty"`
+	Title     *string                   `json:"title,omitempty"`
+}
+
+// SurfaceComponentComponent defines model for SurfaceComponent.Component.
+type SurfaceComponentComponent string
+
+// SurfaceComponentSticker defines model for SurfaceComponent.Sticker.
+type SurfaceComponentSticker string
+
+// SurfaceImage defines model for SurfaceImage.
+type SurfaceImage struct {
+	Alt  string             `json:"alt"`
+	Pins *[]SurfaceImagePin `json:"pins,omitempty"`
+}
+
+// SurfaceImagePin defines model for SurfaceImagePin.
+type SurfaceImagePin struct {
+	Label string  `json:"label"`
+	X     float64 `json:"x"`
+	Y     float64 `json:"y"`
+}
+
+// SurfaceSeries defines model for SurfaceSeries.
+type SurfaceSeries struct {
+	Name   string    `json:"name"`
+	Values []float64 `json:"values"`
 }
 
 // SynthesisCandidate defines model for SynthesisCandidate.
@@ -4006,6 +6486,7 @@ type TimelineEvent struct {
 
 	// AlayaToolInvoked One alaya tool invocation (memory_* / knowledge_* tools) — the observable heartbeat of the alaya capability.
 	AlayaToolInvoked *AlayaToolInvokedPayload `json:"alaya_tool_invoked,omitempty"`
+	Artifact         *ArtifactReceipt         `json:"artifact,omitempty"`
 	Compaction       *CompactionStats         `json:"compaction,omitempty"`
 
 	// Delegation A delegation's lifecycle. `delegation_started` carries the agent, task and execution; `delegation_completed` adds the child's token usage, duration, terminal status and approved handoff when available.
@@ -4027,18 +6508,24 @@ type TimelineEvent struct {
 	Id           Id            `json:"id"`
 
 	// Kind Mirrors the domain TimelineEventKind set. The analyst's four `analysis_*` kinds are retired (38c) — rows already stored stay in the database and are never replayed.
-	Kind      TimelineEventKind `json:"kind"`
-	ParentId  *Id               `json:"parent_id,omitempty"`
-	SessionId Id                `json:"session_id"`
+	Kind TimelineEventKind `json:"kind"`
+
+	// MemoryRecallContext Daemon-owned summary of automatic Alaya context. Carries neither the query nor retrieved contents.
+	MemoryRecallContext *MemoryRecallContext `json:"memory_recall_context,omitempty"`
+	ParentId            *Id                  `json:"parent_id,omitempty"`
+	SessionId           Id                   `json:"session_id"`
 
 	// SessionState Carries the metadata for the five post_* and follow_granted kinds. Never a post body: a private feed's content is readable only through the feed's visibility rules.
 	SessionState *SessionStatePayload `json:"session_state,omitempty"`
 
 	// Steering One user steering submission. The ID correlates lifecycle events; queued means accepted but does not claim model delivery. Text is present on the queued event so an undelivered instruction is recoverable.
-	Steering  *SteeringEvent   `json:"steering,omitempty"`
-	Text      *string          `json:"text,omitempty"`
-	Timestamp time.Time        `json:"timestamp"`
-	ToolCall  *ToolCallPayload `json:"tool_call,omitempty"`
+	Steering *SteeringEvent `json:"steering,omitempty"`
+
+	// SurfaceMessageId Final assistant message that owns the committed result card.
+	SurfaceMessageId *string          `json:"surface_message_id,omitempty"`
+	Text             *string          `json:"text,omitempty"`
+	Timestamp        time.Time        `json:"timestamp"`
+	ToolCall         *ToolCallPayload `json:"tool_call,omitempty"`
 
 	// Ward A ward hosting transition on a session — `ward_entered` (enter
 	// or switch into an existing ward) or `ward_created` (a new ward
@@ -4105,9 +6592,15 @@ type UiLayout struct {
 	LeftLastShown *UiLayoutLeftLastShown `json:"left_last_shown,omitempty"`
 	LeftMode      *UiLayoutLeftMode      `json:"left_mode,omitempty"`
 	LeftWidth     *int                   `json:"left_width,omitempty"`
-	RightMode     *UiLayoutRightMode     `json:"right_mode,omitempty"`
-	RightTab      *UiLayoutRightTab      `json:"right_tab,omitempty"`
-	RightWidth    *int                   `json:"right_width,omitempty"`
+
+	// PinnedSessions Ordered conversation shortcuts chosen by the operator.
+	PinnedSessions *[]Id `json:"pinned_sessions,omitempty"`
+
+	// RecentChatModels Recent provider-qualified chat model selections, newest first. Keep up to four so the picker can show three other models alongside the current selection.
+	RecentChatModels *[]string          `json:"recent_chat_models,omitempty"`
+	RightMode        *UiLayoutRightMode `json:"right_mode,omitempty"`
+	RightTab         *UiLayoutRightTab  `json:"right_tab,omitempty"`
+	RightWidth       *int               `json:"right_width,omitempty"`
 }
 
 // UiLayoutLeftLastShown defines model for UiLayout.LeftLastShown.
@@ -4156,6 +6649,10 @@ type UnresolvedRequirementStatus string
 
 // UserInput defines model for UserInput.
 type UserInput struct {
+	AttachmentIds *[]string `json:"attachment_ids,omitempty"`
+	SubmissionId  *string   `json:"submission_id,omitempty"`
+
+	// Text May be empty when attachments are included.
 	Text string `json:"text"`
 }
 
@@ -4365,6 +6862,43 @@ type Unauthorized = Error
 // ShutdownDaemonJSONBody defines parameters for ShutdownDaemon.
 type ShutdownDaemonJSONBody = map[string]interface{}
 
+// ListArtifactsParams defines parameters for ListArtifacts.
+type ListArtifactsParams struct {
+	SessionId *string `form:"session_id,omitempty" json:"session_id,omitempty"`
+}
+
+// CloseArtifactInteractiveParams defines parameters for CloseArtifactInteractive.
+type CloseArtifactInteractiveParams struct {
+	XArtifactToken string `json:"X-Artifact-Token"`
+}
+
+// GetArtifactInteractiveFrameParams defines parameters for GetArtifactInteractiveFrame.
+type GetArtifactInteractiveFrameParams struct {
+	XArtifactToken string `json:"X-Artifact-Token"`
+}
+
+// InputArtifactInteractiveParams defines parameters for InputArtifactInteractive.
+type InputArtifactInteractiveParams struct {
+	XArtifactToken string `json:"X-Artifact-Token"`
+}
+
+// SetArtifactPublicationJSONBody defines parameters for SetArtifactPublication.
+type SetArtifactPublicationJSONBody struct {
+	Published  bool   `json:"published"`
+	RevisionId string `json:"revision_id"`
+}
+
+// GetArtifactContentParams defines parameters for GetArtifactContent.
+type GetArtifactContentParams struct {
+	Preview *bool `form:"preview,omitempty" json:"preview,omitempty"`
+}
+
+// CreateArtifactShareJSONBody defines parameters for CreateArtifactShare.
+type CreateArtifactShareJSONBody struct {
+	Hours      int    `json:"hours"`
+	RevisionId string `json:"revision_id"`
+}
+
 // ClearChatParams defines parameters for ClearChat.
 type ClearChatParams struct {
 	// SessionId The session to clear (default `default`).
@@ -4465,6 +6999,17 @@ type ListSessionsParams struct {
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// StageChatAttachmentParams defines parameters for StageChatAttachment.
+type StageChatAttachmentParams struct {
+	Name string `form:"name" json:"name"`
+}
+
+// CancelSessionParams defines parameters for CancelSession.
+type CancelSessionParams struct {
+	// RunId If supplied, cancel only this current run attempt.
+	RunId *string `form:"run_id,omitempty" json:"run_id,omitempty"`
+}
+
 // ContinueSessionJSONBody defines parameters for ContinueSession.
 type ContinueSessionJSONBody struct {
 	// AdditionalIterations Additional iterations to grant.
@@ -4480,6 +7025,21 @@ type PreviewSkillArchiveMultipartBody struct {
 // SearchSkillMarketplaceParams defines parameters for SearchSkillMarketplace.
 type SearchSkillMarketplaceParams struct {
 	Q string `form:"q" json:"q"`
+}
+
+// CancelSpeechJobParams defines parameters for CancelSpeechJob.
+type CancelSpeechJobParams struct {
+	XSpeechToken string `json:"X-Speech-Token"`
+}
+
+// GetSpeechJobParams defines parameters for GetSpeechJob.
+type GetSpeechJobParams struct {
+	XSpeechToken string `json:"X-Speech-Token"`
+}
+
+// GetSpeechSegmentParams defines parameters for GetSpeechSegment.
+type GetSpeechSegmentParams struct {
+	XSpeechToken string `json:"X-Speech-Token"`
 }
 
 // PutUiPreferencesJSONBody defines parameters for PutUiPreferences.
@@ -4509,6 +7069,69 @@ type OpenAiChatCompletion200JSONResponseBody struct {
 	union json.RawMessage
 }
 
+// CreateConnectorConnectionJSONRequestBody defines body for CreateConnectorConnection for application/json ContentType.
+type CreateConnectorConnectionJSONRequestBody = ConnectorConnectionRegistration
+
+// RemoveInactiveConnectorVersionJSONRequestBody defines body for RemoveInactiveConnectorVersion for application/json ContentType.
+type RemoveInactiveConnectorVersionJSONRequestBody = ConnectorVersionConfirmation
+
+// ReviewInstalledConnectorVersionJSONRequestBody defines body for ReviewInstalledConnectorVersion for application/json ContentType.
+type ReviewInstalledConnectorVersionJSONRequestBody = ConnectorVersionConfirmation
+
+// ActivateConnectorJSONRequestBody defines body for ActivateConnector for application/json ContentType.
+type ActivateConnectorJSONRequestBody = ConnectorActivation
+
+// ApplyConnectorAssociationJSONRequestBody defines body for ApplyConnectorAssociation for application/json ContentType.
+type ApplyConnectorAssociationJSONRequestBody = ConnectorAssociationEdit
+
+// PreviewConnectorAssociationJSONRequestBody defines body for PreviewConnectorAssociation for application/json ContentType.
+type PreviewConnectorAssociationJSONRequestBody = ConnectorAssociationEdit
+
+// RetryConnectorStartupJSONRequestBody defines body for RetryConnectorStartup for application/json ContentType.
+type RetryConnectorStartupJSONRequestBody = ConnectorResumeRevision
+
+// SetConnectorStartupPolicyJSONRequestBody defines body for SetConnectorStartupPolicy for application/json ContentType.
+type SetConnectorStartupPolicyJSONRequestBody = ConnectorStartupPolicy
+
+// OpenConnectorDesktopSessionJSONRequestBody defines body for OpenConnectorDesktopSession for application/json ContentType.
+type OpenConnectorDesktopSessionJSONRequestBody = ConnectorDesktopBootstrap
+
+// ApplyConnectorLifecycleJSONRequestBody defines body for ApplyConnectorLifecycle for application/json ContentType.
+type ApplyConnectorLifecycleJSONRequestBody = ConnectorLifecycleApply
+
+// SettleConnectorLifecycleOutcomeJSONRequestBody defines body for SettleConnectorLifecycleOutcome for application/json ContentType.
+type SettleConnectorLifecycleOutcomeJSONRequestBody = ConnectorLifecycleEvidence
+
+// PreviewConnectorLifecycleJSONRequestBody defines body for PreviewConnectorLifecycle for application/json ContentType.
+type PreviewConnectorLifecycleJSONRequestBody = ConnectorLifecycleInput
+
+// DecideConnectorMobileApprovalJSONRequestBody defines body for DecideConnectorMobileApproval for application/json ContentType.
+type DecideConnectorMobileApprovalJSONRequestBody = ConnectorMobileDecision
+
+// ReviewConnectorPackageJSONRequestBody defines body for ReviewConnectorPackage for application/json ContentType.
+type ReviewConnectorPackageJSONRequestBody = ConnectorPackageSource
+
+// InstallConnectorPackageJSONRequestBody defines body for InstallConnectorPackage for application/json ContentType.
+type InstallConnectorPackageJSONRequestBody = ConnectorPackageApproval
+
+// CompleteConnectorOAuthJSONRequestBody defines body for CompleteConnectorOAuth for application/json ContentType.
+type CompleteConnectorOAuthJSONRequestBody = ConnectorOAuthCompletion
+
+// RefreshConnectorOAuthJSONRequestBody defines body for RefreshConnectorOAuth for application/json ContentType.
+type RefreshConnectorOAuthJSONRequestBody = ConnectorOAuthOptions
+
+// RevokeConnectorOAuthJSONRequestBody defines body for RevokeConnectorOAuth for application/json ContentType.
+type RevokeConnectorOAuthJSONRequestBody = ConnectorOAuthOptions
+
+// StartConnectorOAuthJSONRequestBody defines body for StartConnectorOAuth for application/json ContentType.
+type StartConnectorOAuthJSONRequestBody = ConnectorOAuthOptions
+
+// PutConnectorSetupJSONRequestBody defines body for PutConnectorSetup for application/json ContentType.
+type PutConnectorSetupJSONRequestBody = ConnectorSetupSettings
+
+// PutConnectorSetupSecretJSONRequestBody defines body for PutConnectorSetupSecret for application/json ContentType.
+type PutConnectorSetupSecretJSONRequestBody = ConnectorSetupSecretInput
+
 // ShutdownDaemonJSONRequestBody defines body for ShutdownDaemon for application/json ContentType.
 type ShutdownDaemonJSONRequestBody = ShutdownDaemonJSONBody
 
@@ -4517,6 +7140,9 @@ type CreateAgentJSONRequestBody = AgentCreate
 
 // DraftAgentInstructionsJSONRequestBody defines body for DraftAgentInstructions for application/json ContentType.
 type DraftAgentInstructionsJSONRequestBody = AgentDraftRequest
+
+// PreviewAgentPromptJSONRequestBody defines body for PreviewAgentPrompt for application/json ContentType.
+type PreviewAgentPromptJSONRequestBody = AgentPromptPreviewRequest
 
 // CommitAgentSetupJSONRequestBody defines body for CommitAgentSetup for application/json ContentType.
 type CommitAgentSetupJSONRequestBody = AgentSetupCommit
@@ -4527,11 +7153,29 @@ type InspectAgentSetupJSONRequestBody = AgentSetupLocation
 // UpdateAgentJSONRequestBody defines body for UpdateAgent for application/json ContentType.
 type UpdateAgentJSONRequestBody = AgentUpdate
 
+// InputArtifactInteractiveJSONRequestBody defines body for InputArtifactInteractive for application/json ContentType.
+type InputArtifactInteractiveJSONRequestBody = ArtifactInteractiveInput
+
+// PutArtifactSettingsJSONRequestBody defines body for PutArtifactSettings for application/json ContentType.
+type PutArtifactSettingsJSONRequestBody = ArtifactSettings
+
+// SetArtifactPublicationJSONRequestBody defines body for SetArtifactPublication for application/json ContentType.
+type SetArtifactPublicationJSONRequestBody SetArtifactPublicationJSONBody
+
+// StartArtifactInteractiveJSONRequestBody defines body for StartArtifactInteractive for application/json ContentType.
+type StartArtifactInteractiveJSONRequestBody = ArtifactViewport
+
+// CreateArtifactShareJSONRequestBody defines body for CreateArtifactShare for application/json ContentType.
+type CreateArtifactShareJSONRequestBody CreateArtifactShareJSONBody
+
 // SendChatMessageJSONRequestBody defines body for SendChatMessage for application/json ContentType.
 type SendChatMessageJSONRequestBody = ChatSend
 
 // StreamChatMessageJSONRequestBody defines body for StreamChatMessage for application/json ContentType.
 type StreamChatMessageJSONRequestBody = ChatSend
+
+// ActivateConnectorFromMobileJSONRequestBody defines body for ActivateConnectorFromMobile for application/json ContentType.
+type ActivateConnectorFromMobileJSONRequestBody = ConnectorActivation
 
 // PutDistillationJSONRequestBody defines body for PutDistillation for application/json ContentType.
 type PutDistillationJSONRequestBody = DistillationSettings
@@ -4560,6 +7204,9 @@ type UpdateProviderJSONRequestBody = ProviderUpdate
 // CreateScheduleJSONRequestBody defines body for CreateSchedule for application/json ContentType.
 type CreateScheduleJSONRequestBody = ScheduleCreate
 
+// PreviewScheduleJSONRequestBody defines body for PreviewSchedule for application/json ContentType.
+type PreviewScheduleJSONRequestBody = SchedulePreviewRequest
+
 // UpdateScheduleJSONRequestBody defines body for UpdateSchedule for application/json ContentType.
 type UpdateScheduleJSONRequestBody = ScheduleCreate
 
@@ -4568,6 +7215,15 @@ type CreateSessionJSONRequestBody = CreateSessionRequest
 
 // ContinueSessionJSONRequestBody defines body for ContinueSession for application/json ContentType.
 type ContinueSessionJSONRequestBody ContinueSessionJSONBody
+
+// PutSessionDraftJSONRequestBody defines body for PutSessionDraft for application/json ContentType.
+type PutSessionDraftJSONRequestBody = SessionDraft
+
+// SubmitSessionGoalJSONRequestBody defines body for SubmitSessionGoal for application/json ContentType.
+type SubmitSessionGoalJSONRequestBody = GoalSubmissionInput
+
+// StartMessageSpeechJSONRequestBody defines body for StartMessageSpeech for application/json ContentType.
+type StartMessageSpeechJSONRequestBody = SpeechSelection
 
 // ResumeSessionJSONRequestBody defines body for ResumeSession for application/json ContentType.
 type ResumeSessionJSONRequestBody = UserInput
@@ -4595,6 +7251,21 @@ type PreviewSkillSourceJSONRequestBody = SkillSourceInput
 
 // UpdateSkillJSONRequestBody defines body for UpdateSkill for application/json ContentType.
 type UpdateSkillJSONRequestBody = SkillUpdate
+
+// SetSpeechDefaultJSONRequestBody defines body for SetSpeechDefault for application/json ContentType.
+type SetSpeechDefaultJSONRequestBody = SpeechSelection
+
+// PreviewSpeechJSONRequestBody defines body for PreviewSpeech for application/json ContentType.
+type PreviewSpeechJSONRequestBody = SpeechSelection
+
+// RegisterSpeechProfileJSONRequestBody defines body for RegisterSpeechProfile for application/json ContentType.
+type RegisterSpeechProfileJSONRequestBody = SpeechProfileRegistration
+
+// MutateComponentLayoutJSONRequestBody defines body for MutateComponentLayout for application/json ContentType.
+type MutateComponentLayoutJSONRequestBody = ComponentMutation
+
+// PreviewComponentLayoutJSONRequestBody defines body for PreviewComponentLayout for application/json ContentType.
+type PreviewComponentLayoutJSONRequestBody = ComponentPreview
 
 // PutUiPreferencesJSONRequestBody defines body for PutUiPreferences for application/json ContentType.
 type PutUiPreferencesJSONRequestBody PutUiPreferencesJSONBody
@@ -4678,6 +7349,93 @@ func (t *OpenAiChatCompletion200JSONResponseBody) UnmarshalJSON(b []byte) error 
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// ListConnectorInventory List redacted registered connector apps and connections
+	// (GET /api/admin/connectors)
+	ListConnectorInventory(w http.ResponseWriter, r *http.Request)
+	// GetConnectorAppAssociation Read the app's account registration revision and available launches
+	// (GET /api/admin/connectors/apps/{app_id}/association)
+	GetConnectorAppAssociation(w http.ResponseWriter, r *http.Request, appId ConnectorWorkerId)
+	// CreateConnectorConnection Register a disabled account for an existing app and launch
+	// (POST /api/admin/connectors/apps/{app_id}/association)
+	CreateConnectorConnection(w http.ResponseWriter, r *http.Request, appId ConnectorWorkerId)
+	// ListConnectorVersions Read current and retained approved package versions
+	// (GET /api/admin/connectors/apps/{app_id}/versions)
+	ListConnectorVersions(w http.ResponseWriter, r *http.Request, appId ConnectorWorkerId)
+	// RemoveInactiveConnectorVersion Remove an explicitly confirmed inactive managed package copy
+	// (PUT /api/admin/connectors/apps/{app_id}/versions/{package_revision}/remove)
+	RemoveInactiveConnectorVersion(w http.ResponseWriter, r *http.Request, appId ConnectorWorkerId, packageRevision string)
+	// ReviewInstalledConnectorVersion Stage a retained integrity-checked package for rollback approval
+	// (POST /api/admin/connectors/apps/{app_id}/versions/{package_revision}/review)
+	ReviewInstalledConnectorVersion(w http.ResponseWriter, r *http.Request, appId ConnectorWorkerId, packageRevision string)
+	// ActivateConnector Approve and start a managed local read-action connector
+	// (POST /api/admin/connectors/connections/{connection_id}/activate)
+	ActivateConnector(w http.ResponseWriter, r *http.Request, connectionId ConnectorWorkerId)
+	// GetConnectorAssociation Read current routes and action grants with revision and edit blockers
+	// (GET /api/admin/connectors/connections/{connection_id}/association)
+	GetConnectorAssociation(w http.ResponseWriter, r *http.Request, connectionId ConnectorWorkerId)
+	// ApplyConnectorAssociation Apply a reviewed assignment to a stopped drained connection
+	// (PUT /api/admin/connectors/connections/{connection_id}/association)
+	ApplyConnectorAssociation(w http.ResponseWriter, r *http.Request, connectionId ConnectorWorkerId)
+	// PreviewConnectorAssociation Validate and bind a proposed assignment to current lifecycle state
+	// (POST /api/admin/connectors/connections/{connection_id}/association/preview)
+	PreviewConnectorAssociation(w http.ResponseWriter, r *http.Request, connectionId ConnectorWorkerId)
+	// RetryConnectorStartup Retry startup of the exact previously approved managed connection
+	// (POST /api/admin/connectors/connections/{connection_id}/retry)
+	RetryConnectorStartup(w http.ResponseWriter, r *http.Request, connectionId ConnectorWorkerId)
+	// SetConnectorStartupPolicy Change the startup policy of an approved managed connection
+	// (PUT /api/admin/connectors/connections/{connection_id}/startup-policy)
+	SetConnectorStartupPolicy(w http.ResponseWriter, r *http.Request, connectionId ConnectorWorkerId)
+	// OpenConnectorDesktopSession Exchange a one-time desktop bootstrap credential
+	// (POST /api/admin/connectors/desktop-session)
+	OpenConnectorDesktopSession(w http.ResponseWriter, r *http.Request)
+	// GetConnectorLifecycle Read a recorded operator action and unsettled job IDs
+	// (GET /api/admin/connectors/lifecycle/operations/{operation_id})
+	GetConnectorLifecycle(w http.ResponseWriter, r *http.Request, operationId ConnectorWorkerId)
+	// ApplyConnectorLifecycle Apply a connector lifecycle preview or resume an existing operation
+	// (PUT /api/admin/connectors/lifecycle/operations/{operation_id})
+	ApplyConnectorLifecycle(w http.ResponseWriter, r *http.Request, operationId ConnectorWorkerId)
+	// SettleConnectorLifecycleOutcome Settle a fenced unknown reply from authoritative evidence
+	// (PUT /api/admin/connectors/lifecycle/operations/{operation_id}/outcomes/{job_id})
+	SettleConnectorLifecycleOutcome(w http.ResponseWriter, r *http.Request, operationId ConnectorWorkerId, jobId ConnectorWorkerId)
+	// PreviewConnectorLifecycle Preview a scoped connector lifecycle operation
+	// (POST /api/admin/connectors/lifecycle/preview)
+	PreviewConnectorLifecycle(w http.ResponseWriter, r *http.Request)
+	// GetConnectorMobileApproval Read pending or approved mobile access on the host device
+	// (GET /api/admin/connectors/mobile-access)
+	GetConnectorMobileApproval(w http.ResponseWriter, r *http.Request)
+	// DecideConnectorMobileApproval Approve or revoke the matching mobile browser's activation access
+	// (PUT /api/admin/connectors/mobile-access)
+	DecideConnectorMobileApproval(w http.ResponseWriter, r *http.Request)
+	// ReviewConnectorPackage Read and stage a connector manifest from an HTTPS Git URL
+	// (POST /api/admin/connectors/packages/review)
+	ReviewConnectorPackage(w http.ResponseWriter, r *http.Request)
+	// ReviewConnectorArchive Stage a connector manifest from a locally selected ZIP file
+	// (POST /api/admin/connectors/packages/review-zip)
+	ReviewConnectorArchive(w http.ResponseWriter, r *http.Request)
+	// InstallConnectorPackage Add the reviewed connector package to the local workspace
+	// (PUT /api/admin/connectors/packages/{review_id})
+	InstallConnectorPackage(w http.ResponseWriter, r *http.Request, reviewId ConnectorWorkerId)
+	// CompleteConnectorOAuth Complete a bound synthetic OAuth callback
+	// (POST /api/admin/connectors/setup/connection/{setup_id}/oauth/complete)
+	CompleteConnectorOAuth(w http.ResponseWriter, r *http.Request, setupId ConnectorWorkerId)
+	// RefreshConnectorOAuth Refresh a verified synthetic account
+	// (POST /api/admin/connectors/setup/connection/{setup_id}/oauth/refresh)
+	RefreshConnectorOAuth(w http.ResponseWriter, r *http.Request, setupId ConnectorWorkerId)
+	// RevokeConnectorOAuth Revoke the local connector account link
+	// (POST /api/admin/connectors/setup/connection/{setup_id}/oauth/revoke)
+	RevokeConnectorOAuth(w http.ResponseWriter, r *http.Request, setupId ConnectorWorkerId)
+	// StartConnectorOAuth Start a synthetic authorization-code flow
+	// (POST /api/admin/connectors/setup/connection/{setup_id}/oauth/start)
+	StartConnectorOAuth(w http.ResponseWriter, r *http.Request, setupId ConnectorWorkerId)
+	// GetConnectorSetup Read connector setup descriptor and redacted status
+	// (GET /api/admin/connectors/setup/{scope}/{setup_id})
+	GetConnectorSetup(w http.ResponseWriter, r *http.Request, scope ConnectorWorkerId, setupId ConnectorWorkerId)
+	// PutConnectorSetup Save declared ordinary connector settings
+	// (PUT /api/admin/connectors/setup/{scope}/{setup_id})
+	PutConnectorSetup(w http.ResponseWriter, r *http.Request, scope ConnectorWorkerId, setupId ConnectorWorkerId)
+	// PutConnectorSetupSecret Set or clear a declared write-only secret
+	// (PUT /api/admin/connectors/setup/{scope}/{setup_id}/secrets/{field})
+	PutConnectorSetupSecret(w http.ResponseWriter, r *http.Request, scope ConnectorWorkerId, setupId ConnectorWorkerId, field ConnectorWorkerId)
 	// ShutdownDaemon Stop the daemon gracefully (the SIGTERM path)
 	// (POST /api/admin/shutdown)
 	ShutdownDaemon(w http.ResponseWriter, r *http.Request)
@@ -4690,6 +7448,9 @@ type ServerInterface interface {
 	// DraftAgentInstructions Draft agent instructions using the configured default model
 	// (POST /api/agents/draft)
 	DraftAgentInstructions(w http.ResponseWriter, r *http.Request)
+	// PreviewAgentPrompt Compile the authored agent prompt without saving or calling a model
+	// (POST /api/agents/prompt/preview)
+	PreviewAgentPrompt(w http.ResponseWriter, r *http.Request)
 	// CommitAgentSetup Create an agent with the selected ward recovery action
 	// (POST /api/agents/setup)
 	CommitAgentSetup(w http.ResponseWriter, r *http.Request)
@@ -4705,6 +7466,63 @@ type ServerInterface interface {
 	// UpdateAgent Update an agent definition (full replace, immutable name)
 	// (PATCH /api/agents/{name})
 	UpdateAgent(w http.ResponseWriter, r *http.Request, name AgentName)
+	// ListArtifacts List published artifacts
+	// (GET /api/artifacts)
+	ListArtifacts(w http.ResponseWriter, r *http.Request, params ListArtifactsParams)
+	// CloseArtifactInteractive Close isolated preview session
+	// (DELETE /api/artifacts/interactive/{interactiveId})
+	CloseArtifactInteractive(w http.ResponseWriter, r *http.Request, interactiveId string, params CloseArtifactInteractiveParams)
+	// GetArtifactInteractiveFrame Return current isolated preview frame
+	// (GET /api/artifacts/interactive/{interactiveId})
+	GetArtifactInteractiveFrame(w http.ResponseWriter, r *http.Request, interactiveId string, params GetArtifactInteractiveFrameParams)
+	// InputArtifactInteractive Send pointer or keyboard input to the isolated preview
+	// (POST /api/artifacts/interactive/{interactiveId}/input)
+	InputArtifactInteractive(w http.ResponseWriter, r *http.Request, interactiveId string, params InputArtifactInteractiveParams)
+	// GetArtifactSettings Read artifact feature settings
+	// (GET /api/artifacts/settings)
+	GetArtifactSettings(w http.ResponseWriter, r *http.Request)
+	// PutArtifactSettings Update artifact feature settings
+	// (PUT /api/artifacts/settings)
+	PutArtifactSettings(w http.ResponseWriter, r *http.Request)
+	// DeleteArtifact Delete an artifact
+	// (DELETE /api/artifacts/{artifactId})
+	DeleteArtifact(w http.ResponseWriter, r *http.Request, artifactId string)
+	// GetArtifact Read artifact metadata
+	// (GET /api/artifacts/{artifactId})
+	GetArtifact(w http.ResponseWriter, r *http.Request, artifactId string)
+	// GetCurrentArtifactContent Resolve current artifact content
+	// (GET /api/artifacts/{artifactId}/content)
+	GetCurrentArtifactContent(w http.ResponseWriter, r *http.Request, artifactId string)
+	// HeadCurrentArtifactContent Resolve current artifact headers
+	// (HEAD /api/artifacts/{artifactId}/content)
+	HeadCurrentArtifactContent(w http.ResponseWriter, r *http.Request, artifactId string)
+	// SetArtifactPublication Update artifact publication
+	// (PUT /api/artifacts/{artifactId}/publication)
+	SetArtifactPublication(w http.ResponseWriter, r *http.Request, artifactId string)
+	// GetArtifactContent Read immutable artifact content
+	// (GET /api/artifacts/{artifactId}/revisions/{revisionId}/content)
+	GetArtifactContent(w http.ResponseWriter, r *http.Request, artifactId string, revisionId string, params GetArtifactContentParams)
+	// HeadArtifactContent Read immutable artifact headers
+	// (HEAD /api/artifacts/{artifactId}/revisions/{revisionId}/content)
+	HeadArtifactContent(w http.ResponseWriter, r *http.Request, artifactId string, revisionId string)
+	// StartArtifactInteractive Start a network-isolated interactive HTML preview
+	// (POST /api/artifacts/{artifactId}/revisions/{revisionId}/interactive)
+	StartArtifactInteractive(w http.ResponseWriter, r *http.Request, artifactId string, revisionId string)
+	// GetArtifactOfficePreview Render a local Office document as PDF
+	// (GET /api/artifacts/{artifactId}/revisions/{revisionId}/preview)
+	GetArtifactOfficePreview(w http.ResponseWriter, r *http.Request, artifactId string, revisionId string)
+	// ListArtifactShares List issued guest links
+	// (GET /api/artifacts/{artifactId}/shares)
+	ListArtifactShares(w http.ResponseWriter, r *http.Request, artifactId string)
+	// CreateArtifactShare Create one explicitly authorized guest link
+	// (POST /api/artifacts/{artifactId}/shares)
+	CreateArtifactShare(w http.ResponseWriter, r *http.Request, artifactId string)
+	// RevokeArtifactShare Revoke one guest link
+	// (DELETE /api/artifacts/{artifactId}/shares/{shareId})
+	RevokeArtifactShare(w http.ResponseWriter, r *http.Request, artifactId string, shareId string)
+	// GetChatAttachmentLimits Read chat attachment limits
+	// (GET /api/chat/attachment-limits)
+	GetChatAttachmentLimits(w http.ResponseWriter, r *http.Request)
 	// ClearChat Clear a session's transcript (user-initiated, destructive)
 	// (DELETE /api/chat/messages)
 	ClearChat(w http.ResponseWriter, r *http.Request, params ClearChatParams)
@@ -4717,6 +7535,21 @@ type ServerInterface interface {
 	// StreamChatMessage Send a message and stream the reply (SSE)
 	// (POST /api/chat/send)
 	StreamChatMessage(w http.ResponseWriter, r *http.Request)
+	// GetSurfaceImage Read the local raster image owned by a saved result card
+	// (GET /api/chat/surface-images/{messageId}/{blockId})
+	GetSurfaceImage(w http.ResponseWriter, r *http.Request, messageId string, blockId string)
+	// ListConnectorSummaries List registered connector names and enabled status
+	// (GET /api/connectors)
+	ListConnectorSummaries(w http.ResponseWriter, r *http.Request)
+	// GetConnectorMobileAccess Read this browser's approval and available activation offers
+	// (GET /api/connectors/mobile-access)
+	GetConnectorMobileAccess(w http.ResponseWriter, r *http.Request)
+	// RequestConnectorMobileAccess Request desktop approval for mobile connector activation
+	// (POST /api/connectors/mobile-access)
+	RequestConnectorMobileAccess(w http.ResponseWriter, r *http.Request)
+	// ActivateConnectorFromMobile Start an installed managed connector after desktop approval
+	// (POST /api/connectors/mobile-access/{connection_id}/activate)
+	ActivateConnectorFromMobile(w http.ResponseWriter, r *http.Request, connectionId ConnectorWorkerId)
 	// GetDistillation Current distillation settings (provider, model, prompt)
 	// (GET /api/distillation)
 	GetDistillation(w http.ResponseWriter, r *http.Request)
@@ -4798,6 +7631,9 @@ type ServerInterface interface {
 	// CreateSchedule Create a schedule
 	// (POST /api/schedules)
 	CreateSchedule(w http.ResponseWriter, r *http.Request)
+	// PreviewSchedule Preview the next fire of a schedule expression without saving it
+	// (POST /api/schedules/preview)
+	PreviewSchedule(w http.ResponseWriter, r *http.Request)
 	// DeleteSchedule Delete a schedule
 	// (DELETE /api/schedules/{name})
 	DeleteSchedule(w http.ResponseWriter, r *http.Request, name string)
@@ -4819,18 +7655,45 @@ type ServerInterface interface {
 	// GetSession Read one session's identity and status
 	// (GET /api/sessions/{sessionId})
 	GetSession(w http.ResponseWriter, r *http.Request, sessionId SessionId)
+	// GetAttachmentSubmission Reconcile an attachment message or steering submission
+	// (GET /api/sessions/{sessionId}/attachment-submissions/{submissionId})
+	GetAttachmentSubmission(w http.ResponseWriter, r *http.Request, sessionId SessionId, submissionId string)
+	// StageChatAttachment Stage a file for a chat message
+	// (POST /api/sessions/{sessionId}/attachments)
+	StageChatAttachment(w http.ResponseWriter, r *http.Request, sessionId SessionId, params StageChatAttachmentParams)
+	// DownloadChatAttachment Download a saved chat attachment
+	// (GET /api/sessions/{sessionId}/attachments/{attachmentId})
+	DownloadChatAttachment(w http.ResponseWriter, r *http.Request, sessionId SessionId, attachmentId string)
 	// CancelSession Cancel a session's active run
 	// (POST /api/sessions/{sessionId}/cancel)
-	CancelSession(w http.ResponseWriter, r *http.Request, sessionId SessionId)
+	CancelSession(w http.ResponseWriter, r *http.Request, sessionId SessionId, params CancelSessionParams)
 	// ContinueSession Grant additional iterations to a live run
 	// (POST /api/sessions/{sessionId}/continue)
 	ContinueSession(w http.ResponseWriter, r *http.Request, sessionId string)
+	// GetSessionDraft Read the locally saved conversation draft
+	// (GET /api/sessions/{sessionId}/draft)
+	GetSessionDraft(w http.ResponseWriter, r *http.Request, sessionId SessionId)
+	// PutSessionDraft Replace a conversation draft if its revision still matches
+	// (PUT /api/sessions/{sessionId}/draft)
+	PutSessionDraft(w http.ResponseWriter, r *http.Request, sessionId SessionId)
 	// StreamSessionEvents Stream the session's Timeline Tree events over SSE
 	// (GET /api/sessions/{sessionId}/events)
 	StreamSessionEvents(w http.ResponseWriter, r *http.Request, sessionId SessionId)
+	// GetGoalSubmission Read an identified goal admission and its persisted outcome
+	// (GET /api/sessions/{sessionId}/goal-submissions/{submissionId})
+	GetGoalSubmission(w http.ResponseWriter, r *http.Request, sessionId SessionId, submissionId string)
+	// SubmitSessionGoal Submit or recover one identified goal in an existing research session
+	// (PUT /api/sessions/{sessionId}/goal-submissions/{submissionId})
+	SubmitSessionGoal(w http.ResponseWriter, r *http.Request, sessionId SessionId, submissionId string)
 	// LeaveWard Leave the session's ward (clear the binding)
 	// (POST /api/sessions/{sessionId}/leave-ward)
 	LeaveWard(w http.ResponseWriter, r *http.Request, sessionId SessionId)
+	// StartMessageSpeech Read a saved assistant response aloud
+	// (POST /api/sessions/{sessionId}/messages/{messageId}/speech)
+	StartMessageSpeech(w http.ResponseWriter, r *http.Request, sessionId SessionId, messageId Id)
+	// SaveSessionOutput Save a stored result card to its conversation's ward
+	// (POST /api/sessions/{sessionId}/outputs/{messageId}/save)
+	SaveSessionOutput(w http.ResponseWriter, r *http.Request, sessionId SessionId, messageId Id)
 	// ResumeSession Resume a waiting session with user input
 	// (POST /api/sessions/{sessionId}/resume)
 	ResumeSession(w http.ResponseWriter, r *http.Request, sessionId SessionId)
@@ -4840,6 +7703,9 @@ type ServerInterface interface {
 	// SteerSession Send a message into a session's active run
 	// (POST /api/sessions/{sessionId}/steer)
 	SteerSession(w http.ResponseWriter, r *http.Request, sessionId SessionId)
+	// WithdrawSteering Withdraw an instruction still queued before its model call
+	// (DELETE /api/sessions/{sessionId}/steer/{submissionId})
+	WithdrawSteering(w http.ResponseWriter, r *http.Request, sessionId SessionId, submissionId Id)
 	// RetrySynthesis Start a tool-free synthesis attempt from approved saved evidence
 	// (POST /api/sessions/{sessionId}/synthesis-retries)
 	RetrySynthesis(w http.ResponseWriter, r *http.Request, sessionId SessionId)
@@ -4873,6 +7739,36 @@ type ServerInterface interface {
 	// UpdateSkill Edit a skill (full replace; rename supported)
 	// (PATCH /api/skills/{name})
 	UpdateSkill(w http.ResponseWriter, r *http.Request, name SkillName)
+	// SetSpeechDefault Select the default local speech profile
+	// (PUT /api/speech/default)
+	SetSpeechDefault(w http.ResponseWriter, r *http.Request)
+	// CancelSpeechJob Cancel and release a speech job
+	// (DELETE /api/speech/jobs/{jobId})
+	CancelSpeechJob(w http.ResponseWriter, r *http.Request, jobId string, params CancelSpeechJobParams)
+	// GetSpeechJob Read the current generation state
+	// (GET /api/speech/jobs/{jobId})
+	GetSpeechJob(w http.ResponseWriter, r *http.Request, jobId string, params GetSpeechJobParams)
+	// GetSpeechSegment Read one completed speech audio segment
+	// (GET /api/speech/jobs/{jobId}/segments/{segment})
+	GetSpeechSegment(w http.ResponseWriter, r *http.Request, jobId string, segment int, params GetSpeechSegmentParams)
+	// PreviewSpeech Generate a fixed local voice sample
+	// (POST /api/speech/preview)
+	PreviewSpeech(w http.ResponseWriter, r *http.Request)
+	// RegisterSpeechProfile Register an operator-provided local model profile
+	// (POST /api/speech/profiles)
+	RegisterSpeechProfile(w http.ResponseWriter, r *http.Request)
+	// GetSpeechStatus List local speech profiles and selected default
+	// (GET /api/speech/status)
+	GetSpeechStatus(w http.ResponseWriter, r *http.Request)
+	// ListComponentLayouts List reusable layouts and eligible agents
+	// (GET /api/ui/components)
+	ListComponentLayouts(w http.ResponseWriter, r *http.Request)
+	// MutateComponentLayout Save, publish or retire a reusable layout
+	// (POST /api/ui/components)
+	MutateComponentLayout(w http.ResponseWriter, r *http.Request)
+	// PreviewComponentLayout Compile a draft with sample values locally
+	// (POST /api/ui/components/preview)
+	PreviewComponentLayout(w http.ResponseWriter, r *http.Request)
 	// GetUiPreferences The shell's stored layout and appearance preferences, with the write epoch reserved for this page (absent file = no preferences)
 	// (GET /api/ui/preferences)
 	GetUiPreferences(w http.ResponseWriter, r *http.Request)
@@ -4924,6 +7820,180 @@ type ServerInterface interface {
 
 type Unimplemented struct{}
 
+// ListConnectorInventory List redacted registered connector apps and connections
+// (GET /api/admin/connectors)
+func (_ Unimplemented) ListConnectorInventory(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetConnectorAppAssociation Read the app's account registration revision and available launches
+// (GET /api/admin/connectors/apps/{app_id}/association)
+func (_ Unimplemented) GetConnectorAppAssociation(w http.ResponseWriter, r *http.Request, appId ConnectorWorkerId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateConnectorConnection Register a disabled account for an existing app and launch
+// (POST /api/admin/connectors/apps/{app_id}/association)
+func (_ Unimplemented) CreateConnectorConnection(w http.ResponseWriter, r *http.Request, appId ConnectorWorkerId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListConnectorVersions Read current and retained approved package versions
+// (GET /api/admin/connectors/apps/{app_id}/versions)
+func (_ Unimplemented) ListConnectorVersions(w http.ResponseWriter, r *http.Request, appId ConnectorWorkerId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RemoveInactiveConnectorVersion Remove an explicitly confirmed inactive managed package copy
+// (PUT /api/admin/connectors/apps/{app_id}/versions/{package_revision}/remove)
+func (_ Unimplemented) RemoveInactiveConnectorVersion(w http.ResponseWriter, r *http.Request, appId ConnectorWorkerId, packageRevision string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReviewInstalledConnectorVersion Stage a retained integrity-checked package for rollback approval
+// (POST /api/admin/connectors/apps/{app_id}/versions/{package_revision}/review)
+func (_ Unimplemented) ReviewInstalledConnectorVersion(w http.ResponseWriter, r *http.Request, appId ConnectorWorkerId, packageRevision string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ActivateConnector Approve and start a managed local read-action connector
+// (POST /api/admin/connectors/connections/{connection_id}/activate)
+func (_ Unimplemented) ActivateConnector(w http.ResponseWriter, r *http.Request, connectionId ConnectorWorkerId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetConnectorAssociation Read current routes and action grants with revision and edit blockers
+// (GET /api/admin/connectors/connections/{connection_id}/association)
+func (_ Unimplemented) GetConnectorAssociation(w http.ResponseWriter, r *http.Request, connectionId ConnectorWorkerId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ApplyConnectorAssociation Apply a reviewed assignment to a stopped drained connection
+// (PUT /api/admin/connectors/connections/{connection_id}/association)
+func (_ Unimplemented) ApplyConnectorAssociation(w http.ResponseWriter, r *http.Request, connectionId ConnectorWorkerId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PreviewConnectorAssociation Validate and bind a proposed assignment to current lifecycle state
+// (POST /api/admin/connectors/connections/{connection_id}/association/preview)
+func (_ Unimplemented) PreviewConnectorAssociation(w http.ResponseWriter, r *http.Request, connectionId ConnectorWorkerId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RetryConnectorStartup Retry startup of the exact previously approved managed connection
+// (POST /api/admin/connectors/connections/{connection_id}/retry)
+func (_ Unimplemented) RetryConnectorStartup(w http.ResponseWriter, r *http.Request, connectionId ConnectorWorkerId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetConnectorStartupPolicy Change the startup policy of an approved managed connection
+// (PUT /api/admin/connectors/connections/{connection_id}/startup-policy)
+func (_ Unimplemented) SetConnectorStartupPolicy(w http.ResponseWriter, r *http.Request, connectionId ConnectorWorkerId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// OpenConnectorDesktopSession Exchange a one-time desktop bootstrap credential
+// (POST /api/admin/connectors/desktop-session)
+func (_ Unimplemented) OpenConnectorDesktopSession(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetConnectorLifecycle Read a recorded operator action and unsettled job IDs
+// (GET /api/admin/connectors/lifecycle/operations/{operation_id})
+func (_ Unimplemented) GetConnectorLifecycle(w http.ResponseWriter, r *http.Request, operationId ConnectorWorkerId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ApplyConnectorLifecycle Apply a connector lifecycle preview or resume an existing operation
+// (PUT /api/admin/connectors/lifecycle/operations/{operation_id})
+func (_ Unimplemented) ApplyConnectorLifecycle(w http.ResponseWriter, r *http.Request, operationId ConnectorWorkerId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SettleConnectorLifecycleOutcome Settle a fenced unknown reply from authoritative evidence
+// (PUT /api/admin/connectors/lifecycle/operations/{operation_id}/outcomes/{job_id})
+func (_ Unimplemented) SettleConnectorLifecycleOutcome(w http.ResponseWriter, r *http.Request, operationId ConnectorWorkerId, jobId ConnectorWorkerId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PreviewConnectorLifecycle Preview a scoped connector lifecycle operation
+// (POST /api/admin/connectors/lifecycle/preview)
+func (_ Unimplemented) PreviewConnectorLifecycle(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetConnectorMobileApproval Read pending or approved mobile access on the host device
+// (GET /api/admin/connectors/mobile-access)
+func (_ Unimplemented) GetConnectorMobileApproval(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DecideConnectorMobileApproval Approve or revoke the matching mobile browser's activation access
+// (PUT /api/admin/connectors/mobile-access)
+func (_ Unimplemented) DecideConnectorMobileApproval(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReviewConnectorPackage Read and stage a connector manifest from an HTTPS Git URL
+// (POST /api/admin/connectors/packages/review)
+func (_ Unimplemented) ReviewConnectorPackage(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReviewConnectorArchive Stage a connector manifest from a locally selected ZIP file
+// (POST /api/admin/connectors/packages/review-zip)
+func (_ Unimplemented) ReviewConnectorArchive(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// InstallConnectorPackage Add the reviewed connector package to the local workspace
+// (PUT /api/admin/connectors/packages/{review_id})
+func (_ Unimplemented) InstallConnectorPackage(w http.ResponseWriter, r *http.Request, reviewId ConnectorWorkerId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CompleteConnectorOAuth Complete a bound synthetic OAuth callback
+// (POST /api/admin/connectors/setup/connection/{setup_id}/oauth/complete)
+func (_ Unimplemented) CompleteConnectorOAuth(w http.ResponseWriter, r *http.Request, setupId ConnectorWorkerId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RefreshConnectorOAuth Refresh a verified synthetic account
+// (POST /api/admin/connectors/setup/connection/{setup_id}/oauth/refresh)
+func (_ Unimplemented) RefreshConnectorOAuth(w http.ResponseWriter, r *http.Request, setupId ConnectorWorkerId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RevokeConnectorOAuth Revoke the local connector account link
+// (POST /api/admin/connectors/setup/connection/{setup_id}/oauth/revoke)
+func (_ Unimplemented) RevokeConnectorOAuth(w http.ResponseWriter, r *http.Request, setupId ConnectorWorkerId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// StartConnectorOAuth Start a synthetic authorization-code flow
+// (POST /api/admin/connectors/setup/connection/{setup_id}/oauth/start)
+func (_ Unimplemented) StartConnectorOAuth(w http.ResponseWriter, r *http.Request, setupId ConnectorWorkerId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetConnectorSetup Read connector setup descriptor and redacted status
+// (GET /api/admin/connectors/setup/{scope}/{setup_id})
+func (_ Unimplemented) GetConnectorSetup(w http.ResponseWriter, r *http.Request, scope ConnectorWorkerId, setupId ConnectorWorkerId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PutConnectorSetup Save declared ordinary connector settings
+// (PUT /api/admin/connectors/setup/{scope}/{setup_id})
+func (_ Unimplemented) PutConnectorSetup(w http.ResponseWriter, r *http.Request, scope ConnectorWorkerId, setupId ConnectorWorkerId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PutConnectorSetupSecret Set or clear a declared write-only secret
+// (PUT /api/admin/connectors/setup/{scope}/{setup_id}/secrets/{field})
+func (_ Unimplemented) PutConnectorSetupSecret(w http.ResponseWriter, r *http.Request, scope ConnectorWorkerId, setupId ConnectorWorkerId, field ConnectorWorkerId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ShutdownDaemon Stop the daemon gracefully (the SIGTERM path)
 // (POST /api/admin/shutdown)
 func (_ Unimplemented) ShutdownDaemon(w http.ResponseWriter, r *http.Request) {
@@ -4945,6 +8015,12 @@ func (_ Unimplemented) CreateAgent(w http.ResponseWriter, r *http.Request) {
 // DraftAgentInstructions Draft agent instructions using the configured default model
 // (POST /api/agents/draft)
 func (_ Unimplemented) DraftAgentInstructions(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PreviewAgentPrompt Compile the authored agent prompt without saving or calling a model
+// (POST /api/agents/prompt/preview)
+func (_ Unimplemented) PreviewAgentPrompt(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -4978,6 +8054,120 @@ func (_ Unimplemented) UpdateAgent(w http.ResponseWriter, r *http.Request, name 
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListArtifacts List published artifacts
+// (GET /api/artifacts)
+func (_ Unimplemented) ListArtifacts(w http.ResponseWriter, r *http.Request, params ListArtifactsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CloseArtifactInteractive Close isolated preview session
+// (DELETE /api/artifacts/interactive/{interactiveId})
+func (_ Unimplemented) CloseArtifactInteractive(w http.ResponseWriter, r *http.Request, interactiveId string, params CloseArtifactInteractiveParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetArtifactInteractiveFrame Return current isolated preview frame
+// (GET /api/artifacts/interactive/{interactiveId})
+func (_ Unimplemented) GetArtifactInteractiveFrame(w http.ResponseWriter, r *http.Request, interactiveId string, params GetArtifactInteractiveFrameParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// InputArtifactInteractive Send pointer or keyboard input to the isolated preview
+// (POST /api/artifacts/interactive/{interactiveId}/input)
+func (_ Unimplemented) InputArtifactInteractive(w http.ResponseWriter, r *http.Request, interactiveId string, params InputArtifactInteractiveParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetArtifactSettings Read artifact feature settings
+// (GET /api/artifacts/settings)
+func (_ Unimplemented) GetArtifactSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PutArtifactSettings Update artifact feature settings
+// (PUT /api/artifacts/settings)
+func (_ Unimplemented) PutArtifactSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteArtifact Delete an artifact
+// (DELETE /api/artifacts/{artifactId})
+func (_ Unimplemented) DeleteArtifact(w http.ResponseWriter, r *http.Request, artifactId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetArtifact Read artifact metadata
+// (GET /api/artifacts/{artifactId})
+func (_ Unimplemented) GetArtifact(w http.ResponseWriter, r *http.Request, artifactId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetCurrentArtifactContent Resolve current artifact content
+// (GET /api/artifacts/{artifactId}/content)
+func (_ Unimplemented) GetCurrentArtifactContent(w http.ResponseWriter, r *http.Request, artifactId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// HeadCurrentArtifactContent Resolve current artifact headers
+// (HEAD /api/artifacts/{artifactId}/content)
+func (_ Unimplemented) HeadCurrentArtifactContent(w http.ResponseWriter, r *http.Request, artifactId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetArtifactPublication Update artifact publication
+// (PUT /api/artifacts/{artifactId}/publication)
+func (_ Unimplemented) SetArtifactPublication(w http.ResponseWriter, r *http.Request, artifactId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetArtifactContent Read immutable artifact content
+// (GET /api/artifacts/{artifactId}/revisions/{revisionId}/content)
+func (_ Unimplemented) GetArtifactContent(w http.ResponseWriter, r *http.Request, artifactId string, revisionId string, params GetArtifactContentParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// HeadArtifactContent Read immutable artifact headers
+// (HEAD /api/artifacts/{artifactId}/revisions/{revisionId}/content)
+func (_ Unimplemented) HeadArtifactContent(w http.ResponseWriter, r *http.Request, artifactId string, revisionId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// StartArtifactInteractive Start a network-isolated interactive HTML preview
+// (POST /api/artifacts/{artifactId}/revisions/{revisionId}/interactive)
+func (_ Unimplemented) StartArtifactInteractive(w http.ResponseWriter, r *http.Request, artifactId string, revisionId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetArtifactOfficePreview Render a local Office document as PDF
+// (GET /api/artifacts/{artifactId}/revisions/{revisionId}/preview)
+func (_ Unimplemented) GetArtifactOfficePreview(w http.ResponseWriter, r *http.Request, artifactId string, revisionId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListArtifactShares List issued guest links
+// (GET /api/artifacts/{artifactId}/shares)
+func (_ Unimplemented) ListArtifactShares(w http.ResponseWriter, r *http.Request, artifactId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateArtifactShare Create one explicitly authorized guest link
+// (POST /api/artifacts/{artifactId}/shares)
+func (_ Unimplemented) CreateArtifactShare(w http.ResponseWriter, r *http.Request, artifactId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RevokeArtifactShare Revoke one guest link
+// (DELETE /api/artifacts/{artifactId}/shares/{shareId})
+func (_ Unimplemented) RevokeArtifactShare(w http.ResponseWriter, r *http.Request, artifactId string, shareId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetChatAttachmentLimits Read chat attachment limits
+// (GET /api/chat/attachment-limits)
+func (_ Unimplemented) GetChatAttachmentLimits(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ClearChat Clear a session's transcript (user-initiated, destructive)
 // (DELETE /api/chat/messages)
 func (_ Unimplemented) ClearChat(w http.ResponseWriter, r *http.Request, params ClearChatParams) {
@@ -4999,6 +8189,36 @@ func (_ Unimplemented) SendChatMessage(w http.ResponseWriter, r *http.Request) {
 // StreamChatMessage Send a message and stream the reply (SSE)
 // (POST /api/chat/send)
 func (_ Unimplemented) StreamChatMessage(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetSurfaceImage Read the local raster image owned by a saved result card
+// (GET /api/chat/surface-images/{messageId}/{blockId})
+func (_ Unimplemented) GetSurfaceImage(w http.ResponseWriter, r *http.Request, messageId string, blockId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListConnectorSummaries List registered connector names and enabled status
+// (GET /api/connectors)
+func (_ Unimplemented) ListConnectorSummaries(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetConnectorMobileAccess Read this browser's approval and available activation offers
+// (GET /api/connectors/mobile-access)
+func (_ Unimplemented) GetConnectorMobileAccess(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RequestConnectorMobileAccess Request desktop approval for mobile connector activation
+// (POST /api/connectors/mobile-access)
+func (_ Unimplemented) RequestConnectorMobileAccess(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ActivateConnectorFromMobile Start an installed managed connector after desktop approval
+// (POST /api/connectors/mobile-access/{connection_id}/activate)
+func (_ Unimplemented) ActivateConnectorFromMobile(w http.ResponseWriter, r *http.Request, connectionId ConnectorWorkerId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -5164,6 +8384,12 @@ func (_ Unimplemented) CreateSchedule(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// PreviewSchedule Preview the next fire of a schedule expression without saving it
+// (POST /api/schedules/preview)
+func (_ Unimplemented) PreviewSchedule(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // DeleteSchedule Delete a schedule
 // (DELETE /api/schedules/{name})
 func (_ Unimplemented) DeleteSchedule(w http.ResponseWriter, r *http.Request, name string) {
@@ -5206,9 +8432,27 @@ func (_ Unimplemented) GetSession(w http.ResponseWriter, r *http.Request, sessio
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetAttachmentSubmission Reconcile an attachment message or steering submission
+// (GET /api/sessions/{sessionId}/attachment-submissions/{submissionId})
+func (_ Unimplemented) GetAttachmentSubmission(w http.ResponseWriter, r *http.Request, sessionId SessionId, submissionId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// StageChatAttachment Stage a file for a chat message
+// (POST /api/sessions/{sessionId}/attachments)
+func (_ Unimplemented) StageChatAttachment(w http.ResponseWriter, r *http.Request, sessionId SessionId, params StageChatAttachmentParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DownloadChatAttachment Download a saved chat attachment
+// (GET /api/sessions/{sessionId}/attachments/{attachmentId})
+func (_ Unimplemented) DownloadChatAttachment(w http.ResponseWriter, r *http.Request, sessionId SessionId, attachmentId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // CancelSession Cancel a session's active run
 // (POST /api/sessions/{sessionId}/cancel)
-func (_ Unimplemented) CancelSession(w http.ResponseWriter, r *http.Request, sessionId SessionId) {
+func (_ Unimplemented) CancelSession(w http.ResponseWriter, r *http.Request, sessionId SessionId, params CancelSessionParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -5218,15 +8462,51 @@ func (_ Unimplemented) ContinueSession(w http.ResponseWriter, r *http.Request, s
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetSessionDraft Read the locally saved conversation draft
+// (GET /api/sessions/{sessionId}/draft)
+func (_ Unimplemented) GetSessionDraft(w http.ResponseWriter, r *http.Request, sessionId SessionId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PutSessionDraft Replace a conversation draft if its revision still matches
+// (PUT /api/sessions/{sessionId}/draft)
+func (_ Unimplemented) PutSessionDraft(w http.ResponseWriter, r *http.Request, sessionId SessionId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // StreamSessionEvents Stream the session's Timeline Tree events over SSE
 // (GET /api/sessions/{sessionId}/events)
 func (_ Unimplemented) StreamSessionEvents(w http.ResponseWriter, r *http.Request, sessionId SessionId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetGoalSubmission Read an identified goal admission and its persisted outcome
+// (GET /api/sessions/{sessionId}/goal-submissions/{submissionId})
+func (_ Unimplemented) GetGoalSubmission(w http.ResponseWriter, r *http.Request, sessionId SessionId, submissionId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SubmitSessionGoal Submit or recover one identified goal in an existing research session
+// (PUT /api/sessions/{sessionId}/goal-submissions/{submissionId})
+func (_ Unimplemented) SubmitSessionGoal(w http.ResponseWriter, r *http.Request, sessionId SessionId, submissionId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // LeaveWard Leave the session's ward (clear the binding)
 // (POST /api/sessions/{sessionId}/leave-ward)
 func (_ Unimplemented) LeaveWard(w http.ResponseWriter, r *http.Request, sessionId SessionId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// StartMessageSpeech Read a saved assistant response aloud
+// (POST /api/sessions/{sessionId}/messages/{messageId}/speech)
+func (_ Unimplemented) StartMessageSpeech(w http.ResponseWriter, r *http.Request, sessionId SessionId, messageId Id) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SaveSessionOutput Save a stored result card to its conversation's ward
+// (POST /api/sessions/{sessionId}/outputs/{messageId}/save)
+func (_ Unimplemented) SaveSessionOutput(w http.ResponseWriter, r *http.Request, sessionId SessionId, messageId Id) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -5245,6 +8525,12 @@ func (_ Unimplemented) GetSessionState(w http.ResponseWriter, r *http.Request, s
 // SteerSession Send a message into a session's active run
 // (POST /api/sessions/{sessionId}/steer)
 func (_ Unimplemented) SteerSession(w http.ResponseWriter, r *http.Request, sessionId SessionId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// WithdrawSteering Withdraw an instruction still queued before its model call
+// (DELETE /api/sessions/{sessionId}/steer/{submissionId})
+func (_ Unimplemented) WithdrawSteering(w http.ResponseWriter, r *http.Request, sessionId SessionId, submissionId Id) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -5311,6 +8597,66 @@ func (_ Unimplemented) GetSkill(w http.ResponseWriter, r *http.Request, name Ski
 // UpdateSkill Edit a skill (full replace; rename supported)
 // (PATCH /api/skills/{name})
 func (_ Unimplemented) UpdateSkill(w http.ResponseWriter, r *http.Request, name SkillName) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetSpeechDefault Select the default local speech profile
+// (PUT /api/speech/default)
+func (_ Unimplemented) SetSpeechDefault(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CancelSpeechJob Cancel and release a speech job
+// (DELETE /api/speech/jobs/{jobId})
+func (_ Unimplemented) CancelSpeechJob(w http.ResponseWriter, r *http.Request, jobId string, params CancelSpeechJobParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetSpeechJob Read the current generation state
+// (GET /api/speech/jobs/{jobId})
+func (_ Unimplemented) GetSpeechJob(w http.ResponseWriter, r *http.Request, jobId string, params GetSpeechJobParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetSpeechSegment Read one completed speech audio segment
+// (GET /api/speech/jobs/{jobId}/segments/{segment})
+func (_ Unimplemented) GetSpeechSegment(w http.ResponseWriter, r *http.Request, jobId string, segment int, params GetSpeechSegmentParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PreviewSpeech Generate a fixed local voice sample
+// (POST /api/speech/preview)
+func (_ Unimplemented) PreviewSpeech(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RegisterSpeechProfile Register an operator-provided local model profile
+// (POST /api/speech/profiles)
+func (_ Unimplemented) RegisterSpeechProfile(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetSpeechStatus List local speech profiles and selected default
+// (GET /api/speech/status)
+func (_ Unimplemented) GetSpeechStatus(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListComponentLayouts List reusable layouts and eligible agents
+// (GET /api/ui/components)
+func (_ Unimplemented) ListComponentLayouts(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// MutateComponentLayout Save, publish or retire a reusable layout
+// (POST /api/ui/components)
+func (_ Unimplemented) MutateComponentLayout(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PreviewComponentLayout Compile a draft with sample values locally
+// (POST /api/ui/components/preview)
+func (_ Unimplemented) PreviewComponentLayout(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -5413,6 +8759,739 @@ type ServerInterfaceWrapper struct {
 
 type MiddlewareFunc func(http.Handler) http.Handler
 
+// ListConnectorInventory operation middleware
+func (siw *ServerInterfaceWrapper) ListConnectorInventory(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListConnectorInventory(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetConnectorAppAssociation operation middleware
+func (siw *ServerInterfaceWrapper) GetConnectorAppAssociation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "app_id" -------------
+	var appId ConnectorWorkerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "app_id", chi.URLParam(r, "app_id"), &appId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "app_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetConnectorAppAssociation(w, r, appId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateConnectorConnection operation middleware
+func (siw *ServerInterfaceWrapper) CreateConnectorConnection(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "app_id" -------------
+	var appId ConnectorWorkerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "app_id", chi.URLParam(r, "app_id"), &appId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "app_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateConnectorConnection(w, r, appId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListConnectorVersions operation middleware
+func (siw *ServerInterfaceWrapper) ListConnectorVersions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "app_id" -------------
+	var appId ConnectorWorkerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "app_id", chi.URLParam(r, "app_id"), &appId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "app_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListConnectorVersions(w, r, appId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveInactiveConnectorVersion operation middleware
+func (siw *ServerInterfaceWrapper) RemoveInactiveConnectorVersion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "app_id" -------------
+	var appId ConnectorWorkerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "app_id", chi.URLParam(r, "app_id"), &appId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "app_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "package_revision" -------------
+	var packageRevision string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "package_revision", chi.URLParam(r, "package_revision"), &packageRevision, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "package_revision", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveInactiveConnectorVersion(w, r, appId, packageRevision)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReviewInstalledConnectorVersion operation middleware
+func (siw *ServerInterfaceWrapper) ReviewInstalledConnectorVersion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "app_id" -------------
+	var appId ConnectorWorkerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "app_id", chi.URLParam(r, "app_id"), &appId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "app_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "package_revision" -------------
+	var packageRevision string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "package_revision", chi.URLParam(r, "package_revision"), &packageRevision, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "package_revision", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReviewInstalledConnectorVersion(w, r, appId, packageRevision)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ActivateConnector operation middleware
+func (siw *ServerInterfaceWrapper) ActivateConnector(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "connection_id" -------------
+	var connectionId ConnectorWorkerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "connection_id", chi.URLParam(r, "connection_id"), &connectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "connection_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ActivateConnector(w, r, connectionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetConnectorAssociation operation middleware
+func (siw *ServerInterfaceWrapper) GetConnectorAssociation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "connection_id" -------------
+	var connectionId ConnectorWorkerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "connection_id", chi.URLParam(r, "connection_id"), &connectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "connection_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetConnectorAssociation(w, r, connectionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApplyConnectorAssociation operation middleware
+func (siw *ServerInterfaceWrapper) ApplyConnectorAssociation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "connection_id" -------------
+	var connectionId ConnectorWorkerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "connection_id", chi.URLParam(r, "connection_id"), &connectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "connection_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApplyConnectorAssociation(w, r, connectionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewConnectorAssociation operation middleware
+func (siw *ServerInterfaceWrapper) PreviewConnectorAssociation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "connection_id" -------------
+	var connectionId ConnectorWorkerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "connection_id", chi.URLParam(r, "connection_id"), &connectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "connection_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewConnectorAssociation(w, r, connectionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RetryConnectorStartup operation middleware
+func (siw *ServerInterfaceWrapper) RetryConnectorStartup(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "connection_id" -------------
+	var connectionId ConnectorWorkerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "connection_id", chi.URLParam(r, "connection_id"), &connectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "connection_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RetryConnectorStartup(w, r, connectionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetConnectorStartupPolicy operation middleware
+func (siw *ServerInterfaceWrapper) SetConnectorStartupPolicy(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "connection_id" -------------
+	var connectionId ConnectorWorkerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "connection_id", chi.URLParam(r, "connection_id"), &connectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "connection_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetConnectorStartupPolicy(w, r, connectionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// OpenConnectorDesktopSession operation middleware
+func (siw *ServerInterfaceWrapper) OpenConnectorDesktopSession(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.OpenConnectorDesktopSession(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetConnectorLifecycle operation middleware
+func (siw *ServerInterfaceWrapper) GetConnectorLifecycle(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "operation_id" -------------
+	var operationId ConnectorWorkerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "operation_id", chi.URLParam(r, "operation_id"), &operationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "operation_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetConnectorLifecycle(w, r, operationId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApplyConnectorLifecycle operation middleware
+func (siw *ServerInterfaceWrapper) ApplyConnectorLifecycle(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "operation_id" -------------
+	var operationId ConnectorWorkerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "operation_id", chi.URLParam(r, "operation_id"), &operationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "operation_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApplyConnectorLifecycle(w, r, operationId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SettleConnectorLifecycleOutcome operation middleware
+func (siw *ServerInterfaceWrapper) SettleConnectorLifecycleOutcome(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "operation_id" -------------
+	var operationId ConnectorWorkerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "operation_id", chi.URLParam(r, "operation_id"), &operationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "operation_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "job_id" -------------
+	var jobId ConnectorWorkerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "job_id", chi.URLParam(r, "job_id"), &jobId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "job_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SettleConnectorLifecycleOutcome(w, r, operationId, jobId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewConnectorLifecycle operation middleware
+func (siw *ServerInterfaceWrapper) PreviewConnectorLifecycle(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewConnectorLifecycle(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetConnectorMobileApproval operation middleware
+func (siw *ServerInterfaceWrapper) GetConnectorMobileApproval(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetConnectorMobileApproval(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DecideConnectorMobileApproval operation middleware
+func (siw *ServerInterfaceWrapper) DecideConnectorMobileApproval(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DecideConnectorMobileApproval(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReviewConnectorPackage operation middleware
+func (siw *ServerInterfaceWrapper) ReviewConnectorPackage(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReviewConnectorPackage(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReviewConnectorArchive operation middleware
+func (siw *ServerInterfaceWrapper) ReviewConnectorArchive(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReviewConnectorArchive(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// InstallConnectorPackage operation middleware
+func (siw *ServerInterfaceWrapper) InstallConnectorPackage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "review_id" -------------
+	var reviewId ConnectorWorkerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "review_id", chi.URLParam(r, "review_id"), &reviewId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "review_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.InstallConnectorPackage(w, r, reviewId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CompleteConnectorOAuth operation middleware
+func (siw *ServerInterfaceWrapper) CompleteConnectorOAuth(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "setup_id" -------------
+	var setupId ConnectorWorkerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "setup_id", chi.URLParam(r, "setup_id"), &setupId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "setup_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CompleteConnectorOAuth(w, r, setupId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RefreshConnectorOAuth operation middleware
+func (siw *ServerInterfaceWrapper) RefreshConnectorOAuth(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "setup_id" -------------
+	var setupId ConnectorWorkerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "setup_id", chi.URLParam(r, "setup_id"), &setupId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "setup_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RefreshConnectorOAuth(w, r, setupId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevokeConnectorOAuth operation middleware
+func (siw *ServerInterfaceWrapper) RevokeConnectorOAuth(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "setup_id" -------------
+	var setupId ConnectorWorkerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "setup_id", chi.URLParam(r, "setup_id"), &setupId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "setup_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevokeConnectorOAuth(w, r, setupId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartConnectorOAuth operation middleware
+func (siw *ServerInterfaceWrapper) StartConnectorOAuth(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "setup_id" -------------
+	var setupId ConnectorWorkerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "setup_id", chi.URLParam(r, "setup_id"), &setupId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "setup_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartConnectorOAuth(w, r, setupId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetConnectorSetup operation middleware
+func (siw *ServerInterfaceWrapper) GetConnectorSetup(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "scope" -------------
+	var scope ConnectorWorkerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "scope", chi.URLParam(r, "scope"), &scope, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scope", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "setup_id" -------------
+	var setupId ConnectorWorkerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "setup_id", chi.URLParam(r, "setup_id"), &setupId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "setup_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetConnectorSetup(w, r, scope, setupId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutConnectorSetup operation middleware
+func (siw *ServerInterfaceWrapper) PutConnectorSetup(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "scope" -------------
+	var scope ConnectorWorkerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "scope", chi.URLParam(r, "scope"), &scope, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scope", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "setup_id" -------------
+	var setupId ConnectorWorkerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "setup_id", chi.URLParam(r, "setup_id"), &setupId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "setup_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutConnectorSetup(w, r, scope, setupId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutConnectorSetupSecret operation middleware
+func (siw *ServerInterfaceWrapper) PutConnectorSetupSecret(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "scope" -------------
+	var scope ConnectorWorkerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "scope", chi.URLParam(r, "scope"), &scope, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scope", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "setup_id" -------------
+	var setupId ConnectorWorkerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "setup_id", chi.URLParam(r, "setup_id"), &setupId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "setup_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "field" -------------
+	var field ConnectorWorkerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "field", chi.URLParam(r, "field"), &field, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "field", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutConnectorSetupSecret(w, r, scope, setupId, field)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ShutdownDaemon operation middleware
 func (siw *ServerInterfaceWrapper) ShutdownDaemon(w http.ResponseWriter, r *http.Request) {
 
@@ -5460,6 +9539,20 @@ func (siw *ServerInterfaceWrapper) DraftAgentInstructions(w http.ResponseWriter,
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DraftAgentInstructions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewAgentPrompt operation middleware
+func (siw *ServerInterfaceWrapper) PreviewAgentPrompt(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewAgentPrompt(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5566,6 +9659,616 @@ func (siw *ServerInterfaceWrapper) UpdateAgent(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateAgent(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListArtifacts operation middleware
+func (siw *ServerInterfaceWrapper) ListArtifacts(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListArtifactsParams
+
+	// ------------- Optional query parameter "session_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "session_id", r.URL.Query(), &params.SessionId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "session_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "session_id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListArtifacts(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CloseArtifactInteractive operation middleware
+func (siw *ServerInterfaceWrapper) CloseArtifactInteractive(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "interactiveId" -------------
+	var interactiveId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "interactiveId", chi.URLParam(r, "interactiveId"), &interactiveId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "interactiveId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CloseArtifactInteractiveParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-Artifact-Token" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Artifact-Token")]; found {
+		var XArtifactToken string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Artifact-Token", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Artifact-Token", valueList[0], &XArtifactToken, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Artifact-Token", Err: err})
+			return
+		}
+
+		params.XArtifactToken = XArtifactToken
+
+	} else {
+		err := fmt.Errorf("Header parameter X-Artifact-Token is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Artifact-Token", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CloseArtifactInteractive(w, r, interactiveId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetArtifactInteractiveFrame operation middleware
+func (siw *ServerInterfaceWrapper) GetArtifactInteractiveFrame(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "interactiveId" -------------
+	var interactiveId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "interactiveId", chi.URLParam(r, "interactiveId"), &interactiveId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "interactiveId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetArtifactInteractiveFrameParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-Artifact-Token" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Artifact-Token")]; found {
+		var XArtifactToken string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Artifact-Token", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Artifact-Token", valueList[0], &XArtifactToken, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Artifact-Token", Err: err})
+			return
+		}
+
+		params.XArtifactToken = XArtifactToken
+
+	} else {
+		err := fmt.Errorf("Header parameter X-Artifact-Token is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Artifact-Token", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetArtifactInteractiveFrame(w, r, interactiveId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// InputArtifactInteractive operation middleware
+func (siw *ServerInterfaceWrapper) InputArtifactInteractive(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "interactiveId" -------------
+	var interactiveId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "interactiveId", chi.URLParam(r, "interactiveId"), &interactiveId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "interactiveId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params InputArtifactInteractiveParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-Artifact-Token" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Artifact-Token")]; found {
+		var XArtifactToken string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Artifact-Token", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Artifact-Token", valueList[0], &XArtifactToken, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Artifact-Token", Err: err})
+			return
+		}
+
+		params.XArtifactToken = XArtifactToken
+
+	} else {
+		err := fmt.Errorf("Header parameter X-Artifact-Token is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Artifact-Token", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.InputArtifactInteractive(w, r, interactiveId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetArtifactSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetArtifactSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetArtifactSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutArtifactSettings operation middleware
+func (siw *ServerInterfaceWrapper) PutArtifactSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutArtifactSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteArtifact operation middleware
+func (siw *ServerInterfaceWrapper) DeleteArtifact(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "artifactId" -------------
+	var artifactId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "artifactId", chi.URLParam(r, "artifactId"), &artifactId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "artifactId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteArtifact(w, r, artifactId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetArtifact operation middleware
+func (siw *ServerInterfaceWrapper) GetArtifact(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "artifactId" -------------
+	var artifactId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "artifactId", chi.URLParam(r, "artifactId"), &artifactId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "artifactId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetArtifact(w, r, artifactId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCurrentArtifactContent operation middleware
+func (siw *ServerInterfaceWrapper) GetCurrentArtifactContent(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "artifactId" -------------
+	var artifactId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "artifactId", chi.URLParam(r, "artifactId"), &artifactId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "artifactId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCurrentArtifactContent(w, r, artifactId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// HeadCurrentArtifactContent operation middleware
+func (siw *ServerInterfaceWrapper) HeadCurrentArtifactContent(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "artifactId" -------------
+	var artifactId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "artifactId", chi.URLParam(r, "artifactId"), &artifactId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "artifactId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.HeadCurrentArtifactContent(w, r, artifactId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetArtifactPublication operation middleware
+func (siw *ServerInterfaceWrapper) SetArtifactPublication(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "artifactId" -------------
+	var artifactId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "artifactId", chi.URLParam(r, "artifactId"), &artifactId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "artifactId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetArtifactPublication(w, r, artifactId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetArtifactContent operation middleware
+func (siw *ServerInterfaceWrapper) GetArtifactContent(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "artifactId" -------------
+	var artifactId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "artifactId", chi.URLParam(r, "artifactId"), &artifactId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "artifactId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "revisionId" -------------
+	var revisionId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "revisionId", chi.URLParam(r, "revisionId"), &revisionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "revisionId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetArtifactContentParams
+
+	// ------------- Optional query parameter "preview" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "preview", r.URL.Query(), &params.Preview, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "preview"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "preview", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetArtifactContent(w, r, artifactId, revisionId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// HeadArtifactContent operation middleware
+func (siw *ServerInterfaceWrapper) HeadArtifactContent(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "artifactId" -------------
+	var artifactId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "artifactId", chi.URLParam(r, "artifactId"), &artifactId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "artifactId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "revisionId" -------------
+	var revisionId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "revisionId", chi.URLParam(r, "revisionId"), &revisionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "revisionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.HeadArtifactContent(w, r, artifactId, revisionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartArtifactInteractive operation middleware
+func (siw *ServerInterfaceWrapper) StartArtifactInteractive(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "artifactId" -------------
+	var artifactId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "artifactId", chi.URLParam(r, "artifactId"), &artifactId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "artifactId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "revisionId" -------------
+	var revisionId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "revisionId", chi.URLParam(r, "revisionId"), &revisionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "revisionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartArtifactInteractive(w, r, artifactId, revisionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetArtifactOfficePreview operation middleware
+func (siw *ServerInterfaceWrapper) GetArtifactOfficePreview(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "artifactId" -------------
+	var artifactId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "artifactId", chi.URLParam(r, "artifactId"), &artifactId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "artifactId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "revisionId" -------------
+	var revisionId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "revisionId", chi.URLParam(r, "revisionId"), &revisionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "revisionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetArtifactOfficePreview(w, r, artifactId, revisionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListArtifactShares operation middleware
+func (siw *ServerInterfaceWrapper) ListArtifactShares(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "artifactId" -------------
+	var artifactId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "artifactId", chi.URLParam(r, "artifactId"), &artifactId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "artifactId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListArtifactShares(w, r, artifactId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateArtifactShare operation middleware
+func (siw *ServerInterfaceWrapper) CreateArtifactShare(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "artifactId" -------------
+	var artifactId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "artifactId", chi.URLParam(r, "artifactId"), &artifactId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "artifactId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateArtifactShare(w, r, artifactId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevokeArtifactShare operation middleware
+func (siw *ServerInterfaceWrapper) RevokeArtifactShare(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "artifactId" -------------
+	var artifactId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "artifactId", chi.URLParam(r, "artifactId"), &artifactId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "artifactId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "shareId" -------------
+	var shareId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "shareId", chi.URLParam(r, "shareId"), &shareId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "shareId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevokeArtifactShare(w, r, artifactId, shareId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetChatAttachmentLimits operation middleware
+func (siw *ServerInterfaceWrapper) GetChatAttachmentLimits(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetChatAttachmentLimits(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5699,6 +10402,109 @@ func (siw *ServerInterfaceWrapper) StreamChatMessage(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.StreamChatMessage(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSurfaceImage operation middleware
+func (siw *ServerInterfaceWrapper) GetSurfaceImage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "messageId" -------------
+	var messageId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "messageId", chi.URLParam(r, "messageId"), &messageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "messageId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "blockId" -------------
+	var blockId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "blockId", chi.URLParam(r, "blockId"), &blockId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "blockId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSurfaceImage(w, r, messageId, blockId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListConnectorSummaries operation middleware
+func (siw *ServerInterfaceWrapper) ListConnectorSummaries(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListConnectorSummaries(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetConnectorMobileAccess operation middleware
+func (siw *ServerInterfaceWrapper) GetConnectorMobileAccess(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetConnectorMobileAccess(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RequestConnectorMobileAccess operation middleware
+func (siw *ServerInterfaceWrapper) RequestConnectorMobileAccess(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RequestConnectorMobileAccess(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ActivateConnectorFromMobile operation middleware
+func (siw *ServerInterfaceWrapper) ActivateConnectorFromMobile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "connection_id" -------------
+	var connectionId ConnectorWorkerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "connection_id", chi.URLParam(r, "connection_id"), &connectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "connection_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ActivateConnectorFromMobile(w, r, connectionId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -6501,6 +11307,20 @@ func (siw *ServerInterfaceWrapper) CreateSchedule(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// PreviewSchedule operation middleware
+func (siw *ServerInterfaceWrapper) PreviewSchedule(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewSchedule(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteSchedule operation middleware
 func (siw *ServerInterfaceWrapper) DeleteSchedule(w http.ResponseWriter, r *http.Request) {
 
@@ -6691,6 +11511,118 @@ func (siw *ServerInterfaceWrapper) GetSession(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// GetAttachmentSubmission operation middleware
+func (siw *ServerInterfaceWrapper) GetAttachmentSubmission(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "sessionId" -------------
+	var sessionId SessionId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sessionId", chi.URLParam(r, "sessionId"), &sessionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sessionId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "submissionId" -------------
+	var submissionId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "submissionId", chi.URLParam(r, "submissionId"), &submissionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "submissionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAttachmentSubmission(w, r, sessionId, submissionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StageChatAttachment operation middleware
+func (siw *ServerInterfaceWrapper) StageChatAttachment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "sessionId" -------------
+	var sessionId SessionId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sessionId", chi.URLParam(r, "sessionId"), &sessionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sessionId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params StageChatAttachmentParams
+
+	// ------------- Required query parameter "name" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "name", r.URL.Query(), &params.Name, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "name"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StageChatAttachment(w, r, sessionId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DownloadChatAttachment operation middleware
+func (siw *ServerInterfaceWrapper) DownloadChatAttachment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "sessionId" -------------
+	var sessionId SessionId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sessionId", chi.URLParam(r, "sessionId"), &sessionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sessionId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "attachmentId" -------------
+	var attachmentId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "attachmentId", chi.URLParam(r, "attachmentId"), &attachmentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "attachmentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DownloadChatAttachment(w, r, sessionId, attachmentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CancelSession operation middleware
 func (siw *ServerInterfaceWrapper) CancelSession(w http.ResponseWriter, r *http.Request) {
 
@@ -6706,8 +11638,24 @@ func (siw *ServerInterfaceWrapper) CancelSession(w http.ResponseWriter, r *http.
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CancelSessionParams
+
+	// ------------- Optional query parameter "run_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "run_id", r.URL.Query(), &params.RunId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "run_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "run_id", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CancelSession(w, r, sessionId)
+		siw.Handler.CancelSession(w, r, sessionId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -6743,6 +11691,58 @@ func (siw *ServerInterfaceWrapper) ContinueSession(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// GetSessionDraft operation middleware
+func (siw *ServerInterfaceWrapper) GetSessionDraft(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "sessionId" -------------
+	var sessionId SessionId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sessionId", chi.URLParam(r, "sessionId"), &sessionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sessionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSessionDraft(w, r, sessionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutSessionDraft operation middleware
+func (siw *ServerInterfaceWrapper) PutSessionDraft(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "sessionId" -------------
+	var sessionId SessionId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sessionId", chi.URLParam(r, "sessionId"), &sessionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sessionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutSessionDraft(w, r, sessionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // StreamSessionEvents operation middleware
 func (siw *ServerInterfaceWrapper) StreamSessionEvents(w http.ResponseWriter, r *http.Request) {
 
@@ -6769,6 +11769,76 @@ func (siw *ServerInterfaceWrapper) StreamSessionEvents(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// GetGoalSubmission operation middleware
+func (siw *ServerInterfaceWrapper) GetGoalSubmission(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "sessionId" -------------
+	var sessionId SessionId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sessionId", chi.URLParam(r, "sessionId"), &sessionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sessionId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "submissionId" -------------
+	var submissionId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "submissionId", chi.URLParam(r, "submissionId"), &submissionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "submissionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetGoalSubmission(w, r, sessionId, submissionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SubmitSessionGoal operation middleware
+func (siw *ServerInterfaceWrapper) SubmitSessionGoal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "sessionId" -------------
+	var sessionId SessionId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sessionId", chi.URLParam(r, "sessionId"), &sessionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sessionId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "submissionId" -------------
+	var submissionId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "submissionId", chi.URLParam(r, "submissionId"), &submissionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "submissionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SubmitSessionGoal(w, r, sessionId, submissionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // LeaveWard operation middleware
 func (siw *ServerInterfaceWrapper) LeaveWard(w http.ResponseWriter, r *http.Request) {
 
@@ -6786,6 +11856,76 @@ func (siw *ServerInterfaceWrapper) LeaveWard(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.LeaveWard(w, r, sessionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartMessageSpeech operation middleware
+func (siw *ServerInterfaceWrapper) StartMessageSpeech(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "sessionId" -------------
+	var sessionId SessionId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sessionId", chi.URLParam(r, "sessionId"), &sessionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sessionId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "messageId" -------------
+	var messageId Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "messageId", chi.URLParam(r, "messageId"), &messageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "messageId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartMessageSpeech(w, r, sessionId, messageId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SaveSessionOutput operation middleware
+func (siw *ServerInterfaceWrapper) SaveSessionOutput(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "sessionId" -------------
+	var sessionId SessionId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sessionId", chi.URLParam(r, "sessionId"), &sessionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sessionId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "messageId" -------------
+	var messageId Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "messageId", chi.URLParam(r, "messageId"), &messageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "messageId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SaveSessionOutput(w, r, sessionId, messageId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -6864,6 +12004,41 @@ func (siw *ServerInterfaceWrapper) SteerSession(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SteerSession(w, r, sessionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// WithdrawSteering operation middleware
+func (siw *ServerInterfaceWrapper) WithdrawSteering(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "sessionId" -------------
+	var sessionId SessionId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sessionId", chi.URLParam(r, "sessionId"), &sessionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sessionId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "submissionId" -------------
+	var submissionId Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "submissionId", chi.URLParam(r, "submissionId"), &submissionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "submissionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.WithdrawSteering(w, r, sessionId, submissionId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7085,6 +12260,275 @@ func (siw *ServerInterfaceWrapper) UpdateSkill(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateSkill(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetSpeechDefault operation middleware
+func (siw *ServerInterfaceWrapper) SetSpeechDefault(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetSpeechDefault(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CancelSpeechJob operation middleware
+func (siw *ServerInterfaceWrapper) CancelSpeechJob(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "jobId" -------------
+	var jobId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "jobId", chi.URLParam(r, "jobId"), &jobId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "jobId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CancelSpeechJobParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-Speech-Token" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Speech-Token")]; found {
+		var XSpeechToken string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Speech-Token", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Speech-Token", valueList[0], &XSpeechToken, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Speech-Token", Err: err})
+			return
+		}
+
+		params.XSpeechToken = XSpeechToken
+
+	} else {
+		err := fmt.Errorf("Header parameter X-Speech-Token is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Speech-Token", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelSpeechJob(w, r, jobId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSpeechJob operation middleware
+func (siw *ServerInterfaceWrapper) GetSpeechJob(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "jobId" -------------
+	var jobId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "jobId", chi.URLParam(r, "jobId"), &jobId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "jobId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetSpeechJobParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-Speech-Token" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Speech-Token")]; found {
+		var XSpeechToken string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Speech-Token", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Speech-Token", valueList[0], &XSpeechToken, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Speech-Token", Err: err})
+			return
+		}
+
+		params.XSpeechToken = XSpeechToken
+
+	} else {
+		err := fmt.Errorf("Header parameter X-Speech-Token is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Speech-Token", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSpeechJob(w, r, jobId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSpeechSegment operation middleware
+func (siw *ServerInterfaceWrapper) GetSpeechSegment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "jobId" -------------
+	var jobId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "jobId", chi.URLParam(r, "jobId"), &jobId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "jobId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "segment" -------------
+	var segment int
+
+	err = runtime.BindStyledParameterWithOptions("simple", "segment", chi.URLParam(r, "segment"), &segment, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "segment", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetSpeechSegmentParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-Speech-Token" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Speech-Token")]; found {
+		var XSpeechToken string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Speech-Token", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Speech-Token", valueList[0], &XSpeechToken, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Speech-Token", Err: err})
+			return
+		}
+
+		params.XSpeechToken = XSpeechToken
+
+	} else {
+		err := fmt.Errorf("Header parameter X-Speech-Token is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Speech-Token", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSpeechSegment(w, r, jobId, segment, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewSpeech operation middleware
+func (siw *ServerInterfaceWrapper) PreviewSpeech(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewSpeech(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RegisterSpeechProfile operation middleware
+func (siw *ServerInterfaceWrapper) RegisterSpeechProfile(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RegisterSpeechProfile(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSpeechStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetSpeechStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSpeechStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListComponentLayouts operation middleware
+func (siw *ServerInterfaceWrapper) ListComponentLayouts(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListComponentLayouts(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MutateComponentLayout operation middleware
+func (siw *ServerInterfaceWrapper) MutateComponentLayout(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MutateComponentLayout(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewComponentLayout operation middleware
+func (siw *ServerInterfaceWrapper) PreviewComponentLayout(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewComponentLayout(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7493,6 +12937,105 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/api/knowledge/relationships/{id}", wrapper.GetKnowledgeRelationship)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/admin/connectors/lifecycle/preview", wrapper.PreviewConnectorLifecycle)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/admin/connectors/lifecycle/operations/{operation_id}", wrapper.GetConnectorLifecycle)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/admin/connectors/lifecycle/operations/{operation_id}", wrapper.ApplyConnectorLifecycle)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/admin/connectors/lifecycle/operations/{operation_id}/outcomes/{job_id}", wrapper.SettleConnectorLifecycleOutcome)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/connectors", wrapper.ListConnectorSummaries)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/connectors/mobile-access", wrapper.GetConnectorMobileAccess)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/connectors/mobile-access", wrapper.RequestConnectorMobileAccess)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/connectors/mobile-access/{connection_id}/activate", wrapper.ActivateConnectorFromMobile)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/admin/connectors/mobile-access", wrapper.GetConnectorMobileApproval)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/admin/connectors/mobile-access", wrapper.DecideConnectorMobileApproval)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/admin/connectors", wrapper.ListConnectorInventory)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/admin/connectors/desktop-session", wrapper.OpenConnectorDesktopSession)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/admin/connectors/packages/review", wrapper.ReviewConnectorPackage)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/admin/connectors/packages/review-zip", wrapper.ReviewConnectorArchive)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/admin/connectors/packages/{review_id}", wrapper.InstallConnectorPackage)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/admin/connectors/connections/{connection_id}/activate", wrapper.ActivateConnector)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/admin/connectors/connections/{connection_id}/startup-policy", wrapper.SetConnectorStartupPolicy)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/admin/connectors/connections/{connection_id}/retry", wrapper.RetryConnectorStartup)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/admin/connectors/apps/{app_id}/versions", wrapper.ListConnectorVersions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/admin/connectors/apps/{app_id}/versions/{package_revision}/review", wrapper.ReviewInstalledConnectorVersion)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/admin/connectors/apps/{app_id}/versions/{package_revision}/remove", wrapper.RemoveInactiveConnectorVersion)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/admin/connectors/apps/{app_id}/association", wrapper.GetConnectorAppAssociation)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/admin/connectors/apps/{app_id}/association", wrapper.CreateConnectorConnection)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/admin/connectors/connections/{connection_id}/association", wrapper.GetConnectorAssociation)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/admin/connectors/connections/{connection_id}/association", wrapper.ApplyConnectorAssociation)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/admin/connectors/connections/{connection_id}/association/preview", wrapper.PreviewConnectorAssociation)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/admin/connectors/setup/{scope}/{setup_id}", wrapper.GetConnectorSetup)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/admin/connectors/setup/{scope}/{setup_id}", wrapper.PutConnectorSetup)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/admin/connectors/setup/{scope}/{setup_id}/secrets/{field}", wrapper.PutConnectorSetupSecret)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/admin/connectors/setup/connection/{setup_id}/oauth/start", wrapper.StartConnectorOAuth)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/admin/connectors/setup/connection/{setup_id}/oauth/complete", wrapper.CompleteConnectorOAuth)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/admin/connectors/setup/connection/{setup_id}/oauth/refresh", wrapper.RefreshConnectorOAuth)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/admin/connectors/setup/connection/{setup_id}/oauth/revoke", wrapper.RevokeConnectorOAuth)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/admin/shutdown", wrapper.ShutdownDaemon)
 	})
 	r.Group(func(r chi.Router) {
@@ -7523,6 +13066,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/schedules", wrapper.CreateSchedule)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/schedules/preview", wrapper.PreviewSchedule)
+	})
+	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/api/schedules/{name}", wrapper.DeleteSchedule)
 	})
 	r.Group(func(r chi.Router) {
@@ -7530,6 +13076,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/api/schedules/{name}", wrapper.UpdateSchedule)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/ui/components", wrapper.ListComponentLayouts)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/ui/components", wrapper.MutateComponentLayout)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/ui/components/preview", wrapper.PreviewComponentLayout)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/agents", wrapper.ListAgents)
@@ -7545,6 +13100,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/agents/draft", wrapper.DraftAgentInstructions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/agents/prompt/preview", wrapper.PreviewAgentPrompt)
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/api/agents/{name}", wrapper.DeleteAgent)
@@ -7625,6 +13183,21 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/providers/{name}/models/refresh", wrapper.RefreshProviderModels)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/chat/surface-images/{messageId}/{blockId}", wrapper.GetSurfaceImage)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/chat/attachment-limits", wrapper.GetChatAttachmentLimits)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/sessions/{sessionId}/attachments", wrapper.StageChatAttachment)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/sessions/{sessionId}/attachments/{attachmentId}", wrapper.DownloadChatAttachment)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/sessions/{sessionId}/attachment-submissions/{submissionId}", wrapper.GetAttachmentSubmission)
+	})
+	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/api/chat/messages", wrapper.ClearChat)
 	})
 	r.Group(func(r chi.Router) {
@@ -7644,6 +13217,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/goals", wrapper.CreateGoal)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/sessions/{sessionId}/goal-submissions/{submissionId}", wrapper.GetGoalSubmission)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/sessions/{sessionId}/goal-submissions/{submissionId}", wrapper.SubmitSessionGoal)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/sessions", wrapper.ListSessions)
@@ -7671,6 +13250,96 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/sessions/{sessionId}/synthesis-retries", wrapper.RetrySynthesis)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/sessions/{sessionId}/draft", wrapper.GetSessionDraft)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/sessions/{sessionId}/draft", wrapper.PutSessionDraft)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/sessions/{sessionId}/steer/{submissionId}", wrapper.WithdrawSteering)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/artifacts/settings", wrapper.GetArtifactSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/artifacts/settings", wrapper.PutArtifactSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/artifacts", wrapper.ListArtifacts)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/artifacts/{artifactId}", wrapper.DeleteArtifact)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/artifacts/{artifactId}", wrapper.GetArtifact)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/artifacts/{artifactId}/publication", wrapper.SetArtifactPublication)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/artifacts/{artifactId}/content", wrapper.GetCurrentArtifactContent)
+	})
+	r.Group(func(r chi.Router) {
+		r.Head(options.BaseURL+"/api/artifacts/{artifactId}/content", wrapper.HeadCurrentArtifactContent)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/artifacts/{artifactId}/revisions/{revisionId}/content", wrapper.GetArtifactContent)
+	})
+	r.Group(func(r chi.Router) {
+		r.Head(options.BaseURL+"/api/artifacts/{artifactId}/revisions/{revisionId}/content", wrapper.HeadArtifactContent)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/artifacts/{artifactId}/revisions/{revisionId}/preview", wrapper.GetArtifactOfficePreview)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/artifacts/{artifactId}/revisions/{revisionId}/interactive", wrapper.StartArtifactInteractive)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/artifacts/interactive/{interactiveId}", wrapper.CloseArtifactInteractive)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/artifacts/interactive/{interactiveId}", wrapper.GetArtifactInteractiveFrame)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/artifacts/interactive/{interactiveId}/input", wrapper.InputArtifactInteractive)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/artifacts/{artifactId}/shares", wrapper.ListArtifactShares)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/artifacts/{artifactId}/shares", wrapper.CreateArtifactShare)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/artifacts/{artifactId}/shares/{shareId}", wrapper.RevokeArtifactShare)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/speech/status", wrapper.GetSpeechStatus)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/speech/profiles", wrapper.RegisterSpeechProfile)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/speech/default", wrapper.SetSpeechDefault)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/speech/preview", wrapper.PreviewSpeech)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/sessions/{sessionId}/messages/{messageId}/speech", wrapper.StartMessageSpeech)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/speech/jobs/{jobId}", wrapper.CancelSpeechJob)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/speech/jobs/{jobId}", wrapper.GetSpeechJob)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/speech/jobs/{jobId}/segments/{segment}", wrapper.GetSpeechSegment)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/sessions/{sessionId}/outputs/{messageId}/save", wrapper.SaveSessionOutput)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/sessions/{sessionId}/resume", wrapper.ResumeSession)

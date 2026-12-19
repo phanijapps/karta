@@ -64,12 +64,19 @@ func TestJunkIsClearedBeforeTheBound(t *testing.T) {
 	// the tool-free requests of the bound clear too: none here (the run answered inside the budget)
 	// the Timeline carries the event, with the structured payload
 	var ev *store.Event
+	estimates := 0
 	rows, _ := h.st.Replay("s-"+t.Name(), 0, 200)
 	events, _ := h.st.Events("s-"+t.Name(), "", 200)
 	for i := range events {
+		if events[i].Kind == string(domain.EventAgentStep) && strings.Contains(events[i].Payload, "engine: thinking · context") && strings.Contains(events[i].Payload, "budget 6000 · model fake/") {
+			estimates++
+		}
 		if events[i].Kind == string(domain.EventCompactionTriggered) {
 			ev = &events[i]
 		}
+	}
+	if estimates != len(reqs) {
+		t.Fatalf("context estimates: %d for %d calls", estimates, len(reqs))
 	}
 	if ev == nil || !strings.Contains(ev.Payload, `"strategy":"clear"`) {
 		t.Fatalf("no clearing event on the Timeline: %+v", ev)

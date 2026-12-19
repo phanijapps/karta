@@ -18,6 +18,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"gopkg.in/yaml.v3"
 )
@@ -28,11 +30,12 @@ var (
 	leftModes       = set("expanded", "rail", "hidden")
 	leftLastShown   = set("expanded", "rail")
 	rightModes      = set("docked", "closed")
-	rightTabs       = set("work", "context")
+	rightTabs       = set("work", "context", "outputs")
+	sessionID       = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
 	schemes         = set("system", "light", "dark")
 	fontSizes       = set("small", "default", "large", "extra-large")
 	leftWidthRange  = [2]int{200, 480}
-	rightWidthRange = [2]int{280, 560}
+	rightWidthRange = [2]int{255, 560}
 	themeSlug       = regexp.MustCompile(`^[a-z][a-z0-9-]{0,40}$`)
 )
 
@@ -46,12 +49,14 @@ func set(values ...string) map[string]bool {
 
 // Layout mirrors UiPreferences.layout (nil = absent = the shell's default).
 type Layout struct {
-	LeftMode      *string `yaml:"left_mode,omitempty" json:"left_mode,omitempty"`
-	LeftWidth     *int    `yaml:"left_width,omitempty" json:"left_width,omitempty"`
-	LeftLastShown *string `yaml:"left_last_shown,omitempty" json:"left_last_shown,omitempty"`
-	RightMode     *string `yaml:"right_mode,omitempty" json:"right_mode,omitempty"`
-	RightWidth    *int    `yaml:"right_width,omitempty" json:"right_width,omitempty"`
-	RightTab      *string `yaml:"right_tab,omitempty" json:"right_tab,omitempty"`
+	LeftMode         *string   `yaml:"left_mode,omitempty" json:"left_mode,omitempty"`
+	LeftWidth        *int      `yaml:"left_width,omitempty" json:"left_width,omitempty"`
+	LeftLastShown    *string   `yaml:"left_last_shown,omitempty" json:"left_last_shown,omitempty"`
+	RightMode        *string   `yaml:"right_mode,omitempty" json:"right_mode,omitempty"`
+	RightWidth       *int      `yaml:"right_width,omitempty" json:"right_width,omitempty"`
+	RightTab         *string   `yaml:"right_tab,omitempty" json:"right_tab,omitempty"`
+	PinnedSessions   *[]string `yaml:"pinned_sessions,omitempty" json:"pinned_sessions,omitempty"`
+	RecentChatModels *[]string `yaml:"recent_chat_models,omitempty" json:"recent_chat_models,omitempty"`
 }
 
 // Appearance mirrors UiPreferences.appearance.
@@ -196,7 +201,32 @@ func Validate(p Preferences, w Write) error {
 			return fmt.Errorf("layout.right_width: %d is outside %d–%d", *l.RightWidth, rightWidthRange[0], rightWidthRange[1])
 		}
 		if l.RightTab != nil && !rightTabs[*l.RightTab] {
-			return fmt.Errorf("layout.right_tab: %q is not one of work, context", *l.RightTab)
+			return fmt.Errorf("layout.right_tab: %q is not one of work, context, outputs", *l.RightTab)
+		}
+		if l.RecentChatModels != nil {
+			if len(*l.RecentChatModels) > 4 {
+				return fmt.Errorf("layout.recent_chat_models: at most 4 models")
+			}
+			seen := make(map[string]bool)
+			for _, model := range *l.RecentChatModels {
+				provider, id, ok := strings.Cut(model, "/")
+				if !ok || !sessionID.MatchString(provider) || id == "" || utf8.RuneCountInString(id) > 256 || utf8.RuneCountInString(model) > 385 || strings.TrimSpace(model) != model || strings.IndexFunc(model, unicode.IsControl) >= 0 || seen[model] {
+					return fmt.Errorf("layout.recent_chat_models: invalid or duplicate model")
+				}
+				seen[model] = true
+			}
+		}
+		if l.PinnedSessions != nil {
+			if len(*l.PinnedSessions) > 100 {
+				return fmt.Errorf("layout.pinned_sessions: at most 100 pins")
+			}
+			seen := make(map[string]bool)
+			for _, id := range *l.PinnedSessions {
+				if !sessionID.MatchString(id) || seen[id] {
+					return fmt.Errorf("layout.pinned_sessions: invalid or duplicate session ID")
+				}
+				seen[id] = true
+			}
 		}
 	}
 	if p.Appearance != nil {

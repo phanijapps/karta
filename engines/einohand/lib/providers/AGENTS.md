@@ -98,3 +98,7 @@ code.
   cancellation and explicit limits; discovery retains its separate short limit.
 - Unit tests run against in-memory fakes (`fakeSecrets`) and in-process
   `httptest` servers — zero live keyring/network in `go test`.
+
+Boot also uses the platform keyring adapter for connector setup, under a namespace distinct from model-provider credentials.
+
+Chat picker eligibility is a read-only presentation fact from endpoint-bound discovery and bound catalog modalities. Known specialist families and routing-only entries are excluded; missing evidence remains unknown. No routing rule changes.

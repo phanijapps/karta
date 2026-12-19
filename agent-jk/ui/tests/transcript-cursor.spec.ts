@@ -71,7 +71,7 @@ test('quick chat: the reconcile after a send does not duplicate a turn when the 
 
   // A send: the exchange lands, then the reconcile syncs from the cursor —
   // and the server answers with everything it has.
-  const box = page.getByRole('textbox', { name: 'Message Karta' });
+  const box = page.getByRole('textbox', { name: 'Message Botworks' });
   await box.fill('and the margins?');
   await box.press('Enter');
   await expect(page.getByText('Thin, and thinning.')).toHaveCount(1, { timeout: 10000 }); // the reply landed

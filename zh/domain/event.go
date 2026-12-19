@@ -22,7 +22,10 @@ type TimelineEventKind string
 // The Timeline event-kind vocabulary — every kind the harness emits.
 const (
 	EventAgentStep           TimelineEventKind = "agent_step"
+	EventSurfacePublished    TimelineEventKind = "surface_published"
+	EventArtifactPublished   TimelineEventKind = "artifact_published"
 	EventAlayaToolInvoked    TimelineEventKind = "alaya_tool_invoked"
+	EventMemoryRecallContext TimelineEventKind = "memory_recall_context"
 	EventAnalysisCompleted   TimelineEventKind = "analysis_completed" // the intent analysis landed; the store names it (entered with 05)
 	EventSession             TimelineEventKind = "session"
 	EventDelegation          TimelineEventKind = "delegation"
@@ -71,7 +74,10 @@ type TimelineEvent struct {
 	Kind        TimelineEventKind `json:"kind"`
 	Timestamp   time.Time         `json:"timestamp"`
 	// Text is the human-readable description of the step.
-	Text string `json:"text,omitempty"`
+	Text             string               `json:"text,omitempty"`
+	Artifact         *ArtifactReceipt     `json:"artifact,omitempty"`
+	SurfaceMessageID string               `json:"surface_message_id,omitempty"`
+	MemoryRecall     *MemoryRecallContext `json:"memory_recall_context,omitempty"`
 
 	// Kind-specific payloads; exactly the one matching Kind is set.
 	//
@@ -101,6 +107,14 @@ type TimelineEvent struct {
 	Ward               *WardEventPayload      `json:"ward,omitempty"`
 	// IntentAnalysis carries the pre-execution analysis outcome
 	// (exactly one of analyzed/bypassed/failed).
+}
+
+// MemoryRecallContext identifies the root turn and counts its supplied Alaya records.
+type MemoryRecallContext struct {
+	GoalMessageID  string `json:"goal_message_id"`
+	Status         string `json:"status"`
+	MemoryCount    int    `json:"memory_count"`
+	KnowledgeCount int    `json:"knowledge_count"`
 }
 
 // AlayaToolInvokedPayload details one alaya tool call. Publication is
@@ -252,9 +266,10 @@ type HookDecision struct {
 // SteeringEvent records one user instruction's submission or lifecycle.
 // A queued instruction has not necessarily reached a model.
 type SteeringEvent struct {
-	SubmissionID string `json:"submission_id"`
-	Status       string `json:"status"`
-	Text         string `json:"text,omitempty"`
+	SubmissionID   string `json:"submission_id"`
+	Status         string `json:"status"`
+	Text           string `json:"text,omitempty"`
+	HasAttachments bool   `json:"has_attachments,omitempty"`
 }
 
 // ToolCallPayload details one tool invocation.

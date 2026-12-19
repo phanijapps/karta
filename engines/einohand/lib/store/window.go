@@ -107,7 +107,7 @@ func (s *Store) RootWindowFull(sessionID, rootExecID string, bound int) (History
 	}
 	rows, err := s.db.Query(`SELECT id, session_id, execution_id, seq, role, content, COALESCE(agent, ''),
 		COALESCE(reasoning, ''), COALESCE(tool_calls, ''), COALESCE(tool_call_id, ''), COALESCE(tool_name, ''),
-		COALESCE(provider, ''), COALESCE(model, ''), prompt_tokens, completion_tokens, created_at
+		COALESCE(provider, ''), COALESCE(model, ''), prompt_tokens, completion_tokens, created_at, COALESCE(surface, ''), attachment_meta, submission_id
 		FROM messages WHERE session_id = ? AND (execution_id = ? OR (role = 'assistant' AND execution_id IN (SELECT e.id FROM executions e JOIN synthesis_attempts a ON a.execution_id = e.id WHERE e.session_id = ? AND e.parent_id = ?))) AND role != 'summary' AND seq > ?
 		ORDER BY seq DESC LIMIT ?`, sessionID, rootExecID, sessionID, rootExecID, baseSeq, bound+1)
 	if err != nil {
@@ -135,7 +135,7 @@ func (s *Store) RootWindowFull(sessionID, rootExecID string, bound int) (History
 func (s *Store) replaySince(sessionID string, afterSeq int64, limit int) ([]Message, error) {
 	rows, err := s.db.Query(`SELECT id, session_id, execution_id, seq, role, content, COALESCE(agent, ''),
 		COALESCE(reasoning, ''), COALESCE(tool_calls, ''), COALESCE(tool_call_id, ''), COALESCE(tool_name, ''),
-		COALESCE(provider, ''), COALESCE(model, ''), prompt_tokens, completion_tokens, created_at
+		COALESCE(provider, ''), COALESCE(model, ''), prompt_tokens, completion_tokens, created_at, COALESCE(surface, ''), attachment_meta, submission_id
 		FROM messages WHERE session_id = ? AND seq > ? AND role != 'summary'
 		ORDER BY seq LIMIT ?`, sessionID, afterSeq, limit)
 	if err != nil {
@@ -147,7 +147,7 @@ func (s *Store) replaySince(sessionID string, afterSeq int64, limit int) ([]Mess
 func (s *Store) messageByID(id string) (Message, error) {
 	rows, err := s.db.Query(`SELECT id, session_id, execution_id, seq, role, content, COALESCE(agent, ''),
 		COALESCE(reasoning, ''), COALESCE(tool_calls, ''), COALESCE(tool_call_id, ''), COALESCE(tool_name, ''),
-		COALESCE(provider, ''), COALESCE(model, ''), prompt_tokens, completion_tokens, created_at
+		COALESCE(provider, ''), COALESCE(model, ''), prompt_tokens, completion_tokens, created_at, COALESCE(surface, ''), attachment_meta, submission_id
 		FROM messages WHERE id = ?`, id)
 	if err != nil {
 		return Message{}, fmt.Errorf("store: message by id: %w", err)

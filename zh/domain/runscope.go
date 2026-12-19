@@ -32,6 +32,7 @@ func RunScopeFrom(ctx context.Context) (RunScope, bool) {
 // calls go to (the engine listens; the product's client mode dials).
 type RunBridge struct {
 	Socket string
+	StepID string // binds step-scoped bridge operations to the originating shell call
 }
 
 type runBridgeKey struct{}

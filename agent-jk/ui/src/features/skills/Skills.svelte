@@ -7,6 +7,8 @@
     type ArchivePreview, type RegistryLoadError, type Skill, type SkillDetail,
   } from '../../shared/api/client';
 
+  let { initialSkill = '' }: { initialSkill?: string } = $props();
+  $effect(() => { if (initialSkill) void openSkill(initialSkill); });
   let skills = $state<Skill[]>([]);
   let loadErrors = $state<RegistryLoadError[]>([]);
   let listError = $state('');

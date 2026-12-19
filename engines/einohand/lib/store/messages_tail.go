@@ -17,7 +17,7 @@ func (s *Store) Tail(sessionID string, beforeSeq int64, limit int) ([]Message, e
 	}
 	rows, err := s.db.Query(`SELECT id, session_id, execution_id, seq, role, content, COALESCE(agent, ''),
 		COALESCE(reasoning, ''), COALESCE(tool_calls, ''), COALESCE(tool_call_id, ''), COALESCE(tool_name, ''),
-		COALESCE(provider, ''), COALESCE(model, ''), prompt_tokens, completion_tokens, created_at
+		COALESCE(provider, ''), COALESCE(model, ''), prompt_tokens, completion_tokens, created_at, COALESCE(surface, ''), attachment_meta, submission_id
 		FROM messages WHERE session_id = ? AND seq < ? ORDER BY seq DESC LIMIT ?`,
 		sessionID, beforeSeq, limit)
 	if err != nil {

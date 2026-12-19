@@ -6,6 +6,7 @@
 // so closing the panel changes nothing about the connection. Every event
 // carries a stable id (reconnect replay dedupes).
 import type { components } from "../api/schema";
+import { applyContextEvent, parseContextLine, type ContextUsage } from "./context-meter";
 import { RecentIds } from "./recent-ids";
 import { applySteering, type SteeringEvent, type SteeringRecord } from './steering-status';
 
@@ -20,8 +21,11 @@ export type ExecutionTelemetry = components["schemas"]["ExecutionTelemetry"];
 export type GoalPlan = components["schemas"]["GoalPlan"];
 export type GoalPlanEvent = components["schemas"]["GoalPlanEvent"];
 export type GoalProgress = components["schemas"]["GoalProgress"];
+export type MemoryRecallContext = components["schemas"]["MemoryRecallContext"];
 
 export type TimelineEvent = {
+  artifact?: components["schemas"]["ArtifactReceipt"];
+  compaction?: components["schemas"]["CompactionStats"];
   id: string;
   kind: TimelineEventKind | string;
   text: string;
@@ -35,6 +39,7 @@ export type TimelineEvent = {
   goalPlan?: GoalPlanEvent;
   goalProgress?: GoalProgress;
   steering?: SteeringEvent;
+  memoryRecall?: MemoryRecallContext;
   /** The event's own time (the contract's `timestamp`: the row's created_at
    *  on replay, the event's time live) — the ordering fact for decisions,
    *  independent of when a frame arrives. */
@@ -82,6 +87,10 @@ export function createTimeline() {
   // display history. Reconnect rebuilds this map in durable event order.
   let executionTelemetry = $state<Record<string, ExecutionTelemetry>>({});
   let replayTelemetry: Record<string, ExecutionTelemetry> = {};
+  type ContextSnapshot = { usage: ContextUsage; measurement: TimelineEvent; reclaim?: TimelineEvent; model?: string };
+  let contextSnapshots = $state<Record<string, ContextSnapshot>>({});
+  let replayContexts: Record<string, ContextSnapshot> = {};
+
   let goalPlan = $state<GoalPlan | undefined>();
   let replayPlan: GoalPlan | undefined;
   let goalProgress = $state<GoalProgress | undefined>();
@@ -90,6 +99,10 @@ export function createTimeline() {
   let replayQueue: Record<string, DelegationPayload> = {};
   let steering = $state<Record<string, SteeringRecord>>({});
   let replaySteering: Record<string, SteeringRecord> = {};
+  // Automatic context belongs to its user message, even after older work
+  // frames leave the bounded display list.
+  let memoryRecalls = $state<Record<string, MemoryRecallContext>>({});
+  let replayMemoryRecalls: Record<string, MemoryRecallContext> = {};
   let connected = $state(false);
   let source: EventSource | null = null;
   let generation = 0;
@@ -110,6 +123,8 @@ export function createTimeline() {
     // The replayed view = the LAST MAX_EVENTS replayed frames.
     events = replay.slice(-MAX_EVENTS);
     handoffs = replay.filter(hasHandoff).slice(-MAX_HANDOFFS);
+    contextSnapshots = replayContexts;
+    replayContexts = {};
     executionTelemetry = replayTelemetry;
     replayTelemetry = {};
     goalPlan = replayPlan;
@@ -120,6 +135,8 @@ export function createTimeline() {
     replayQueue = {};
     steering = replaySteering;
     replaySteering = {};
+    memoryRecalls = replayMemoryRecalls;
+    replayMemoryRecalls = {};
     replay = [];
   }
   function scheduleReplayEnd() {
@@ -136,6 +153,33 @@ export function createTimeline() {
       if (replaying) replayTelemetry[ev.executionId] = ev.executionTelemetry;
       else executionTelemetry = { ...executionTelemetry, [ev.executionId]: ev.executionTelemetry };
     }
+    const isReclaim = ev.kind === 'compaction_triggered' && ev.compaction;
+    if (isReclaim || (ev.kind === 'agent_step' && parseContextLine(ev.text))) {
+      const key = ev.executionId || ev.agent || 'root';
+      const contexts = replaying ? replayContexts : contextSnapshots;
+      const previous = contexts[key];
+      const next = new Map<string, ContextUsage>();
+      if (previous) next.set(key, previous.usage);
+      if (isReclaim) {
+        const budget = /tokens of the model's (\d+)/.exec(ev.text)?.[1];
+        next.set(key, { context: isReclaim.tokens_after, beforeReclaim: isReclaim.tokens_before,
+          budget: budget ? Number(budget) : previous?.usage.budget, thinking: true });
+      } else {
+        applyContextEvent(next, ev);
+        const parsed = parseContextLine(ev.text);
+        if (parsed?.thinking && parsed.budget === undefined && ev.text.includes(' · model ')) {
+          const value = next.get(key);
+          if (value) value.budget = undefined;
+        }
+      }
+      const usage = next.get(key);
+      if (usage) {
+        const snapshot = { usage, measurement: ev, reclaim: isReclaim || ev.text.startsWith('engine: reclaim ') ? ev : previous?.reclaim,
+          model: / · model (.+)$/.exec(ev.text)?.[1] ?? ev.executionTelemetry?.model ?? (replaying ? replayTelemetry[key]?.model : executionTelemetry[key]?.model) ?? previous?.model };
+        if (replaying) replayContexts[key] = snapshot;
+        else contextSnapshots = { ...contextSnapshots, [key]: snapshot };
+      }
+    }
     if (ev.goalPlan?.plan) {
       if (replaying) replayPlan = ev.goalPlan.plan;
       else goalPlan = ev.goalPlan.plan;
@@ -147,6 +191,11 @@ export function createTimeline() {
     if (ev.steering) {
       if (replaying) replaySteering = applySteering(replaySteering, ev.steering);
       else steering = applySteering(steering, ev.steering);
+    }
+    if (ev.kind === 'memory_recall_context' && ev.memoryRecall?.goal_message_id) {
+      const id = ev.memoryRecall.goal_message_id;
+      if (replaying) replayMemoryRecalls[id] = ev.memoryRecall;
+      else memoryRecalls[id] = ev.memoryRecall;
     }
     if (ev.delegation?.call_id && (ev.kind === 'delegation_queued' || ev.kind === 'delegation_dequeued' || ev.kind === 'delegation_started')) {
       const queue = replaying ? replayQueue : { ...queuedDelegations };
@@ -185,9 +234,12 @@ export function createTimeline() {
           ward?: WardEventPayload;
           delegation?: DelegationPayload;
           execution_telemetry?: ExecutionTelemetry;
+          compaction?: components["schemas"]["CompactionStats"];
           goal_plan?: GoalPlanEvent;
           goal_progress?: GoalProgress;
           steering?: SteeringEvent;
+          memory_recall_context?: MemoryRecallContext;
+          artifact?: components["schemas"]["ArtifactReceipt"];
         };
         push({
           id: raw.id ?? `${kind}-${msg.lastEventId || Math.random()}`,
@@ -198,9 +250,12 @@ export function createTimeline() {
           ward: raw.ward,
           delegation: raw.delegation,
           executionTelemetry: raw.execution_telemetry,
+          compaction: raw.compaction,
           goalPlan: raw.goal_plan,
           goalProgress: raw.goal_progress,
           steering: raw.steering,
+          memoryRecall: raw.memory_recall_context,
+          artifact:raw.artifact,
           timestamp: typeof raw.timestamp === "string" ? raw.timestamp : undefined,
           receivedAt: Date.now(),
         });
@@ -211,6 +266,8 @@ export function createTimeline() {
     const kinds: TimelineEventKind[] = [
       "session",
       "agent_step",
+      "surface_published",
+      "artifact_published",
       "tool_call",
       "delegation",
       "delegation_queued",
@@ -228,6 +285,7 @@ export function createTimeline() {
       "hook_decision",
       "compaction_triggered",
       "alaya_tool_invoked",
+      "memory_recall_context",
       "ward_entered",
       "ward_created",
     ];
@@ -250,10 +308,12 @@ export function createTimeline() {
       replaying = true;
       replay = [];
       replayTelemetry = {};
+      replayContexts = {};
       replayPlan = undefined;
       replayProgress = undefined;
       replayQueue = {};
       replaySteering = {};
+      replayMemoryRecalls = {};
       replayStartedAt = Date.now();
       seen.clear();
       scheduleReplayEnd();
@@ -283,6 +343,8 @@ export function createTimeline() {
     handoffs = [];
     executionTelemetry = {};
     replayTelemetry = {};
+    contextSnapshots = {};
+    replayContexts = {};
     goalPlan = undefined;
     goalProgress = undefined;
     replayPlan = undefined;
@@ -290,6 +352,8 @@ export function createTimeline() {
     replayQueue = {};
     steering = {};
     replaySteering = {};
+    memoryRecalls = {};
+    replayMemoryRecalls = {};
     seen.clear();
   }
 
@@ -307,12 +371,16 @@ export function createTimeline() {
     connect,
     close,
     onFrame,
+    get memoryRecalls() {
+      return memoryRecalls;
+    },
     get events() {
       return events;
     },
     get handoffs() {
       return handoffs;
     },
+    get contextSnapshots() { return contextSnapshots; },
     get executionTelemetry() {
       return executionTelemetry;
     },

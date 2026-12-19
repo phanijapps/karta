@@ -24,7 +24,7 @@ func (s *Store) DistillationMessages(ctx context.Context, sessionID string, limi
 	}
 	rows, err := tx.QueryContext(ctx, `SELECT id, session_id, execution_id, seq, role, content, COALESCE(agent, ''),
 		COALESCE(reasoning, ''), COALESCE(tool_calls, ''), COALESCE(tool_call_id, ''), COALESCE(tool_name, ''),
-		COALESCE(provider, ''), COALESCE(model, ''), prompt_tokens, completion_tokens, created_at
+		COALESCE(provider, ''), COALESCE(model, ''), prompt_tokens, completion_tokens, created_at, COALESCE(surface, ''), attachment_meta, submission_id
 		FROM messages WHERE session_id = ? ORDER BY seq LIMIT ?`, sessionID, limit)
 	if err != nil {
 		return nil, err
@@ -43,7 +43,11 @@ CREATE TABLE IF NOT EXISTS session_distillation_exclusions (
 // ExcludeSessionFromDistillation prevents opt-out messages from entering later distillation.
 // Distillation consumes a full transcript, so a mixed session stays excluded until cleared.
 func (s *Store) ExcludeSessionFromDistillation(sessionID string) error {
-	_, err := s.db.Exec(`INSERT OR IGNORE INTO session_distillation_exclusions(session_id) VALUES (?)`, sessionID)
+	return excludeSessionFromDistillation(s.db, sessionID)
+}
+
+func excludeSessionFromDistillation(db schemaExecutor, sessionID string) error {
+	_, err := db.Exec(`INSERT OR IGNORE INTO session_distillation_exclusions(session_id) VALUES (?)`, sessionID)
 	return err
 }
 
@@ -87,6 +91,9 @@ func (s *Store) ClearSession(sessionID string) error {
 	}
 	defer func() { _ = tx.Rollback() }() //nolint:errcheck // rollback after commit is harmless
 	for _, query := range []string{
+		`INSERT INTO attachment_epochs(session_id,epoch) VALUES(?,1) ON CONFLICT(session_id) DO UPDATE SET epoch=epoch+1`,
+		`DELETE FROM chat_attachments WHERE session_id = ?`,
+		`DELETE FROM chat_attachment_submissions WHERE session_id = ?`,
 		`INSERT OR IGNORE INTO retired_session_children_v1(session_id,execution_id) SELECT session_id,id FROM executions WHERE session_id=? AND parent_id IS NOT NULL`,
 		`DELETE FROM compactions WHERE session_id = ?`,
 		`DELETE FROM child_feed_occurrences WHERE session_id = ?`,

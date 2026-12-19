@@ -36,6 +36,8 @@ export type Theme = {
   /** 'ink' = the accent is the neutral text colour (Graphite, High Contrast). */
   accent: 'ink' | Record<Scheme, AccentVariant>;
   highContrast?: boolean;
+  workspace?: Record<Scheme, Record<string, string>>;
+  navigation?: { hue: number; chroma: number };
 };
 
 /** The status ramps are shared by every theme (one colour, one meaning).
@@ -60,41 +62,95 @@ const STATUS_HIGH_CONTRAST: Record<Scheme, StatusSet> = {
   light: { ...STATUS.light, successText: oklch({ L: 0.4, C: 0.13, H: 152 }), warningText: oklch({ L: 0.36, C: 0.12, H: 65 }), dangerText: oklch({ L: 0.42, C: 0.19, H: 27 }) },
   dark: { ...STATUS.dark, successText: oklch({ L: 0.8, C: 0.14, H: 152 }), warningText: oklch({ L: 0.9, C: 0.1, H: 75 }), dangerText: oklch({ L: 0.78, C: 0.15, H: 27 }), dangerSoft: oklch({ L: 0.2, C: 0.05, H: 27 }) },
 };
+
+// Decorative work indicator. The status text and keyboard outline keep their
+// existing roles. The brighter dark variant complements the darker field.
+const composerRay = {
+  light: ['#6d4bd7', '#c33483', '#a36509', '#007f70', '#3271c5'],
+  dark: ['#a991ff', '#f08bce', '#ffd178', '#79e1cb', '#86bdff'],
+} as const;
 /** OKLCH hues of the status colours — a theme's accent stays ≥ 15° from each. */
 export const STATUS_HUES = { success: 152, warning: 70, danger: 27, focus: 262 } as const;
 
-const graphiteTheme = { id: 'graphite', label: 'Graphite', description: "Today's monochrome look.", neutral: { hue: 0, chroma: 0 }, accent: 'ink' } as const;
+const graphiteTheme = { id: 'graphite', label: 'Graphite', description: 'Charcoal navigation and monochrome results.', neutral: { hue: 0, chroma: 0 }, accent: 'ink' } as const;
+
+const signatureNavigation = {
+  'rail-background': '#132c30', 'index-background': '#e4e7dd', 'navigation-text': '#ecf1e8',
+  'navigation-muted': '#adc2be', 'navigation-border': '#71817c', 'navigation-hover': '#294548',
+  'navigation-focus': '#f6c84c', 'navigation-popover': '#263f40', 'rail-selected': '#f6c84c',
+  'rail-selected-text': '#132c30', 'index-selected': '#d1dacc',
+  'navigation-badge': '#f0d797', 'navigation-badge-text': '#60480a',
+  'index-text': '#182c30', 'index-muted': '#4b5e58', 'index-border': '#bdc8bc',
+  'index-hover': '#d1dacc', 'index-new': '#c9d8c9', 'index-focus': '#765b22', 'index-success': '#366458',
+} as const;
+
+const signatureTheme = {
+  id: 'signature', label: 'Signature', description: 'Botworks petrol, sage, warm paper and amber.',
+  neutral: { hue: 95, chroma: 0.012 },
+  accent: {
+    light: { primary: { L: 0.43, C: 0.065, H: 183 }, hover: { L: 0.39, C: 0.065, H: 183 }, soft: { L: 0.93, C: 0.03, H: 183 }, text: { L: 0.38, C: 0.065, H: 183 }, on: 'paper' },
+    dark: { primary: { L: 0.78, C: 0.105, H: 281 }, hover: { L: 0.83, C: 0.095, H: 281 }, soft: { L: 0.31, C: 0.06, H: 281 }, text: { L: 0.82, C: 0.09, H: 281 }, on: 'ink' },
+  },
+  workspace: {
+    light: {
+      ...signatureNavigation,
+      background: '#f7f5ee', surface: '#fcfaf4', 'surface-raised': '#fcfaf4', hover: '#e1e2d7',
+      field: '#fffdf6', border: '#d9d9ce', 'border-subtle': '#d9d9ce', 'border-strong': '#788579',
+      text: '#182c30', muted: '#56645e', bubble: '#e5e2d6',
+      'work-background': '#efeee5', 'work-surface': '#fcfaf4',
+      'result-header': '#263f40', 'result-header-text': '#f7f4e8', 'result-body': '#fcfaf4',
+      'composer-border': '#788579', 'brand-action': '#f6c84c', 'brand-action-hover': '#e2af2f', 'on-brand-action': '#132c30',
+      'agent-badge': '#f0d797', 'agent-badge-text': '#60480a', 'agent-badge-second': '#b6d6cd', 'agent-badge-second-text': '#305c50', 'agent-badge-third': '#d7d0eb', 'agent-badge-third-text': '#54437b', 'success-text': '#366458',
+      'workspace-outline': '#d9d9ce', 'focus': '#b3780b',
+    },
+    dark: {
+      ...signatureNavigation, 'index-background': '#192c30', 'index-selected': '#354e4f', 'index-text': '#ecf1e8', 'index-muted': '#adc2be', 'index-border': '#71817c', 'index-hover': '#354e4f', 'index-new': '#354e4f', 'index-focus': '#f6c84c', 'index-success': '#a5cdb7',
+      background: '#1d2524', surface: '#27312e', 'surface-raised': '#303b37', hover: '#394540',
+      field: '#27312e', border: '#52625b', 'border-subtle': '#41504a', 'border-strong': '#8d9b93',
+      text: '#f1f4e8', muted: '#c1cfc4', bubble: '#394540', 'danger-text': '#ffa78f',
+      'work-background': '#232d2a', 'work-surface': '#303b37',
+      'result-header': '#bdc9ff', 'result-header-text': '#16204e', 'result-body': '#293530',
+    },
+  },
+} as const satisfies Theme;
 
 const themeRegistry = [
   graphiteTheme,
-  { id: 'violet', label: 'Violet', description: 'Cool neutrals, a violet accent.', neutral: { hue: 290, chroma: 0.015 }, accent: {
+  { id: 'violet', label: 'Violet', description: 'Aubergine navigation with violet highlights.', neutral: { hue: 290, chroma: 0.015 }, navigation: { hue: 302, chroma: 0.047 }, accent: {
     light: { primary: { L: 0.5, C: 0.17, H: 295 }, hover: { L: 0.44, C: 0.17, H: 295 }, soft: { L: 0.95, C: 0.03, H: 295 }, text: { L: 0.44, C: 0.17, H: 295 }, on: 'paper' },
     dark: { primary: { L: 0.72, C: 0.14, H: 295 }, hover: { L: 0.78, C: 0.13, H: 295 }, soft: { L: 0.3, C: 0.06, H: 295 }, text: { L: 0.8, C: 0.12, H: 295 }, on: 'ink' },
   } },
-  { id: 'amber', label: 'Amber', description: 'Warm paper, an amber accent.', neutral: { hue: 75, chroma: 0.015 }, accent: {
+  { id: 'amber', label: 'Amber', description: 'Umber navigation, warm surfaces, and amber accents.', neutral: { hue: 75, chroma: 0.015 }, navigation: { hue: 70, chroma: 0.045 }, accent: {
     // Ink on amber in both schemes (white on amber misses 4.5:1).
     light: { primary: { L: 0.62, C: 0.14, H: 70 }, hover: { L: 0.66, C: 0.13, H: 70 }, soft: { L: 0.95, C: 0.04, H: 70 }, text: { L: 0.48, C: 0.12, H: 70 }, on: 'ink' },
     dark: { primary: { L: 0.8, C: 0.13, H: 70 }, hover: { L: 0.85, C: 0.12, H: 70 }, soft: { L: 0.3, C: 0.04, H: 70 }, text: { L: 0.82, C: 0.12, H: 70 }, on: 'ink' },
   } },
-  { id: 'teal', label: 'Teal', description: 'Slate neutrals, a teal accent.', neutral: { hue: 200, chroma: 0.012 }, accent: {
+  { id: 'teal', label: 'Teal', description: 'Blue-green navigation, slate neutrals, and teal accents.', neutral: { hue: 200, chroma: 0.012 }, navigation: { hue: 209, chroma: 0.042 }, accent: {
     light: { primary: { L: 0.48, C: 0.1, H: 185 }, hover: { L: 0.42, C: 0.1, H: 185 }, soft: { L: 0.95, C: 0.03, H: 185 }, text: { L: 0.42, C: 0.1, H: 185 }, on: 'paper' },
     dark: { primary: { L: 0.78, C: 0.1, H: 185 }, hover: { L: 0.84, C: 0.09, H: 185 }, soft: { L: 0.28, C: 0.04, H: 185 }, text: { L: 0.85, C: 0.09, H: 185 }, on: 'ink' },
   } },
-  { id: 'midnight-indigo', label: 'Midnight Indigo', description: 'Blue-gray surfaces with a periwinkle accent.', neutral: { hue: 270, chroma: 0.025 }, accent: {
+  { id: 'midnight-indigo', label: 'Midnight Indigo', description: 'Navy navigation and blue-gray surfaces with periwinkle accents.', neutral: { hue: 270, chroma: 0.025 }, navigation: { hue: 270, chroma: 0.052 }, accent: {
     light: { primary: { L: 0.49, C: 0.17, H: 279 }, hover: { L: 0.43, C: 0.17, H: 279 }, soft: { L: 0.95, C: 0.03, H: 279 }, text: { L: 0.43, C: 0.17, H: 279 }, on: 'paper' },
     dark: { primary: { L: 0.79, C: 0.11, H: 279 }, hover: { L: 0.85, C: 0.09, H: 279 }, soft: { L: 0.31, C: 0.06, H: 279 }, text: { L: 0.84, C: 0.09, H: 279 }, on: 'ink' },
   } },
-  { id: 'warm-paper', label: 'Warm Paper', description: 'Warm neutral surfaces with an evergreen accent.', neutral: { hue: 80, chroma: 0.017 }, accent: {
+  { id: 'warm-paper', label: 'Warm Paper', description: 'Evergreen navigation, warm paper, and green results.',
+    neutral: { hue: 80, chroma: 0.017 }, navigation: { hue: 170, chroma: 0.038 },
+    workspace: {
+      light: { background: '#f7efe0', 'work-background': '#f1e7d5', 'work-surface': '#fff8eb', 'result-body': '#fffbf2' },
+      dark: {},
+    },
+    accent: {
     light: { primary: { L: 0.48, C: 0.085, H: 181 }, hover: { L: 0.42, C: 0.08, H: 181 }, soft: { L: 0.95, C: 0.03, H: 173 }, text: { L: 0.39, C: 0.07, H: 173 }, on: 'paper' },
     dark: { primary: { L: 0.80, C: 0.125, H: 168 }, hover: { L: 0.85, C: 0.11, H: 168 }, soft: { L: 0.29, C: 0.04, H: 173 }, text: { L: 0.82, C: 0.08, H: 173 }, on: 'ink' },
   } },
+  signatureTheme,
   { id: 'high-contrast', label: 'High Contrast', description: 'Pure black and white, strong boundaries.', neutral: { hue: 0, chroma: 0 }, accent: 'ink', highContrast: true },
 ] as const satisfies readonly Theme[];
 
 export type ThemeId = (typeof themeRegistry)[number]['id'];
 type RegisteredTheme = Theme & { id: ThemeId };
 export const THEMES: readonly RegisteredTheme[] = themeRegistry;
-export const DEFAULT_THEME = graphiteTheme.id;
+export const DEFAULT_THEME = signatureTheme.id;
 export const themeById = (id: string): RegisteredTheme =>
   THEMES.find((theme) => theme.id === id) ?? graphiteTheme;
 
@@ -165,7 +221,57 @@ export function resolved(themeId: ThemeId, scheme: Scheme): Record<string, strin
   }
   out['--ds-color-agent-badge'] = out['--ds-color-accent-soft'];
   out['--ds-color-agent-badge-text'] = out['--ds-color-accent-text'];
+  const overrides = theme.workspace?.[scheme] ?? {};
+  Object.assign(out, workspaceColors(theme, scheme, out));
+  for (const [role, value] of Object.entries(overrides)) out[`--ds-color-${role}`] = value;
+  const extraRoles: Record<string, string> = {
+    'index-text': 'navigation-text', 'index-muted': 'navigation-muted', 'index-border': 'navigation-border',
+    'index-hover': 'navigation-hover', 'index-new': 'navigation-hover', 'index-focus': 'navigation-focus', 'index-success': 'navigation-success',
+    'agent-badge-second': 'agent-badge', 'agent-badge-second-text': 'agent-badge-text',
+    'agent-badge-third': 'agent-badge', 'agent-badge-third-text': 'agent-badge-text',
+    'brand-action': 'primary', 'brand-action-hover': 'primary-hover', 'on-brand-action': 'on-primary',
+  };
+  for (const [role, fallback] of Object.entries(extraRoles)) {
+    out[`--ds-color-${role}`] ??= out[`--ds-color-${fallback}`];
+  }
+  composerRay[scheme].forEach((value, index) => { out[`--ds-color-composer-ray-${index + 1}`] = value; });
+  out['--ds-composer-ray-display'] = theme.highContrast ? 'none' : 'block';
+  out['--ds-color-composer-active'] = theme.highContrast ? out['--ds-color-focus'] :
+    oklch({ L: scheme === 'light' ? .59 : .68, C: .055, H: 281 });
   return out;
+}
+
+/** Shared workspace roles. Every palette can override these without changing geometry. */
+function workspaceColors(theme: Theme, scheme: Scheme, base: Record<string, string>): Record<string, string> {
+  const color = (role: string) => base[`--ds-color-${role}`];
+  const nav = (L: number) => oklch({ L, C: theme.navigation?.chroma ?? theme.neutral.chroma, H: theme.navigation?.hue ?? theme.neutral.hue });
+  const highContrast = theme.highContrast;
+  const selected = color(highContrast ? 'primary' : 'accent-soft');
+  const selectedText = color(highContrast ? 'on-primary' : 'accent-text');
+  return {
+    '--ds-color-rail-background': highContrast ? color('sidebar') : nav(0.19),
+    '--ds-color-index-background': highContrast ? color('surface') : nav(0.24),
+    '--ds-color-navigation-text': highContrast ? color('text') : nav(0.98),
+    '--ds-color-navigation-muted': highContrast ? color('muted') : nav(0.79),
+    '--ds-color-navigation-border': highContrast ? color('border-strong') : nav(0.61),
+    '--ds-color-navigation-hover': highContrast ? color('hover') : nav(0.32),
+    '--ds-color-navigation-focus': highContrast ? color('focus') : STATUS.dark.focus,
+    '--ds-color-navigation-success': highContrast ? color('success') : STATUS.dark.success,
+    '--ds-color-navigation-popover': highContrast ? color('surface-raised') : nav(0.28),
+    '--ds-color-rail-selected': selected,
+    '--ds-color-rail-selected-text': selectedText,
+    '--ds-color-index-selected': highContrast ? color('hover') : nav(0.32),
+    '--ds-color-navigation-badge': selected,
+    '--ds-color-navigation-badge-text': selectedText,
+    '--ds-color-workspace-outline': highContrast ? color('border') : 'rgb(0 0 0 / 0)',
+    '--ds-color-composer-border': highContrast ? color('border-strong')
+      : oklch({ L: scheme === 'light' ? 0.63 : 0.61, C: theme.neutral.chroma, H: theme.neutral.hue }),
+    '--ds-color-work-background': highContrast ? color('background') : neutralStep(theme, scheme === 'dark' ? 240 : 980),
+    '--ds-color-work-surface': color('surface-raised'),
+    '--ds-color-result-header': color('primary'),
+    '--ds-color-result-header-text': color('on-primary'),
+    '--ds-color-result-body': color('surface'),
+  };
 }
 
 /** Write a theme × scheme onto an element (the appearance store does this
@@ -182,9 +288,9 @@ export function swatches(themeId: ThemeId, scheme: Scheme): { label: string; val
   const v = resolved(themeId, scheme);
   return [
     { label: 'Background', value: v['--ds-color-background'] },
-    { label: 'Sidebar', value: v['--ds-color-sidebar'] },
+    { label: 'Navigation', value: v['--ds-color-rail-background'] },
     { label: 'Surface', value: v['--ds-color-surface'] },
-    { label: 'Accent', value: v['--ds-color-accent'] },
+    { label: 'Result header', value: v['--ds-color-result-header'] },
     { label: 'Text', value: v['--ds-color-text'] },
   ];
 }

@@ -26,7 +26,7 @@ for (const [selector, scheme] of [[':root', 'light'], ["[data-scheme='dark']", '
     const fromRegistry = resolved('graphite', scheme);
     for (const [prop, value] of Object.entries(fromRegistry)) {
       assert.ok(prop in fromCss, `${prop} missing from tokens.css ${selector}`);
-      if (prop.startsWith('--ds-shadow-')) { assert.equal(fromCss[prop], value, prop); continue; }
+      if (!prop.startsWith('--ds-color-')) { assert.equal(fromCss[prop], value, prop); continue; }
       // Colour identity: channels AND alpha (not luminance — two hues can share it).
       assert.ok(sameColor(fromCss[prop], value), `${prop}: css ${fromCss[prop]} vs registry ${value}`);
     }

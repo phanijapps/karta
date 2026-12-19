@@ -18,6 +18,7 @@
       // to here (Playwright runs dark) — as the app would apply it.
       const scheme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
       document.documentElement.dataset.scheme = scheme;
+      document.documentElement.dataset.theme = DEFAULT_THEME;
       window.__harnessReady = applyColours(document.documentElement, DEFAULT_THEME, scheme);
     </script>
   </head>

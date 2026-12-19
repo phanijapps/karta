@@ -17,6 +17,7 @@ package domain
 
 import (
 	"context"
+	"errors"
 	"time"
 )
 
@@ -206,6 +207,20 @@ type WardRuntimeFiles interface {
 	RecordWardCompletion(ward, sessionID, title, status string, completedAt time.Time) error
 }
 
+// WardPromptSource identifies a legacy prompt independently of its text.
+type WardPromptSource struct {
+	Kind, Text, Revision string
+}
+
+// ErrWardPromptRevision reports that the legacy ward-file edit target changed.
+var ErrWardPromptRevision = errors.New("the ward prompt source changed; reopen it before saving")
+
+// WardPromptSources provides guarded access to legacy prompt files for the editor.
+type WardPromptSources interface {
+	ReadAgentPromptSource(ward, agent string) (WardPromptSource, error)
+	SaveAgentPromptIfCurrent(ward, agent, prompt, revision string) (func() error, error)
+}
+
 // WardLinkPolicy checks the model policy of an existing folder before it is linked.
 type WardLinkPolicy interface {
 	LocalOnlyFolder(path string) (bool, error)
@@ -229,4 +244,10 @@ type WardAgentSetup interface {
 	InspectWardSetup(ctx context.Context, name, path string) (WardSetupInspection, error)
 	CompletedWardSetup(ctx context.Context, req WardSetupRequest) (bool, error)
 	PrepareWardSetup(ctx context.Context, req WardSetupRequest) (func(commit bool) error, error)
+}
+
+// WardResultWriter is the product's optional explicit user-save operation.
+// It saves a stored result under a ward-relative name and refuses overwrites.
+type WardResultWriter interface {
+	SaveWardResult(ctx context.Context, ward, messageID string, data []byte) (string, error)
 }

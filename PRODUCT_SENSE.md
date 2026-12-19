@@ -1,10 +1,10 @@
 # Product Sense
 
-Karta is a local-first workspace for asking an agent, running a goal, and seeing what happened.
+Botworks is a local-first workspace for asking an agent, running a goal, and seeing what happened.
 
 It is for people who want to configure their agents and inspect their work
 without giving up ownership of local history and configuration. The workspace
-has no Karta sign-in. Model execution still needs a configured provider, which
+has no Botworks sign-in. Model execution still needs a configured provider, which
 can be local or remote; “local-first” describes ownership of the workspace,
 not a guarantee that every inference call is offline.
 

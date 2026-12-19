@@ -9,12 +9,15 @@ package einohand
 
 import (
 	"context"
+	"crypto/rand"
 	"fmt"
 	"net/http"
+	"os"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
+	"zbot/engine/einohand/lib/surface"
 
 	einoopenai "github.com/cloudwego/eino-ext/components/model/openai"
 	"github.com/cloudwego/eino/components/model"
@@ -44,6 +47,10 @@ type NewModelFunc func(ctx context.Context, prov providers.Provider, token, mode
 
 // Deps is everything the composition root hands the engine.
 type Deps struct {
+	Artifacts        domain.ArtifactPublisher
+	ConnectorAction  domain.ConnectorActionRunner
+	ConnectorCatalog domain.ConnectorActionCatalog
+	Components       *surface.Catalog
 	WardRunCompleted func(sessionID, outcome string, completedAt time.Time) error
 	Providers        ProviderStore
 	Store            *store.Store
@@ -62,6 +69,8 @@ type Deps struct {
 	// the shim live there; the shell tool's scratch directory is the
 	// product's). nil = a temp directory.
 	RunDir func(sessionID string) string
+	// AttachmentHome pins the daemon home for per-run attachment copies.
+	AttachmentHome os.FileInfo
 	// WardHost resolves a session's ward host (the product's sticky host):
 	// ward_use and ward_create are wrapped with the local-only policy
 	// against it — a run that did not start local-only may not enter a
@@ -106,13 +115,18 @@ type Engine struct {
 }
 
 type liveRun struct {
-	cancel    context.CancelFunc
-	steers    *steerQueue
-	grants    *grantQueue // the person's Continue grants (33), drained at the next step
-	agent     string
-	execID    string
-	sessionID string
-	losses    *lossLog
+	surfaceEnabled bool
+	surface        *stagedSurface
+	surfaceAnswer  *store.Message
+	attemptID      string
+	finishing      bool // guarded by Engine.mu
+	cancel         context.CancelFunc
+	steers         *steerQueue
+	grants         *grantQueue // the person's Continue grants (33), drained at the next step
+	agent          string
+	execID         string
+	sessionID      string
+	losses         *lossLog
 	// the run's own context and its end (40): a child's life is its
 	// parent's, and a delegator reads how a run ended
 	ctx   context.Context
@@ -169,28 +183,11 @@ func (e *Engine) Resume(context.Context, string, domain.UserInput) (<-chan domai
 	return nil, fmt.Errorf("einohand: resume not yet implemented")
 }
 
-// Cancel stops a session's live run; idempotent on idle sessions.
-func (e *Engine) Cancel(_ context.Context, sessionID string) error {
-	e.mu.Lock()
-	run := e.runs[sessionID]
-	e.mu.Unlock()
-	if run != nil {
-		run.cancel()
-	}
-	return nil
-}
-
 // IsLive is the one truth about liveness.
 func (e *Engine) IsLive(sessionID string) bool {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	return e.runs[sessionID] != nil
-}
-
-func (e *Engine) register(sessionID string, run *liveRun) {
-	e.mu.Lock()
-	e.runs[sessionID] = run
-	e.mu.Unlock()
 }
 
 // release unregisters the run — only if the slot still points at THIS run
@@ -216,6 +213,8 @@ type resolvedRequest struct {
 	compaction       string
 	mcps             []string
 	wantSkills       bool
+	wantSurface      bool
+	registrationID   string
 	alayaDisabled    bool
 	maxParallel      int
 	allowedSubagents []string
@@ -307,22 +306,24 @@ func (e *Engine) resolve(req domain.GoalRequest, pinned *registry.AgentSpec) (re
 			req.Model = spec.Model
 		}
 		r.agent = spec.Name
+		r.registrationID = spec.RegistrationID
 		r.allow = spec.Tools
 		r.workDir = spec.Folder
 		r.compaction = spec.Compaction
 		r.mcps = spec.MCPs
 		r.wantSkills = spec.WantSkills()
+		r.wantSurface = spec.GenerativeUI && spec.EffectiveType() == registry.AgentWard && spec.Ward != ""
 		r.alayaDisabled = !spec.WantAlaya()
 		r.maxParallel = spec.MaxParallel
 		r.allowedSubagents = spec.AllowedSubagents
 		if r.maxSteps <= 0 && spec.MaxSteps > 0 {
 			r.maxSteps = spec.MaxSteps
 		}
-		if spec.SystemPrompt != "" {
-			r.system = spec.SystemPrompt
-		}
-		if req.SystemPrompt != "" {
-			r.system = strings.TrimSpace(r.system) + "\n\n" + req.SystemPrompt
+		if authored := spec.AuthoredPrompt(); authored != "" {
+			r.system = authored
+			if req.SystemPrompt != "" {
+				r.system += "\n\n" + req.SystemPrompt
+			}
 		}
 	}
 	if r.maxSteps <= 0 {
@@ -354,7 +355,8 @@ func (e *Engine) RunGoal(ctx context.Context, req domain.GoalRequest) (<-chan do
 	if err != nil {
 		return nil, err
 	}
-	abortPrep, err := e.prepareRoot(ctx, &req, pinned)
+	var recall domain.MemoryRecallContext
+	abortPrep, err := e.prepareRoot(ctx, &req, pinned, &recall)
 	if err != nil {
 		return nil, err
 	}
@@ -379,15 +381,6 @@ func (e *Engine) RunGoal(ctx context.Context, req domain.GoalRequest) (<-chan do
 	}
 	if r.localOnly && req.ProviderFingerprint != "" && req.ProviderFingerprint != providers.RoutingFingerprint(prov) {
 		return nil, fmt.Errorf("local-only provider changed before dispatch")
-	}
-	execID, err := e.deps.Store.EnsureSession(r.sessionID, string(domain.SessionTypeResearch))
-	if err != nil {
-		return nil, err
-	}
-	if r.alayaDisabled {
-		if err := e.deps.Store.ExcludeSessionFromDistillation(r.sessionID); err != nil {
-			return nil, err
-		}
 	}
 	chat, err := e.newModel(ctx, prov, token, r.modelID, r.localOnly)
 	if err != nil {
@@ -420,8 +413,15 @@ func (e *Engine) RunGoal(ctx context.Context, req domain.GoalRequest) (<-chan do
 		runCtx, cancel = context.WithCancel(base)
 	}
 	events := make(chan domain.TimelineEvent, 64)
-	run := &liveRun{cancel: cancel, steers: newSteerQueue(), grants: newGrantQueue(r.maxSteps), agent: r.agent, execID: execID, sessionID: r.sessionID, losses: &lossLog{}, ctx: runCtx, done: make(chan struct{})}
-	e.register(r.sessionID, run)
+	run := &liveRun{surfaceEnabled: r.wantSurface, attemptID: rand.Text(), cancel: cancel, steers: newSteerQueue(), grants: newGrantQueue(r.maxSteps), agent: r.agent, sessionID: r.sessionID, losses: &lossLog{}, ctx: runCtx, done: make(chan struct{})}
+	execID, err := e.admitRoot(ctx, r, run)
+	if err != nil {
+		cancel()
+		return nil, err
+	}
+	if store.HasGuardedGoalSubmission(ctx) {
+		e.titleRoot(req)
+	}
 	baseTools := handmcp.FilterByServers(toolList(e.toolsFor(r.sessionID)), r.mcps)
 	if pinned != nil || store.IsWardenID(r.sessionID) {
 		baseTools = withoutWardTransitions(baseTools)
@@ -436,13 +436,19 @@ func (e *Engine) RunGoal(ctx context.Context, req domain.GoalRequest) (<-chan do
 		baseTools = append(baseTools, handagents.NewListTool(e.deps.Snapshot), handagents.NewShowTool(e.deps.Snapshot))
 	}
 	in := driveInput{
-		scope: runScope{sessionID: r.sessionID, execID: execID, agent: r.agent, events: events, losses: run.losses, localOnly: r.localOnly, workDir: r.workDir},
+		scope: runScope{artifactAllowed: allowsArtifact(r.allow), connectorAllowed: allowsConnectorAction(r.allow, r.localOnly), sessionID: r.sessionID, execID: execID, agent: r.agent, events: events, losses: run.losses, localOnly: r.localOnly, workDir: r.workDir, submissionRunID: run.submissionRunID(ctx)},
 		req:   r, chat: bound, chatFree: chat, provider: prov,
-		tools: inventory(baseTools, r.allow, r.localOnly),
+		tools:  inventory(baseTools, r.allow, r.localOnly),
+		recall: recall,
 	}
 	if e.deps.RunDir != nil {
 		in.scope.rundir = e.deps.RunDir(r.sessionID)
 	}
+	if in.scope.artifactAllowed && e.deps.Artifacts != nil && e.deps.Artifacts.Enabled() {
+		in.req.system += "\n\nFor requested deliverables, write a file and run karta artifact publish PATH --json {\"title\":\"Title\"} as a separate command. Use the committed receipt viewer_url in your answer."
+	}
+	in.scope.files = &chatFiles{store: e.deps.Store, session: r.sessionID, dir: in.scope.rundir, home: e.deps.AttachmentHome}
+	in.tools = append(in.tools, inventory(in.scope.files.tools(), r.allow, r.localOnly)...)
 	// delegation (40): a root under a cap may start specialists; the verbs
 	// join its inventory and its prompt says they exist
 	in.scope.delegator = e.delegatorFor(run, in.scope, in)
@@ -455,6 +461,7 @@ func (e *Engine) RunGoal(ctx context.Context, req domain.GoalRequest) (<-chan do
 			in.req.system = strings.TrimSpace(in.req.system + "\n\n" + delegationNote)
 		}
 	}
+	e.offerSurface(&in, run)
 	started = true
 	go e.drive(runCtx, in, run)
 	return events, nil

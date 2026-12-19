@@ -513,7 +513,7 @@ test('workspace request budget: local paging, known ID navigation, lazy evidence
   const view = await openMemory(page);
   await expect(page.getByRole('button', { name: 'Toggle right sidebar' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Clear conversation' })).toHaveCount(0);
-  await expect.poll(() => page.locator('#workspace').evaluate((el) => Math.round(el.getBoundingClientRect().right))).toBe(page.viewportSize()!.width);
+  await expect.poll(() => page.locator('#workspace').evaluate((el) => Math.round(el.getBoundingClientRect().right - (document.querySelector('.workspace-frame')?.getBoundingClientRect().right ?? innerWidth)))).toBe(0);
   const query = view.getByRole('searchbox', { name: 'Search what agents remember' });
   await query.fill('package');
   const cards = view.getByRole('article');

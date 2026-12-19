@@ -47,6 +47,8 @@ func (s *Server) DeleteWard(w http.ResponseWriter, r *http.Request, name string)
 			return
 		}
 	}
+	s.speechAdmission.Lock()
+	defer s.speechAdmission.Unlock()
 	c := warddelete.ForVault(s.db, s.wards)
 	if err := c.Recover(r.Context()); err != nil {
 		writeError(w, http.StatusConflict, "recovery_required", "a previous ward deletion needs recovery")
@@ -54,9 +56,15 @@ func (s *Server) DeleteWard(w http.ResponseWriter, r *http.Request, name string)
 	}
 	ids, committed, err := c.Delete(r.Context(), name)
 	if committed {
+		s.detachArtifactSource("", name)
 		gate.EvictWard(name)
 		s.wardEvictor(name)
 		for _, id := range ids {
+			s.detachArtifactSource(id, "")
+			s.clearAttachmentCopies(id)
+			if s.speech != nil {
+				s.speech.CancelSession(id)
+			}
 			if s.wardDropper != nil {
 				s.wardDropper(id)
 			}

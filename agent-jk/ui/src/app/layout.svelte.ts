@@ -28,7 +28,7 @@ export type { Drawer, LeftMode, PanelTab, RightMode, ShownMode } from './layout-
 /** The persisted (preferred) layout — the contract's `layout` block, camelCased. */
 export type LayoutSnapshot = {
   leftMode: LeftMode; leftWidth: number; leftLastShown: ShownMode;
-  rightMode: RightMode; rightWidth: number; rightTab: PanelTab | null;
+  rightMode: RightMode; rightWidth: number; rightTab: PanelTab | null; pinnedSessions?: string[]; recentChatModels?: string[];
 };
 
 export function createLayout() {
@@ -45,19 +45,22 @@ export function createLayout() {
     /** Live steps already auto-opened once — kept above the view so a remount never re-opens one the user collapsed. */
     autoOpened: Set<string>;
   }>({
-    mode: 'closed',
+    mode: 'docked',
     width: RIGHT.default,
     tab: null, // null = the session-type default (design G1 F7)
     expandedSteps: new Set(),
     autoOpened: new Set(),
   });
   // Transient.
+  let pinnedSessions = $state<string[]>([]);
+  let recentChatModels = $state<string[]>([]);
   let drawer = $state<Drawer>(null);
   let viewportW = $state(1440);
+  let viewportH = $state(900);
 
   // Effective — pure arithmetic over the preferences and the viewport.
   const view = $derived<LayoutView>(
-    computeLayout({ leftMode: left.mode, leftWidth: left.width, rightMode: right.mode, rightWidth: right.width }, viewportW, drawer),
+    computeLayout({ leftMode: left.mode, leftWidth: left.width, rightMode: right.mode, rightWidth: right.width }, viewportW, drawer, viewportH),
   );
 
   // Breakpoint crossing (ResizeObserver → setViewport): an open drawer
@@ -93,6 +96,17 @@ export function createLayout() {
   function setRightTab(tab: PanelTab | null) {
     right.tab = tab;
     touched.add('rightTab');
+  }
+
+  function togglePin(id: string) {
+    if (pinnedSessions.includes(id)) pinnedSessions = pinnedSessions.filter((pin) => pin !== id);
+    else if (pinnedSessions.length < 100) pinnedSessions = [...pinnedSessions, id];
+    touched.add('pinnedSessions');
+  }
+
+  function recordChatModel(model: string) {
+    recentChatModels = [model, ...recentChatModels.filter(item => item !== model)].slice(0, 4);
+    touched.add('recentChatModels');
   }
 
   // --- Transitions (design.md table) -----------------------------------
@@ -150,8 +164,9 @@ export function createLayout() {
 
   /** The workspace root's measured width (ResizeObserver); never written
    *  into the preferred state. */
-  function setViewport(w: number) {
+  function setViewport(w: number, h = viewportH) {
     if (Number.isFinite(w) && w > 0 && w !== viewportW) viewportW = Math.round(w);
+    if (Number.isFinite(h) && h > 0 && h !== viewportH) viewportH = Math.round(h);
   }
 
   // --- Persistence (ui-preferences) -----------------------------------
@@ -160,6 +175,8 @@ export function createLayout() {
   const snapshot = $derived.by<LayoutSnapshot>(() => ({
     leftMode: left.mode, leftWidth: left.width, leftLastShown: left.lastShown,
     rightMode: right.mode, rightWidth: right.width, rightTab: right.tab,
+    ...(pinnedSessions.length ? { pinnedSessions: [...pinnedSessions] } : {}),
+    ...(recentChatModels.length ? { recentChatModels: [...recentChatModels] } : {}),
   }));
   /** The stored fields over this store's defaults (a full snapshot). */
   function normalized(stored: Partial<LayoutSnapshot> | undefined): LayoutSnapshot {
@@ -167,9 +184,11 @@ export function createLayout() {
       leftMode: stored?.leftMode ?? 'expanded',
       leftWidth: typeof stored?.leftWidth === 'number' ? clampLeftWidth(stored.leftWidth) : LEFT.default,
       leftLastShown: stored?.leftLastShown ?? 'expanded',
-      rightMode: stored?.rightMode ?? 'closed',
+      rightMode: stored?.rightMode ?? 'docked',
       rightWidth: typeof stored?.rightWidth === 'number' ? clampRightWidth(stored.rightWidth) : RIGHT.default,
       rightTab: stored?.rightTab ?? null,
+      ...(stored?.pinnedSessions?.length ? { pinnedSessions: stored.pinnedSessions } : {}),
+      ...(stored?.recentChatModels?.length ? { recentChatModels: stored.recentChatModels.slice(0, 4) } : {}),
     };
   }
   /** Apply stored preferences ONCE at start. Only UNTOUCHED fields: one
@@ -187,6 +206,8 @@ export function createLayout() {
     if (!touched.has('rightMode')) right.mode = want.rightMode;
     if (!touched.has('rightWidth')) right.width = want.rightWidth;
     if (!touched.has('rightTab')) right.tab = want.rightTab;
+    if (!touched.has('pinnedSessions')) pinnedSessions = want.pinnedSessions ?? [];
+    if (!touched.has('recentChatModels')) recentChatModels = want.recentChatModels ?? [];
   }
 
   return {
@@ -195,6 +216,7 @@ export function createLayout() {
     get snapshot() { return snapshot; },
     normalized,
     restore,
+    get viewportWidth() { return viewportW; },
     get view() {
       return view;
     },
@@ -211,8 +233,13 @@ export function createLayout() {
     get rightExpanded() {
       return view.effRight === 'docked' || drawer === 'right';
     },
+    get pinnedSessions() { return pinnedSessions; },
+    get recentChatModels() { return recentChatModels; },
+    recordChatModel,
+    togglePin,
     toggleLeft,
     toggleLeftHidden,
+    setLeftMode,
     setRightMode,
     setRightTab,
     toggleRight,

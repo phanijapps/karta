@@ -1,3 +1,5 @@
+import { copyText } from '../clipboard';
+
 // Post-DOMPurify Svelte action attaching quiet Copy buttons to fenced <pre>
 // code blocks without relaxing DOMPurify's FORBID_TAGS: ['button'] guarantee.
 export function codeCopy(node: HTMLElement) {
@@ -12,10 +14,11 @@ export function codeCopy(node: HTMLElement) {
       btn.setAttribute('aria-label', 'Copy code');
       btn.addEventListener('click', () => {
         const text = pre.querySelector('code')?.textContent ?? pre.textContent ?? '';
-        void navigator.clipboard?.writeText(text).then(() => {
+        void copyText(text).then((copied) => {
+          if (!copied) return;
           btn.textContent = 'Copied';
           setTimeout(() => { btn.textContent = 'Copy'; }, 1400);
-        }).catch(() => {});
+        });
       });
       pre.appendChild(btn);
     }

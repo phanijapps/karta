@@ -7,3 +7,5 @@ generate:
   models: true
   # chi-mounted server interface (the daemon's stack: net/http + chi).
   chi-server: true
+output-options:
+  exclude-tags: [connector-worker]
