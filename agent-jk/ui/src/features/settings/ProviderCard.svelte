@@ -2,10 +2,11 @@
   import { Cloud, HardDrive, Server, Pencil, RefreshCw, Info } from '@lucide/svelte';
   import type { Provider } from '../../shared/api/client';
 
-  let { provider, modelSummary, busy = false, failure = '', outcome = '', onview, onedit, onrefresh }: {
+  let { provider, modelSummary, busy = false, actionsDisabled = false, failure = '', outcome = '', onview, onedit, onrefresh }: {
     provider: Provider;
     modelSummary: string;
     busy?: boolean;
+    actionsDisabled?: boolean;
     failure?: string;
     outcome?: string;
     onview: () => void;
@@ -36,10 +37,10 @@
     {#if failure}<p class="failure" role="alert">{failure}</p>{:else if outcome}<p class="outcome" role="status">{outcome}</p>{/if}
     <div class="actions">
       {#if provider.origin === 'file'}
-        <button id={`provider-edit-${provider.name}`} class="studio-btn" aria-label={`Edit ${provider.name}`} disabled={busy} onclick={onedit}><Pencil size={14} aria-hidden="true" /> Edit</button>
+        <button id={`provider-edit-${provider.name}`} class="studio-btn" aria-label={`Edit ${provider.name}`} disabled={busy || actionsDisabled} onclick={onedit}><Pencil size={14} aria-hidden="true" /> Edit</button>
       {/if}
       <button class="studio-btn" aria-label={`View ${provider.name}`} onclick={onview}><Info size={14} aria-hidden="true" /> View</button>
-      <button class="studio-btn refresh" aria-label={`Refresh models for ${provider.name}`} disabled={busy} onclick={onrefresh}><RefreshCw size={14} aria-hidden="true" /> {busy ? 'Refreshing…' : 'Refresh'}</button>
+      <button class="studio-btn refresh" aria-label={`Refresh models for ${provider.name}`} disabled={busy || actionsDisabled} onclick={onrefresh}><RefreshCw size={14} aria-hidden="true" /> {busy ? 'Refreshing…' : 'Refresh'}</button>
     </div>
   </div>
 </article>

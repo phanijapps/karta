@@ -87,6 +87,7 @@ async function openProviders(page: Page) {
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Settings', exact: true });
   await dialog.getByRole('button', { name: 'Providers', exact: true }).click();
+  await dialog.locator('.metadata-disclosure summary').click();
   return dialog;
 }
 
@@ -187,6 +188,7 @@ test('the catalog vendor is visible on the provider and editable on a managed on
   await page.keyboard.press('Escape');
   await dialog.getByRole('button', { name: 'Edit zai', exact: true }).click();
   const form = dialog.getByRole('form', { name: 'Edit provider' });
+  await form.getByText('Advanced settings', { exact: true }).click();
   const field = form.getByRole('textbox', { name: 'Catalog vendor' });
   await expect(field).toHaveValue('zai-coding-plan');
   await field.fill('zai');
@@ -254,6 +256,7 @@ test('create omits an empty catalog vendor; an edit that clears it sends ""', as
   expect(posts[0]).not.toHaveProperty('catalog');
   await dialog.getByRole('button', { name: 'Edit zai', exact: true }).click();
   form = dialog.getByRole('form', { name: 'Edit provider' });
+  await form.getByText('Advanced settings', { exact: true }).click();
   await form.getByRole('textbox', { name: 'Catalog vendor' }).fill('');
   await form.getByRole('button', { name: 'Save changes' }).click();
   await expect.poll(() => patches.length).toBeGreaterThanOrEqual(1);

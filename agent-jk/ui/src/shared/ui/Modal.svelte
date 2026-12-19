@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import type { Snippet } from 'svelte';
-  let { label, kind = 'settings', compact = false, onclose, children }: {
-    label: string; kind?: 'settings' | 'left' | 'right' | 'sheet' | 'dialog'; compact?: boolean; onclose: () => void; children: Snippet;
+  let { label, kind = 'settings', compact = false, fullOnNarrow = false, onclose, children }: {
+    label: string; kind?: 'settings' | 'left' | 'right' | 'sheet' | 'dialog'; compact?: boolean; fullOnNarrow?: boolean; onclose: () => void; children: Snippet;
   } = $props();
   let dialog: HTMLDialogElement;
   onMount(() => {
@@ -12,7 +12,7 @@
     return () => { dialog.close(); opener?.focus({ preventScroll: true }); };
   });
   function trapFocus(event: KeyboardEvent) {
-    if (event.key !== 'Tab') return;
+    if (event.key !== 'Tab' || !(event.target instanceof Element) || event.target.closest('dialog') !== dialog) return;
     const controls = [...dialog.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], details > summary, [tabindex="0"]')].filter(el => el.getClientRects().length > 0);
     const first = controls[0];
     const last = controls.at(-1);
@@ -21,7 +21,7 @@
   }
 </script>
 
-<dialog bind:this={dialog!} aria-label={label} class:settings={kind === 'settings'} class:left={kind === 'left'} class:right={kind === 'right'} class:sheet={kind === 'sheet'} class:card-dialog={kind === 'dialog'} class:compact onkeydown={trapFocus} oncancel={(event) => { event.preventDefault(); onclose(); }} onclick={(event) => { if (event.target === dialog) { const rect = dialog.getBoundingClientRect(); if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) onclose(); } }}>
+<dialog bind:this={dialog!} aria-label={label} class:settings={kind === 'settings'} class:left={kind === 'left'} class:right={kind === 'right'} class:sheet={kind === 'sheet'} class:card-dialog={kind === 'dialog'} class:compact class:full-on-narrow={fullOnNarrow} onkeydown={trapFocus} oncancel={(event) => { event.preventDefault(); onclose(); }} onclick={(event) => { if (event.target === dialog) { const rect = dialog.getBoundingClientRect(); if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) onclose(); } }}>
   <div class="modal-body">{@render children()}</div>
 </dialog>
 
@@ -38,6 +38,7 @@
   .right { margin-left: auto; }
   .sheet { width: 100%; height: min(42rem, 85dvh); margin: auto 0 0; border-radius: var(--ds-radius-dialog) var(--ds-radius-dialog) 0 0; }
   @media (max-width:800px), (max-width:1000px) and (max-height:500px) {
+    .card-dialog.full-on-narrow { width:100vw;height:var(--workspace-visible-height,100dvh);max-height:var(--workspace-visible-height,100dvh);margin:0;border:0;border-radius:0; }
     .left, .right, .settings { width:100vw;height:var(--workspace-visible-height,100dvh);max-width:100%;margin:0;border:0;border-radius:0; }
   }
 </style>

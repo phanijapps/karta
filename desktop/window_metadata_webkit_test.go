@@ -61,7 +61,10 @@ func TestWindowModelMetadata(t *testing.T) {
 	if _, err := sess.Eval(ctx, `(function(){var d=document.querySelector('dialog[aria-label="Settings"]'); Array.from(d.querySelectorAll('button')).filter(function(b){return b.textContent.trim()==='Providers';})[0].click(); return 'providers';})()`); err != nil {
 		t.Fatal(err)
 	}
-	waitForJS(t, ctx, sess, `!!document.querySelector('.catalog-status')`, 30*time.Second)
+	waitForJS(t, ctx, sess, `!!document.querySelector('.catalog-status summary small')`, 30*time.Second)
+	if _, err := sess.Eval(ctx, `document.querySelector('.catalog-status summary').click(); 'expanded'`); err != nil {
+		t.Fatal(err)
+	}
 	text, err := sess.Eval(ctx, `(function(){var b=document.querySelector('.catalog-status'); return b ? b.innerText : '';})()`)
 	if err != nil {
 		t.Fatal(err)
@@ -85,7 +88,11 @@ func TestWindowModelMetadata(t *testing.T) {
 		t.Errorf("no refresh control may be shown when the daemon reports the refresh disabled; buttons: %q", buttons)
 	}
 	// The provider's catalog vendor reads as "by address" for an undeclared one.
-	field, err := sess.Eval(ctx, `(function(){var inputs=Array.from(document.querySelectorAll('dialog[aria-label="Settings"] input[readonly]')); var i=inputs.find(function(x){return x.closest('label') && x.closest('label').textContent.indexOf('Catalog vendor')===0;}); return i ? i.value : '(no field)';})()`)
+	if _, err := sess.Eval(ctx, `document.querySelector('button[aria-label="View ollama"]').click(); 'viewed'`); err != nil {
+		t.Fatal(err)
+	}
+	waitForJS(t, ctx, sess, `!!document.querySelector('dialog[aria-label="View ollama"] input[readonly]')`, 15*time.Second)
+	field, err := sess.Eval(ctx, `(function(){var inputs=Array.from(document.querySelectorAll('dialog[aria-label="View ollama"] input[readonly]')); var i=inputs.find(function(x){return x.closest('label') && x.closest('label').textContent.indexOf('Catalog vendor')===0;}); return i ? i.value : '(no field)';})()`)
 	if err != nil {
 		t.Fatal(err)
 	}

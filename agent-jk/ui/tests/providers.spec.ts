@@ -311,6 +311,7 @@ test('provider locality is explicit and resets when its endpoint changes', async
   const dialog = await openSettings(page);
   await dialog.getByRole('button', { name: 'Edit zai', exact: true }).click();
   let form = dialog.getByRole('form', { name: 'Edit provider' });
+  await form.getByText('Advanced settings', { exact: true }).click();
   await form.getByLabel('Default model locality').selectOption('cloud');
   await form.getByRole('button', { name: 'Save changes' }).click();
   await expect(form).toHaveCount(0);
@@ -318,6 +319,7 @@ test('provider locality is explicit and resets when its endpoint changes', async
   await dialog.getByRole('button', { name: 'Edit zai', exact: true }).click();
   form = dialog.getByRole('form', { name: 'Edit provider' });
   await form.getByRole('textbox', { name: 'Base URL' }).fill('http://localhost:11434/v1');
+  await form.getByText('Advanced settings', { exact: true }).click();
   await expect(form.getByLabel('Default model locality')).toHaveValue('unknown');
   await form.getByRole('button', { name: 'Save changes' }).click();
   await expect(form).toHaveCount(0);
@@ -394,4 +396,93 @@ test('the editor cannot be dismissed while a save is pending', async ({ page }) 
   release();
   await expect(form).toHaveCount(0);
   await expect(dialog.getByRole('button', { name: 'Edit zai' })).toBeFocused();
+});
+
+test('dirty editor asks before discarding and restores focus', async ({ page }) => {
+  await mockProviderList(page, [managedProvider]);
+  const dialog = await openSettings(page);
+  const opener = dialog.getByRole('button', { name: 'Edit zai' });
+  await opener.click();
+  const editor = page.getByRole('dialog', { name: 'Edit provider' });
+  await editor.getByRole('textbox', { name: 'Base URL' }).fill('https://api.z.ai/v2');
+  await editor.getByRole('button', { name: 'Cancel' }).click();
+  const confirm = page.getByRole('dialog', { name: 'Discard changes' });
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(editor.getByRole('textbox', { name: 'Base URL' })).toHaveValue('https://api.z.ai/v2');
+  await page.keyboard.press('Escape');
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole('button', { name: 'Discard changes' }).click();
+  await expect(editor).toHaveCount(0);
+  await expect(opener).toBeFocused();
+  await opener.click();
+  await expect(editor.getByRole('textbox', { name: 'Base URL' })).toHaveValue('https://api.z.ai/v1');
+  await page.keyboard.press('Escape');
+  await expect(confirm).toHaveCount(0);
+  await expect(editor).toHaveCount(0);
+});
+
+test('cached model details are searchable without testing the connection', async ({ page }) => {
+  await mockProviderList(page, [managedProvider]);
+  await page.route('**/api/models', route => route.fulfill({ json: { models: [
+    { provider: 'zai', id: 'glm-chat', chat_capability: 'chat', effective_window: 128000, window_source: 'catalog' },
+    { provider: 'zai', id: 'glm-other', chat_capability: 'unknown' },
+    { provider: 'ollama', id: 'local-only', chat_capability: 'chat' },
+  ] } }));
+  let tests = 0;
+  await page.route('**/api/providers/zai/models', route => { tests++; return route.fulfill({ json: { models: [] } }); });
+  const dialog = await openSettings(page);
+  await expect(dialog.getByRole('article', { name: 'zai' })).toContainText('1 chat · 1 unverified');
+  await dialog.getByRole('button', { name: 'View zai' }).click();
+  const details = page.getByRole('dialog', { name: 'View zai' });
+  await expect(details.getByRole('heading', { name: 'Cached models (2)' })).toBeVisible();
+  await details.getByRole('textbox', { name: 'Search models' }).fill('glm-chat');
+  await expect(details.getByRole('listitem')).toHaveCount(1);
+  await expect(details.getByRole('listitem')).toContainText('glm-chat');
+  expect(tests).toBe(0);
+});
+
+test('an unconfirmed save unlocks the dialog and preserves the draft for review', async ({ page }) => {
+  await mockProviderList(page, [managedProvider]);
+  await page.route('**/api/providers/zai', route => route.fulfill({ status: 200, contentType: 'application/json', body: '{' }));
+  const dialog = await openSettings(page);
+  await dialog.getByRole('button', { name: 'Edit zai' }).click();
+  const editor = page.getByRole('dialog', { name: 'Edit provider' });
+  await editor.getByRole('textbox', { name: 'Base URL' }).fill('https://api.z.ai/v2');
+  await editor.getByRole('button', { name: 'Save changes' }).click();
+  await expect(editor.getByRole('alert')).toContainText('Could not confirm the save');
+  await expect(editor.getByRole('textbox', { name: 'Base URL' })).toHaveValue('https://api.z.ai/v2');
+  await expect(editor.getByRole('button', { name: 'Cancel' })).toBeEnabled();
+  await expect(editor.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  await editor.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('dialog', { name: 'Discard changes' }).getByRole('button', { name: 'Discard changes' }).click();
+  await expect(editor).toHaveCount(0);
+});
+
+test('save stays locked until the provider list has reconciled', async ({ page }) => {
+  let provider = managedProvider;
+  let edited = false;
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/providers', async route => {
+    if (edited) await pending;
+    return route.fulfill({ json: { providers: [provider] } });
+  });
+  await page.route('**/api/providers/zai', route => {
+    provider = { ...managedProvider, base_url: 'https://api.z.ai/v2', api_key_env: 'NEW_KEY' };
+    edited = true;
+    return route.fulfill({ json: provider });
+  });
+  const dialog = await openSettings(page);
+  await dialog.getByRole('button', { name: 'Edit zai' }).click();
+  const editor = page.getByRole('dialog', { name: 'Edit provider' });
+  await editor.getByRole('textbox', { name: 'Base URL' }).fill(provider.base_url + '2');
+  await editor.getByRole('button', { name: 'Save changes' }).click();
+  await expect.poll(() => edited).toBe(true);
+  await expect(editor.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+  release();
+  await expect(editor).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Edit zai' }).click();
+  await expect(editor.getByRole('textbox', { name: 'Base URL' })).toHaveValue('https://api.z.ai/v2');
+  await expect(editor.getByRole('textbox', { name: 'Variable name' })).toHaveValue('NEW_KEY');
 });
