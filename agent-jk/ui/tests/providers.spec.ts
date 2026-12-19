@@ -40,18 +40,21 @@ async function openSettings(page: Page) {
 test('lists providers with origins, credential status, and no secret values', async ({ page }) => {
   await mockProviderList(page, [configProvider, managedProvider]);
   const dialog = await openSettings(page);
-  await expect(dialog.getByRole('button', { name: /ollama/ })).toContainText('config.yaml');
-  await expect(dialog.getByRole('button', { name: /zai/ })).toContainText('Managed');
-  await expect(dialog.getByRole('button', { name: /zai/ })).toContainText('Credential set');
-  await dialog.getByRole('button', { name: /zai/ }).click();
+  const ollama = dialog.getByRole('article', { name: 'ollama' });
+  const zai = dialog.getByRole('article', { name: 'zai' });
+  await expect(ollama).toContainText('config.yaml');
+  await expect(zai).toContainText('Managed');
+  await expect(zai).toContainText('Credential set');
+  await expect(zai.getByRole('button', { name: 'Edit zai' })).toBeVisible();
+  await expect(ollama.getByRole('button', { name: 'Edit ollama' })).toHaveCount(0);
+  await zai.getByRole('button', { name: 'View zai' }).click();
   await expect(dialog.getByRole('textbox', { name: 'Base URL' })).toHaveValue('https://api.z.ai/v1');
-  // Edit/delete only for managed providers; config origin stays read-only.
-  await expect(dialog.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
-  await dialog.getByRole('button', { name: /ollama/ }).click();
-  await expect(dialog.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0);
-  await expect(dialog.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await ollama.getByRole('button', { name: 'View ollama' }).click();
+  const details = page.getByRole('dialog', { name: 'View ollama' });
+  await expect(details.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0);
   for (const name of ['Provider name', 'Base URL']) {
-    await expect(dialog.getByRole('textbox', { name })).not.toBeEditable();
+    await expect(details.getByRole('textbox', { name })).not.toBeEditable();
   }
 });
 
@@ -61,6 +64,7 @@ test('test connection lists discovered models', async ({ page }) => {
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ models: [{ id: 'glm-5.3' }, { id: 'qwen:7b' }] }) }),
   );
   const dialog = await openSettings(page);
+  await dialog.getByRole('button', { name: 'View ollama' }).click();
   await dialog.getByRole('button', { name: 'Test connection' }).click();
   await expect(dialog.getByRole('heading', { name: /Connection OK — models \(2\)/ })).toBeVisible();
   await expect(dialog.getByText('glm-5.3')).toBeVisible();
@@ -80,9 +84,11 @@ test('test connection renders each typed failure with guidance', async ({ page }
       route.fulfill({ status: testCase.status, contentType: 'application/json', body: JSON.stringify(testCase.body) }),
     );
     const dialog = await openSettings(page);
+    await dialog.getByRole('button', { name: 'View ollama' }).click();
     await dialog.getByRole('button', { name: 'Test connection' }).click();
     await expect(dialog.getByRole('heading', { name: 'Connection failed' })).toBeVisible();
     await expect(dialog.getByText(testCase.guidance)).toBeVisible();
+    await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
   }
 });
@@ -112,8 +118,8 @@ test('add provider succeeds and refreshes the list', async ({ page }) => {
   const submit = form.getByRole('button', { name: 'Create provider' });
   await expect(submit).toBeInViewport({ ratio: 1 });
   await submit.click();
-  await expect(dialog.getByRole('button', { name: /zai-prod/ })).toBeVisible();
-  await expect(dialog.getByRole('button', { name: /zai-prod/ })).toContainText('Credential set');
+  await expect(dialog.getByRole('article', { name: 'zai-prod' })).toBeVisible();
+  await expect(dialog.getByRole('article', { name: 'zai-prod' })).toContainText('Credential set');
   // The key value is never echoed back into the UI.
   await expect(dialog.getByText('one-shot-key')).toHaveCount(0);
 });
@@ -173,13 +179,14 @@ test('edit sends PATCH with explicit credential semantics and refreshes', async 
     return route.fallback();
   });
   const dialog = await openSettings(page);
-  await dialog.getByRole('button', { name: 'Edit', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Edit zai', exact: true }).click();
   const form = dialog.getByRole('form', { name: 'Edit provider' });
   await form.getByRole('textbox', { name: 'Base URL' }).fill('https://api.z.ai/v2');
   // Credential radio stays on env with the existing name: the edit sends
   // the explicit credential object (same reference) plus the new URL.
   await dialog.getByRole('button', { name: 'Save changes' }).click();
   await expect(form).toHaveCount(0); // form closes on success
+  await dialog.getByRole('button', { name: 'View zai' }).click();
   await expect(dialog.getByRole('textbox', { name: 'Base URL' })).toHaveValue('https://api.z.ai/v2');
   expect(patchBody).toEqual({ base_url: 'https://api.z.ai/v2', credential: { kind: 'env', env_name: 'ZAI_API_KEY' } });
 });
@@ -201,9 +208,11 @@ test('delete requires confirmation naming the credential, then refreshes', async
     return route.fallback();
   });
   const dialog = await openSettings(page);
-  await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
-  await expect(dialog.getByRole('alertdialog', { name: 'Delete provider' })).toContainText('zai');
-  await dialog.getByRole('button', { name: 'Delete', exact: true }).last().click();
+  await dialog.getByRole('button', { name: 'View zai' }).click();
+  await page.getByRole('dialog', { name: 'View zai' }).getByRole('button', { name: 'Delete', exact: true }).click();
+  const confirmation = page.getByRole('dialog', { name: 'Delete provider' });
+  await expect(confirmation).toContainText('zai');
+  await confirmation.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(dialog.getByText('No providers configured.')).toBeVisible();
 });
 
@@ -300,18 +309,89 @@ test('provider locality is explicit and resets when its endpoint changes', async
     return route.fulfill({ json: current });
   });
   const dialog = await openSettings(page);
-  await dialog.getByRole('button', { name: 'Edit', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Edit zai', exact: true }).click();
   let form = dialog.getByRole('form', { name: 'Edit provider' });
   await form.getByLabel('Default model locality').selectOption('cloud');
   await form.getByRole('button', { name: 'Save changes' }).click();
   await expect(form).toHaveCount(0);
   expect(patches[0].locality).toBe('cloud');
-  await dialog.getByRole('button', { name: 'Edit', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Edit zai', exact: true }).click();
   form = dialog.getByRole('form', { name: 'Edit provider' });
   await form.getByRole('textbox', { name: 'Base URL' }).fill('http://localhost:11434/v1');
   await expect(form.getByLabel('Default model locality')).toHaveValue('unknown');
   await form.getByRole('button', { name: 'Save changes' }).click();
   await expect(form).toHaveCount(0);
   expect(patches[1].locality).toBeUndefined();
+  await dialog.getByRole('button', { name: 'View zai' }).click();
   await expect(dialog.getByRole('textbox', { name: 'Default model locality' })).toHaveValue('unknown');
+});
+
+test('provider cards filter and remain usable on a narrow viewport', async ({ page }) => {
+  await mockProviderList(page, [configProvider, managedProvider]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockChat(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Toggle left sidebar' }).click();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Settings', exact: true });
+  await dialog.getByRole('button', { name: 'Providers', exact: true }).click();
+  const search = dialog.getByRole('textbox', { name: 'Search providers' });
+  await search.fill('zai');
+  await expect(dialog.getByRole('article')).toHaveCount(1);
+  await expect(dialog.getByRole('article', { name: 'zai' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Add provider' })).toBeInViewport();
+  await dialog.getByRole('button', { name: 'Edit zai' }).click();
+  await expect(dialog.getByRole('button', { name: 'Save changes' })).toBeInViewport({ ratio: 1 });
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog.getByRole('button', { name: 'Edit zai' })).toBeFocused();
+});
+
+test('a provider named constructor has working actions and isolated credential status', async ({ page }) => {
+  await mockProviderList(page, [{ ...managedProvider, name: 'constructor' }]);
+  await page.route('**/api/providers/constructor/models/refresh', route => route.fulfill({ json: { models: [{ id: 'model' }] } }));
+  const dialog = await openSettings(page);
+  const card = dialog.getByRole('article', { name: 'constructor' });
+  await expect(card.getByRole('button', { name: 'Refresh models for constructor' })).toBeEnabled();
+  await expect(card.getByRole('alert')).toHaveCount(0);
+  await card.getByRole('button', { name: 'Refresh models for constructor' }).click();
+  await expect(card.getByRole('status')).toHaveText('Connection OK · 1 model returned');
+});
+
+test('a refresh remains attributed after editing a different provider', async ({ page }) => {
+  await mockProviderList(page, [configProvider, managedProvider]);
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/providers/ollama/models/refresh', async route => {
+    await pending;
+    await route.fulfill({ json: { models: [{ id: 'fresh' }] } });
+  });
+  await page.route('**/api/providers/zai', route => route.fulfill({ json: managedProvider }));
+  const dialog = await openSettings(page);
+  await dialog.getByRole('button', { name: 'Refresh models for ollama' }).click();
+  await dialog.getByRole('button', { name: 'Edit zai' }).click();
+  await dialog.getByRole('button', { name: 'Save changes' }).click();
+  await expect(dialog.getByRole('form', { name: 'Edit provider' })).toHaveCount(0);
+  release();
+  await expect(dialog.getByRole('article', { name: 'ollama' }).getByRole('status')).toHaveText('Connection OK · 1 model returned');
+  await expect(dialog.getByRole('article', { name: 'zai' }).getByRole('status')).toHaveCount(0);
+});
+
+test('the editor cannot be dismissed while a save is pending', async ({ page }) => {
+  await mockProviderList(page, [managedProvider]);
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/providers/zai', async route => {
+    await pending;
+    await route.fulfill({ json: managedProvider });
+  });
+  const dialog = await openSettings(page);
+  await dialog.getByRole('button', { name: 'Edit zai' }).click();
+  const form = dialog.getByRole('form', { name: 'Edit provider' });
+  await form.getByRole('button', { name: 'Save changes' }).click();
+  await expect(form.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(form).toBeVisible();
+  release();
+  await expect(form).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: 'Edit zai' })).toBeFocused();
 });

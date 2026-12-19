@@ -1,6 +1,9 @@
 <script lang="ts">
+  import { tick, untrack } from 'svelte';
+  import { SvelteMap } from 'svelte/reactivity';
   import { brand } from '../../shared/brand.generated';
-  import { Server } from '@lucide/svelte';
+  import { Search, Plus } from '@lucide/svelte';
+  import ProviderCard from './ProviderCard.svelte';
   import Modal from '../../shared/ui/Modal.svelte';
   import {
     listProviders,
@@ -19,6 +22,7 @@
     type ModelCatalogStatus,
     type CatalogRefreshResult,
     type Model,
+    type ModelCatalog,
   } from '../../shared/api/client';
   import { fmtTokens } from '../../shared/ui/format';
 
@@ -29,9 +33,20 @@
     | { kind: 'error'; message: string };
 
   let load = $state<LoadState>({ kind: 'loading' });
-  let providerIndex = $state(0);
-  let testResult = $state<ModelsResult | null>(null);
-  let testing = $state(false);
+  let query = $state('');
+  let detailName = $state('');
+  let catalog = $state<ModelCatalog | null>(null);
+  const results = new SvelteMap<string, ModelsResult>();
+  const running = new SvelteMap<string, boolean>();
+  const revisions = new Map<string, number>();
+  let generation = 0;
+  let catalogGeneration = 0;
+  let loadError = $state('');
+  const filtered = $derived(load.kind === 'ready' ? load.list.filter(p => p.name.toLowerCase().includes(query.trim().toLowerCase())) : []);
+  const selected = $derived(load.kind === 'ready' ? load.list.find(p => p.name === detailName) : undefined);
+  const testResult = $derived(selected ? results.get(selected.name) : undefined);
+  const testing = $derived(selected ? !!running.get(selected.name) : false);
+  let modelQuery = $state('');
 
   // Add/edit form state (managed providers only).
   let showForm = $state(false);
@@ -47,6 +62,8 @@
   let credError = $state(''); // client-side credential validation
   let saving = $state(false);
   let confirmingDelete = $state<Provider | null>(null);
+  let deleting = $state(false);
+  let deleteError = $state('');
 
   // The model-metadata snapshot (what a model IS): its status, the one
   // explicit refresh, and the per-model labels. Opening this section never
@@ -63,53 +80,86 @@
   const validManagedName = (name: string) => managedNamePattern.test(name) && !reservedNames.has(name);
 
   $effect(() => {
-    void reload();
+    untrack(() => void reload());
   });
 
   async function reload() {
-    load = { kind: 'loading' };
-    testResult = null;
+    const attempt = ++generation;
+    loadError = '';
+    if (load.kind !== 'ready') load = { kind: 'loading' };
     try {
       const list = await listProviders();
-      load = { kind: 'ready', list };
-      // The listing is a read (served from memory); the snapshot's status rides it.
-      try {
-        snapshot = (await getModelCatalog()).catalog ?? null;
-      } catch {
-        snapshot = null;
+      if (generation !== attempt) return;
+      const previous = load.kind === 'ready' ? load.list : [];
+      for (const old of previous) {
+        const next = list.find(p => p.name === old.name);
+        if (!next || JSON.stringify(next) !== JSON.stringify(old)) invalidateProvider(old.name);
       }
-      if (providerIndex >= list.length) providerIndex = 0;
+      load = { kind: 'ready', list };
+      if (detailName && !list.some(p => p.name === detailName)) detailName = '';
+      await readCatalog();
     } catch (err) {
-      load = { kind: 'error', message: err instanceof Error ? err.message : String(err) };
+      if (generation !== attempt) return;
+      const message = err instanceof Error ? err.message : String(err);
+      if (load.kind === 'ready') loadError = message;
+      else load = { kind: 'error', message };
     }
   }
 
-  const selected = $derived(load.kind === 'ready' ? load.list[providerIndex] : undefined);
-
-  // Manual catalog refresh: live-fetches this provider's models and
-  // updates the daemon's model catalog (the header picker reads it).
-  async function refreshModels(name: string) {
-    testing = true;
-    testResult = null;
-    const result = await refreshProviderModels(name);
-    const current = selected;
-    if (current?.name === name) {
-      testResult = result;
+  async function readCatalog() {
+    const attempt = ++catalogGeneration;
+    try {
+      const next = await getModelCatalog();
+      if (attempt !== catalogGeneration) return;
+      catalog = next;
+      snapshot = next.catalog ?? null;
+    } catch {
+      // Preserve the last successfully read catalog.
     }
-    testing = false;
-    if (result.ok) window.dispatchEvent(new CustomEvent('karta:models-refreshed'));
   }
 
-  async function testConnection(name: string) {
-    testing = true;
-    testResult = null;
-    const result = await listProviderModels(name);
-    const current = selected;
-    if (current?.name === name) {
-      testResult = result;
+  function invalidateProvider(name: string) {
+    revisions.set(name, (revisions.get(name) ?? 0) + 1);
+    results.delete(name);
+  }
+
+  function modelSummary(name: string): string {
+    const models = catalog?.models?.filter(m => m.provider === name) ?? [];
+    const verified = models.filter(m => m.chat_capability === 'chat').length;
+    const unverified = models.filter(m => !m.chat_capability || m.chat_capability === 'unknown').length;
+    if (!models.length && !Object.hasOwn(catalog?.refreshed_at ?? {}, name)) return 'Models not checked';
+    if (unverified) return `${verified} chat · ${unverified} unverified`;
+    return `${verified} chat ${verified === 1 ? 'model' : 'models'}`;
+  }
+
+  function modelOutcome(name: string) {
+    const result = results.get(name);
+    return result?.ok ? `Connection OK · ${result.models.length} ${result.models.length === 1 ? "model" : "models"} returned` : '';
+  }
+
+  function modelFailure(name: string) {
+    const result = results.get(name);
+    return result && !result.ok ? 'Connection failed. View details for recovery.' : '';
+  }
+
+  async function discover(name: string, refresh: boolean) {
+    if (running.get(name)) return;
+    const revision = revisions.get(name) ?? 0;
+    running.set(name, true);
+    try {
+      const result = await (refresh ? refreshProviderModels(name) : listProviderModels(name));
+      if ((revisions.get(name) ?? 0) === revision) results.set(name, result);
+      if (result.ok) {
+        window.dispatchEvent(new CustomEvent('karta:models-refreshed'));
+        await readCatalog();
+      }
+    } finally {
+      running.delete(name);
     }
-    testing = false;
-    if (result.ok) window.dispatchEvent(new CustomEvent('karta:models-refreshed'));
+  }
+  function openDetails(name: string) {
+    detailName = name;
+    modelQuery = '';
   }
 
   function openCreate() {
@@ -129,6 +179,7 @@
 
   function openEdit(p: Provider) {
     editing = p;
+    detailName = '';
     formName = p.name;
     formUrl = p.base_url;
     formLocality = p.locality ?? 'unknown';
@@ -199,6 +250,7 @@
     } else if (formCredKind === 'none') {
       credential = editing ? { kind: 'none' } : undefined; // clear on edit; nothing to clear on create
     }
+    if (saving) return;
     saving = true;
     const result =
       editing === null
@@ -212,32 +264,48 @@
           });
     saving = false;
     if (result.ok) {
+      if (editing) invalidateProvider(editing.name);
+      formCredKey = '';
       showForm = false;
       window.dispatchEvent(new CustomEvent('karta:models-refreshed'));
       await reload();
+      await tick();
       const name = result.provider?.name ?? formName;
-      const list = load.kind === 'ready' ? load.list : [];
-      providerIndex = Math.max(0, list.findIndex((p) => p.name === name));
+      (document.getElementById(`provider-edit-${name}`) ?? document.getElementById('provider-add'))?.focus();
     } else {
       formError = result; // draft stays editable
     }
   }
 
   async function confirmDelete() {
-    if (!confirmingDelete) return;
-    const result = await deleteProvider(confirmingDelete.name);
-    confirmingDelete = null;
+    if (!confirmingDelete || deleting) return;
+    deleting = true;
+    deleteError = '';
+    const name = confirmingDelete.name;
+    const result = await deleteProvider(name);
+    deleting = false;
     if (!result.ok) {
-      formError = result;
-      showForm = true;
+      deleteError = mutationGuidance[result.code];
+      return;
     }
+    confirmingDelete = null;
+    detailName = '';
+    invalidateProvider(name);
     window.dispatchEvent(new CustomEvent('karta:models-refreshed'));
     await reload();
+    await tick();
+    document.getElementById('provider-add')?.focus();
   }
   async function refreshCatalog() {
     refreshingCatalog = true;
     catalogOutcome = await refreshModelCatalog();
-    if (catalogOutcome.ok) snapshot = catalogOutcome.status;
+    if (catalogOutcome.ok) {
+      catalogGeneration++;
+      snapshot = catalogOutcome.status;
+      // The metadata refresh may change chat eligibility of cached models.
+      window.dispatchEvent(new CustomEvent('karta:models-refreshed'));
+      await readCatalog();
+    }
     refreshingCatalog = false;
   }
 
@@ -308,24 +376,31 @@
       <p class="muted">Start the daemon (<code>task dev:all</code>) and retry. No fixture data is shown.</p>
       <button class="secondary" onclick={() => void reload()}>Retry</button>
     </div>
-  {:else if load.list.length === 0}
-    <div class="empty">
-      <p class="muted">No providers configured.</p>
-      <button class="secondary" onclick={openCreate}>Add provider</button>
-    </div>
   {:else}
-    <div class="item-list">
-      {#each load.list as provider, i}
-        <button class:selected={providerIndex === i} aria-pressed={providerIndex === i} onclick={() => { providerIndex = i; testResult = null; }}>
-          <Server size={18} />
-          <span><strong>{provider.name}</strong><small>{provider.type}{provider.origin === 'config' ? ' · from config.yaml' : ''}</small></span>
-          {#if provider.origin === 'file'}<span class="badge">Managed</span>{:else}<span class="badge muted-badge">config.yaml</span>{/if}
-          {#if provider.credential !== 'none'}<span class="badge" class:warn={provider.credential_status !== 'ready'}>{provider.credential_status === 'ready' ? 'Credential set' : provider.credential_status === 'unavailable' ? 'Keyring unavailable' : 'Credential missing'}</span>{/if}
-        </button>
-      {/each}
+    <div class="provider-toolbar">
+      <label class="search"><Search size={16} aria-hidden="true" /><input aria-label="Search providers" placeholder="Search providers…" bind:value={query} /></label>
+      <button id="provider-add" class="primary" onclick={openCreate}><Plus size={16} aria-hidden="true" /> Add provider</button>
     </div>
-    {#if selected}
-      {@const editable = selected.origin === 'file'}
+    {#if loadError}<p role="alert">{loadError} <button class="secondary" onclick={() => void reload()}>Retry</button></p>{/if}
+    {#if !load.list.length}
+      <p class="empty">No providers configured.</p>
+    {:else if !filtered.length}
+      <p class="empty">No providers match your search.</p>
+    {:else}
+      <div class="provider-grid">
+        {#each filtered as provider (provider.name)}
+          <ProviderCard {provider} modelSummary={modelSummary(provider.name)} busy={!!running.get(provider.name)} failure={modelFailure(provider.name)} outcome={modelOutcome(provider.name)} onview={() => openDetails(provider.name)} onedit={() => openEdit(provider)} onrefresh={() => void discover(provider.name, true)} />
+        {/each}
+      </div>
+    {/if}
+  {/if}
+
+  {#if selected}
+    {@const editable = selected.origin === 'file'}
+    <Modal label={`View ${selected.name}`} kind="dialog" compact onclose={() => detailName = ''}>
+      <div class="provider-edit">
+        <header class="provider-head"><h3>{selected.name}</h3><button class="secondary" onclick={() => detailName = ''}>Close</button></header>
+        <div class="provider-fields">
       <div class="fields">
         <label>Provider name<input readonly value={selected.name} /></label>
         <label>Connection type<input readonly value={selected.type} /></label>
@@ -335,11 +410,8 @@
         <label class="full">Credential<input readonly value={credentialSummary(selected)} spellcheck="false" /><small class="muted">{credentialHint(selected)}</small></label>
       </div>
       <div class="actions">
-        <button class="primary" disabled={testing} onclick={() => void testConnection(selected.name)}>{testing ? 'Testing…' : 'Test connection'}</button>
-        <button class="secondary" disabled={testing} onclick={() => void refreshModels(selected.name)}>{testing ? 'Refreshing…' : 'Refresh models'}</button>
-        {#if editable}<button class="secondary" onclick={() => openEdit(selected)}>Edit</button>{/if}
-        {#if editable}<button class="danger" onclick={() => (confirmingDelete = selected)}>Delete</button>{/if}
-        <button class="secondary" onclick={openCreate}>Add provider</button>
+        <button class="primary" disabled={testing} onclick={() => void discover(selected.name, false)}>{testing ? 'Testing…' : 'Test connection'}</button>
+        {#if editable}<button class="danger" disabled={testing} onclick={() => { deleteError = ''; confirmingDelete = selected; }}>Delete</button>{/if}
       </div>
       {#if testResult}
         {#if testResult.ok}
@@ -348,7 +420,8 @@
             {#if testResult.models.length === 0}
               <p class="muted">The provider returned an empty model list (for ollama: pull one with <code>ollama pull …</code>).</p>
             {:else}
-              <ul class="model-list">{#each testResult.models as model}<li><code>{model.id}</code>{#if windowLabel(model)}<small>{windowLabel(model)}</small>{:else}<small>window unknown</small>{/if}</li>{/each}</ul>
+              <label>Search models<input placeholder="Search models…" bind:value={modelQuery} /></label>
+              <ul class="model-list">{#each testResult.models.filter(model => model.id.toLowerCase().includes(modelQuery.trim().toLowerCase())) as model}<li><code>{model.id}</code>{#if windowLabel(model)}<small>{windowLabel(model)}</small>{:else}<small>window unknown</small>{/if}</li>{/each}</ul>
             {/if}
           </div>
         {:else}
@@ -358,7 +431,9 @@
           </div>
         {/if}
       {/if}
-    {/if}
+        </div>
+      </div>
+    </Modal>
   {/if}
 
   {#if load.kind === 'ready'}
@@ -390,10 +465,11 @@
   {/if}
 
   {#if showForm}
-    <Modal label={editing ? 'Edit provider' : 'Add provider'} kind="dialog" compact onclose={() => (showForm = false)}>
+    <Modal label={editing ? 'Edit provider' : 'Add provider'} kind="dialog" compact onclose={() => { if (!saving) { formCredKey = ''; showForm = false; } }}>
       <form class="provider-edit" aria-label={editing ? 'Edit provider' : 'Add provider'} onsubmit={(e) => { e.preventDefault(); void save(); }}>
         <header class="provider-head"><h3>{editing ? `Edit ${editing.name}` : 'Add provider'}</h3></header>
         <div class="provider-fields">
+          <fieldset class="editor-fields" disabled={saving}>
           {#if editing}<p class="muted">Changes apply to new model calls. Calls already admitted may finish with their previous settings.</p>{/if}
           <label>Provider name<input bind:value={formName} placeholder="lowercase-kebab" spellcheck="false" />{#if !validManagedName(formName) && formName !== ''}<small class="muted">Lowercase letters, digits, dashes; 1–64 chars; not a reserved device name (e.g. con). The name becomes the file name — use "zai", not "z.ai".</small>{/if}</label>
           <label>Base URL<input bind:value={formUrl} oninput={(event) => { if (editing && event.currentTarget.value !== editing.base_url) { formLocality = 'unknown'; localityTouched = false; } else if (editing && !localityTouched) { formLocality = editing.locality ?? 'unknown'; } }} placeholder="http://localhost:11434/v1" spellcheck="false" />{#if formUrl !== '' && !/^https?:\/\/.+/.test(formUrl.trim())}<small class="muted">Absolute http(s) URL including the API root — did the https:// prefix get lost?</small>{/if}</label>
@@ -407,6 +483,7 @@
             <label class="radio"><input type="radio" name="cred" value="keyring" bind:group={formCredKind} />Store an API key in the OS keyring</label>
             {#if formCredKind === 'keyring'}<label>API key<input type="password" bind:value={formCredKey} autocomplete="off" /><small class="muted">{editing && editing.credential === 'keyring' ? 'Leave blank to keep the stored key.' : 'Stored once in your OS keyring; never shown again.'}</small></label>{/if}
           </fieldset>
+          </fieldset>
         </div>
         <footer class="provider-actions form-actions">
           {#if credError}
@@ -414,7 +491,7 @@
           {:else if formError}
             <p class="form-error" role="alert">{mutationGuidance[formError.code]}{#if formError.code === 'invalid_provider' && formError.message} — {formError.message}{/if}</p>
           {/if}
-          <button type="button" class="secondary" onclick={() => (showForm = false)}>Cancel</button>
+          <button type="button" class="secondary" disabled={saving} onclick={() => { formCredKey = ''; showForm = false; }}>Cancel</button>
           <button type="submit" class="primary" disabled={saving}>{saving ? 'Saving…' : editing ? 'Save changes' : 'Create provider'}</button>
         </footer>
       </form>
@@ -422,46 +499,46 @@
   {/if}
 
   {#if confirmingDelete}
-    <div class="form-backdrop" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) confirmingDelete = null; }}>
-      <div class="provider-form" role="alertdialog" aria-label="Delete provider">
+    <Modal label="Delete provider" kind="dialog" compact onclose={() => { if (!deleting) confirmingDelete = null; }}>
+      <div class="provider-form">
         <h3>Delete {confirmingDelete.name}?</h3>
         <p class="muted">The provider file is removed{confirmingDelete.credential === 'keyring' ? ' and its stored API key is deleted from the OS keyring' : ''}. This cannot be undone.</p>
+        {#if deleteError}<p class="form-error" role="alert">{deleteError}</p>{/if}
         <div class="form-actions">
-          <button class="secondary" onclick={() => (confirmingDelete = null)}>Cancel</button>
-          <button class="danger" onclick={() => void confirmDelete()}>Delete</button>
+          <button class="secondary" disabled={deleting} onclick={() => (confirmingDelete = null)}>Cancel</button>
+          <button class="danger" disabled={deleting} onclick={() => void confirmDelete()}>{deleting ? 'Deleting…' : 'Delete'}</button>
         </div>
       </div>
-    </div>
+    </Modal>
   {/if}
 </section>
 
 
 <style>
-  .item-list { display: grid; gap: var(--ds-space-2); margin: var(--ds-space-4) 0 var(--ds-space-6); }
-  .item-list button { display: flex; align-items: center; text-align: left; gap: var(--ds-space-3); padding: var(--ds-space-3) var(--ds-space-4); border: 1px solid var(--ds-color-border); border-radius: var(--ds-radius-control); color: var(--ds-color-muted); transition: background-color 120ms ease, border-color 120ms ease; }
-  .item-list button:hover:not(:disabled) { background: var(--ds-color-hover); }
-  .item-list button.selected { background: var(--ds-color-hover); border-color: var(--ds-color-focus); }
-  .item-list strong { color: var(--ds-color-text); }
-  .item-list span:not(.badge) { flex: 1; min-width: 0; }
-  .item-list strong { font-weight: 550; overflow-wrap: anywhere; }
   small { display: block; font-size: 0.75rem; color: var(--ds-color-muted); margin-top: var(--ds-space-1); }
-  .muted-badge { opacity: 0.8; }
-  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: var(--ds-space-6) var(--ds-space-4); margin: var(--ds-space-6) 0; }
+  .provider-toolbar { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
+  .search { display:flex; flex-direction:row; align-items:center; gap:7px; flex:1 1 240px; max-width:340px; min-width:0; padding:7px 10px; border:1px solid var(--ds-color-border); border-radius:var(--ds-radius-control); background:var(--ds-color-field); }
+  .search input { border:0; padding:0; background:transparent; min-width:0; width:100%; }
+  .search:focus-within { outline:2px solid var(--ds-color-focus); outline-offset:1px; }
+  .provider-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); gap:16px; }
+  .fields { display:grid; grid-template-columns:1fr 1fr; gap:var(--ds-space-3); margin:0; }
+  .provider-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  @media(max-width:800px) { .search { max-width:none; flex:1 0 100%; } .provider-toolbar .primary { min-height:44px; } }
   .fields .full { grid-column: 1 / -1; }
   input[readonly] { opacity: 0.9; }
   .catalog-status { margin-top: var(--ds-space-6); padding-top: var(--ds-space-4); border-top: 1px solid var(--ds-color-border); display: grid; gap: var(--ds-space-2); }
   .catalog-status h3 { margin: 0; }
+  .catalog-status .actions { margin: var(--ds-space-2) 0; }
   .catalog-status .badge.warn { margin-left: var(--ds-space-2); }
   .catalog-status .outcome.ok { color: var(--ds-color-text); margin: 0; }
   .catalog-status .outcome.err { color: var(--ds-color-danger-text); margin: 0; }
   .actions { display: flex; align-items: center; gap: var(--ds-space-2); flex-wrap: wrap; margin: var(--ds-space-6) 0; }
   .daemon-error { display: grid; gap: var(--ds-space-3); border: 1px solid var(--ds-color-border); padding: var(--ds-space-4); border-radius: var(--ds-radius-control); }
-  .empty { display: grid; gap: var(--ds-space-4); }
+  .empty { padding:24px; text-align:center; color:var(--ds-color-muted); }
   .test-result { border: 1px solid var(--ds-color-border); padding: var(--ds-space-4); border-radius: var(--ds-radius-control); display: grid; gap: var(--ds-space-2); margin-bottom: var(--ds-space-6); }
   .model-list { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); list-style: none; padding: 0; margin: 0; }
   .model-list li { border: 1px solid var(--ds-color-border); border-radius: var(--ds-radius-control); padding: var(--ds-space-1) var(--ds-space-3); font-size: 0.8125rem; overflow-wrap: anywhere; }
-  .form-backdrop { position: fixed; inset: 0; background: var(--ds-color-overlay); display: grid; place-items: center; z-index: 5; padding: var(--ds-space-4); }
-  .provider-form { background: var(--ds-color-background); border: 1px solid var(--ds-color-border); border-radius: var(--ds-radius-dialog); padding: var(--ds-space-6); width: min(28rem, 100%); display: grid; gap: var(--ds-space-4); max-height: 90vh; overflow-y: auto; }
+  .provider-form { padding: var(--ds-space-6); display: grid; gap: var(--ds-space-4); max-height: 90vh; overflow-y: auto; }
   .provider-form h3 { font-size: 1rem; font-weight: 600; }
   .provider-edit { display: flex; flex-direction: column; max-block-size: calc(100dvh - var(--ds-space-6)); }
   .provider-head, .provider-actions { flex: none; padding: var(--ds-space-3) var(--ds-space-6); }
@@ -473,6 +550,7 @@
   .provider-actions { flex-wrap: wrap; border-block-start: 1px solid var(--ds-color-border); }
   .provider-actions .form-error { flex-basis: 100%; overflow-wrap: anywhere; }
   fieldset { min-inline-size: 0; display: grid; gap: var(--ds-space-2); border: 1px solid var(--ds-color-border); border-radius: var(--ds-radius-control); padding: var(--ds-space-3); }
+  fieldset.editor-fields { border:0; padding:0; gap:var(--ds-space-3); }
   legend { font-size: 0.75rem; color: var(--ds-color-muted); padding: 0 var(--ds-space-2); }
   .provider-fields .radio { display: flex; align-items: center; gap: var(--ds-space-2); padding: var(--ds-space-2); border-radius: var(--ds-radius-control); }
   .radio:has(input:checked) { background: var(--ds-color-accent-soft); font-weight: var(--ds-weight-semibold); }

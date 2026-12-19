@@ -1,6 +1,6 @@
 # Provider cards and ChatGPT sign-in
 
-Status: proposed for approval. This plan refines the [ChatGPT plan provider proposal](chatgpt-plan-provider-proposal.md).
+Status: approved and in progress. Slice 01 is implemented on the feature branch; slice 02 completes the editor decomposition, dirty-close behavior and compact metadata disclosure. This plan refines the [ChatGPT plan provider proposal](chatgpt-plan-provider-proposal.md).
 
 ## Visual review
 

@@ -83,8 +83,8 @@ test('settings refresh action updates the catalog the picker reads', async ({ pa
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Settings', exact: true });
   await dialog.getByRole('button', { name: 'Providers', exact: true }).click(); // Appearance is the default section
-  await dialog.getByRole('button', { name: 'Refresh models' }).click();
-  await page.getByRole('heading', { name: /Connection OK — models \(1\)/ }).waitFor();
+  await dialog.getByRole('button', { name: 'Refresh models for ollama' }).click();
+  await dialog.getByRole('article', { name: 'ollama' }).getByText('Connection OK · 1 model returned').waitFor();
   await page.keyboard.press('Escape');
   await picker.click();
   await expect(choices.getByRole('option', { name: 'fresh-model' })).toBeVisible();
@@ -130,7 +130,7 @@ test('stale selection clears when a refresh removes the model', async ({ page })
   await page.getByRole('listbox').getByRole('option', { name: 'old-model' }).click();
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('dialog', { name: 'Settings', exact: true }).getByRole('button', { name: 'Providers', exact: true }).click();
-  await page.getByRole('dialog', { name: 'Settings', exact: true }).getByRole('button', { name: 'Refresh models' }).click();
+  await page.getByRole('dialog', { name: 'Settings', exact: true }).getByRole('button', { name: 'Refresh models for ollama' }).click();
   await page.keyboard.press('Escape');
   // The removed model's selection clears to the placeholder, not a
   // silent mismatch between displayed option and bound state.
@@ -153,9 +153,11 @@ test('refresh typed failure renders guidance and keeps the catalog', async ({ pa
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Settings', exact: true });
   await dialog.getByRole('button', { name: 'Providers', exact: true }).click(); // Appearance is the default section
-  await dialog.getByRole('button', { name: 'Refresh models' }).click();
-  await expect(dialog.getByRole('heading', { name: 'Connection failed' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Refresh models for ollama' }).click();
+  await expect(dialog.getByText('Connection failed. View details for recovery.')).toBeVisible();
+  await dialog.getByRole('button', { name: 'View ollama' }).click();
   await expect(dialog.getByText(/Could not reach the provider/)).toBeVisible();
+  await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await page.getByRole('combobox', { name: 'Chat model' }).click();
   await expect(page.getByRole('listbox', { name: 'Chat model' }).getByRole('option', { name: 'existing' })).toBeVisible();

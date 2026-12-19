@@ -119,9 +119,11 @@ test('refresh is a click, never automatic: opening, idling and a connection test
   await expect(dialog.getByRole('region', { name: 'Model metadata' })).toBeVisible();
   await page.waitForTimeout(600);
   expect(counts.refresh).toBe(0);
+  await dialog.getByRole('button', { name: 'View zai' }).click();
   await dialog.getByRole('button', { name: 'Test connection' }).click();
   await expect(dialog.getByRole('heading', { name: /Connection OK/ })).toBeVisible();
   expect(counts.refresh).toBe(0);
+  await page.keyboard.press('Escape');
   await dialog.getByRole('button', { name: 'Refresh catalog' }).click();
   await expect(dialog.getByRole('region', { name: 'Model metadata' })).toContainText('Catalog current'); // the mock's last check is later than its fetch
   await expect(dialog.getByRole('region', { name: 'Model metadata' })).toContainText('https://mirror.example/api.json');
@@ -159,6 +161,7 @@ test('no refresh control when no catalog URL is configured; nothing is ever requ
 test('each listed model carries its window with its source — and the conservative one says so', async ({ page }) => {
   await mockDaemon(page);
   const dialog = await openProviders(page);
+  await dialog.getByRole('button', { name: 'View zai' }).click();
   await dialog.getByRole('button', { name: 'Test connection' }).click();
   const list = dialog.getByRole('heading', { name: /Connection OK/ }).locator('..');
   await expect(list.locator('li')).toHaveCount(6);
@@ -179,8 +182,10 @@ test('the catalog vendor is visible on the provider and editable on a managed on
     return route.fallback();
   });
   const dialog = await openProviders(page);
+  await dialog.getByRole('button', { name: 'View zai' }).click();
   await expect(dialog.getByRole('textbox', { name: 'Catalog vendor' })).toHaveValue('zai-coding-plan');
-  await dialog.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.keyboard.press('Escape');
+  await dialog.getByRole('button', { name: 'Edit zai', exact: true }).click();
   const form = dialog.getByRole('form', { name: 'Edit provider' });
   const field = form.getByRole('textbox', { name: 'Catalog vendor' });
   await expect(field).toHaveValue('zai-coding-plan');
@@ -247,8 +252,7 @@ test('create omits an empty catalog vendor; an edit that clears it sends ""', as
   await form.getByRole('button', { name: 'Create provider' }).click();
   await expect.poll(() => posts.length).toBe(1);
   expect(posts[0]).not.toHaveProperty('catalog');
-  await dialog.getByRole('button', { name: /zai/ }).click(); // the mock's managed provider
-  await dialog.getByRole('button', { name: 'Edit', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Edit zai', exact: true }).click();
   form = dialog.getByRole('form', { name: 'Edit provider' });
   await form.getByRole('textbox', { name: 'Catalog vendor' }).fill('');
   await form.getByRole('button', { name: 'Save changes' }).click();
