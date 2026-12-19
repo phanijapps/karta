@@ -964,6 +964,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/model-accounts/chatgpt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read ChatGPT account connection readiness and registrations
+         * @description Local operator only. Reads sanitized registration status without
+         *     contacting OpenAI, renewing credentials, or publishing models.
+         *     Until the account runtime is ready, available is false and accounts is empty.
+         */
+        get: operations["getChatGPTAccountStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/model-accounts/chatgpt/authorizations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Begin a host-local ChatGPT authorization
+         * @description Starts a bounded, one-use authorization in the host's system browser.
+         *     Registration requires a new provider_name; reauthorization or enabling
+         *     plan usage requires the existing account_id and expected_generation. Credential values,
+         *     callback codes, and authorization URLs never cross this API.
+         */
+        post: operations["beginChatGPTAuthorization"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/model-accounts/chatgpt/authorizations/{attempt_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Opaque authorization attempt identifier, not an OAuth code. */
+                attempt_id: components["parameters"]["ChatGPTAttemptID"];
+            };
+            cookie?: never;
+        };
+        /** Poll a host-local authorization attempt */
+        get: operations["getChatGPTAuthorization"];
+        put?: never;
+        post?: never;
+        /** Cancel a pending authorization */
+        delete: operations["cancelChatGPTAuthorization"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/model-accounts/chatgpt/accounts/{account_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Stable opaque account registration identifier. */
+                account_id: components["parameters"]["ChatGPTAccountID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Enable or disable an account-backed model connection
+         * @description Disable fences new admissions and cancels active model requests; it retains the registration.
+         */
+        patch: operations["setChatGPTAccountEnabled"];
+        trace?: never;
+    };
+    "/api/model-accounts/chatgpt/accounts/{account_id}/disconnect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Stable opaque account registration identifier. */
+                account_id: components["parameters"]["ChatGPTAccountID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Disconnect an individual ChatGPT registration
+         * @description Fences admissions, attempts renewable-session revocation, clears local tokens, and retains the registration for reauthorization.
+         */
+        post: operations["disconnectChatGPTAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/models": {
         parameters: {
             query?: never;
@@ -3582,15 +3694,15 @@ export interface components {
             status: "stopping";
         };
         /**
-         * @description The provider connection family. Only OpenAI-compatible endpoints are supported today; the enum reserves the extension point.
+         * @description The provider connection family. ChatGPT plan connections use the account lifecycle and are excluded until the account runtime is ready.
          * @enum {string}
          */
-        ProviderType: "openai-compatible";
+        ProviderType: "openai-compatible" | "chatgpt-plan";
         /**
-         * @description Where the provider is declared. `file` entries live in `config/providers/` and are daemon-managed (editable); `config` entries live in the user-owned `config.yaml` (read-only via API).
+         * @description Where the provider is declared. `file` entries live in `config/providers/` and are daemon-managed (editable); `config` entries live in the user-owned `config.yaml` (read-only via API). Account-backed entries are owned by the model-account lifecycle.
          * @enum {string}
          */
-        ProviderOrigin: "file" | "config";
+        ProviderOrigin: "file" | "config" | "account";
         /**
          * @description Credential resolution state. `ready` — resolvable now; `missing` — referenced but unset or absent; `unavailable` — the keyring cannot be reached; `unset` — no credential reference.
          * @enum {string}
@@ -3607,8 +3719,12 @@ export interface components {
         ProviderCreate: {
             /** @description Daemon-managed name; becomes the file stem. */
             name: string;
-            /** @default openai-compatible */
-            type: components["schemas"]["ProviderType"];
+            /**
+             * @description Account-backed connections are created through the account lifecycle, not this operation.
+             * @default openai-compatible
+             * @enum {string}
+             */
+            type: "openai-compatible";
             base_url: string;
             credential?: components["schemas"]["CredentialInput"];
             locality?: components["schemas"]["ProviderLocality"];
@@ -3640,14 +3756,69 @@ export interface components {
             /** @description Environment variable NAME the daemon reads the credential from at request time. Absent when the provider needs no credential or uses the keyring. */
             api_key_env?: string;
             /**
-             * @description How this provider's credential is referenced (`env` via api_key_env; `keyring` via the api_key marker, file-declared providers only; `none` when absent).
+             * @description How this provider's credential is referenced (`env` via api_key_env; `keyring` via the api_key marker, file-declared providers only; `oauth` for account-backed providers; `none` when absent).
              * @enum {string}
              */
-            credential?: "none" | "env" | "keyring";
+            credential?: "none" | "env" | "keyring" | "oauth";
             origin: components["schemas"]["ProviderOrigin"];
             credential_status: components["schemas"]["CredentialStatus"];
             /** @description True when `credential_status` is `ready` (kept for compatibility; prefer `credential_status`). */
             credential_configured: boolean;
+            /** @description Present for an account-backed provider; an opaque registration reference. */
+            account_id?: components["schemas"]["Id"];
+        };
+        ChatGPTAccountStatus: {
+            /** @description Whether the account runtime and inference admission are ready. */
+            available: boolean;
+            /**
+             * @description Present while account management is unavailable.
+             * @enum {string}
+             */
+            reason?: "runtime_not_ready";
+            accounts: components["schemas"]["ChatGPTAccount"][];
+        };
+        ChatGPTAccount: {
+            id: components["schemas"]["Id"];
+            provider: components["schemas"]["Id"];
+            /** @description User-recognizable registration label, never a token or OAuth client ID. */
+            label: string;
+            /** Format: int64 */
+            generation: number;
+            enabled: boolean;
+            /** @enum {string} */
+            state: "connected" | "plan_disabled" | "disabled" | "reauthorization_required" | "temporarily_unavailable" | "quota_paused" | "disconnected" | "revocation_unconfirmed";
+        };
+        ChatGPTAuthorizationStart: {
+            /** @enum {string} */
+            mode: "register" | "reauthorize" | "enable_plan";
+            /** @description Required only for new registration. */
+            provider_name?: string;
+            /** @description Required only for reauthorization or explicit plan consent. */
+            account_id?: components["schemas"]["Id"];
+            /**
+             * Format: int64
+             * @description Required for reauthorization or explicit plan consent and absent for new registration.
+             */
+            expected_generation?: number;
+        };
+        ChatGPTAuthorizationAttempt: {
+            id: components["schemas"]["Id"];
+            /** @enum {string} */
+            state: "waiting_for_browser" | "connected" | "plan_disabled" | "denied" | "expired" | "canceled" | "failed";
+            /** Format: date-time */
+            expires_at: string;
+            account?: components["schemas"]["ChatGPTAccount"];
+            /** @description Sanitized status or recovery guidance, never a redirect URL. */
+            message?: string;
+        };
+        ChatGPTAccountGeneration: {
+            /** Format: int64 */
+            expected_generation: number;
+        };
+        ChatGPTAccountEnable: {
+            /** Format: int64 */
+            expected_generation: number;
+            enabled: boolean;
         };
         ProviderList: {
             providers: components["schemas"]["Provider"][];
@@ -5369,6 +5540,46 @@ export interface components {
                 "application/json": components["schemas"]["ProviderMutationFailure"];
             };
         };
+        /** @description Account management requires a direct local operator request. */
+        LocalOperatorRequired: {
+            headers: {
+                "Cache-Control": components["headers"]["NoStore"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description The registration generation is stale, the provider name is occupied, or the requested lifecycle transition conflicts. */
+        ChatGPTAccountConflict: {
+            headers: {
+                "Cache-Control": components["headers"]["NoStore"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description Account mutations require application/json. */
+        ChatGPTRequestMediaType: {
+            headers: {
+                "Cache-Control": components["headers"]["NoStore"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description ChatGPT account runtime is unavailable (chatgpt_provider_not_ready); no operation was admitted. */
+        ChatGPTNotReady: {
+            headers: {
+                "Cache-Control": components["headers"]["NoStore"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
         /** @description The operation cannot run because a dependency is not wired (for the shutdown — no stop path was configured). */
         ServiceUnavailable: {
             headers: {
@@ -5391,6 +5602,10 @@ export interface components {
         SessionId: components["schemas"]["Id"];
         /** @description The configured provider's name. */
         ProviderName: components["schemas"]["Id"];
+        /** @description Opaque authorization attempt identifier, not an OAuth code. */
+        ChatGPTAttemptID: components["schemas"]["Id"];
+        /** @description Stable opaque account registration identifier. */
+        ChatGPTAccountID: components["schemas"]["Id"];
         /**
          * @description The MCP server's registered name (file stem). Legacy entries may
          *     carry broader stems than managed names allow.
@@ -9168,6 +9383,185 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
             502: components["responses"]["ProviderFailure"];
+        };
+    };
+    getChatGPTAccountStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Account management availability and registered accounts. */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatGPTAccountStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["LocalOperatorRequired"];
+        };
+    };
+    beginChatGPTAuthorization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatGPTAuthorizationStart"];
+            };
+        };
+        responses: {
+            /** @description Authorization attempt created. */
+            202: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatGPTAuthorizationAttempt"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["LocalOperatorRequired"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["ChatGPTAccountConflict"];
+            415: components["responses"]["ChatGPTRequestMediaType"];
+            503: components["responses"]["ChatGPTNotReady"];
+        };
+    };
+    getChatGPTAuthorization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Opaque authorization attempt identifier, not an OAuth code. */
+                attempt_id: components["parameters"]["ChatGPTAttemptID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sanitized authorization attempt state. */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatGPTAuthorizationAttempt"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["LocalOperatorRequired"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["ChatGPTNotReady"];
+        };
+    };
+    cancelChatGPTAuthorization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Opaque authorization attempt identifier, not an OAuth code. */
+                attempt_id: components["parameters"]["ChatGPTAttemptID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Attempt canceled; late callbacks cannot publish credentials. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["LocalOperatorRequired"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["ChatGPTAccountConflict"];
+            503: components["responses"]["ChatGPTNotReady"];
+        };
+    };
+    setChatGPTAccountEnabled: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Stable opaque account registration identifier. */
+                account_id: components["parameters"]["ChatGPTAccountID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatGPTAccountEnable"];
+            };
+        };
+        responses: {
+            /** @description Updated account state. */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatGPTAccount"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["LocalOperatorRequired"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["ChatGPTAccountConflict"];
+            415: components["responses"]["ChatGPTRequestMediaType"];
+            503: components["responses"]["ChatGPTNotReady"];
+        };
+    };
+    disconnectChatGPTAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Stable opaque account registration identifier. */
+                account_id: components["parameters"]["ChatGPTAccountID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatGPTAccountGeneration"];
+            };
+        };
+        responses: {
+            /** @description Account state including confirmed or unconfirmed remote revocation. */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatGPTAccount"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["LocalOperatorRequired"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["ChatGPTAccountConflict"];
+            415: components["responses"]["ChatGPTRequestMediaType"];
+            503: components["responses"]["ChatGPTNotReady"];
         };
     };
     listModels: {

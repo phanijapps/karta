@@ -221,3 +221,12 @@ The endpoint uses the saved reply and block IDs as its key.
 Connector lifecycle routes require a direct loopback peer and the configured operator bearer. They call the runtime's shared lifecycle service for preview, cutoff, and evidence-only settlement.
 
 `connector_mobile.go` owns a temporary browser activation approval scoped to a matching local operator decision. Mobile activation is limited to the existing managed-worker start operation. The existing operator authorization guards imports, setup and lifecycle decisions.
+
+- `chatgpt_accounts.go` exposes the contract's ChatGPT account management
+  readiness and lifecycle routes under `/api/model-accounts/chatgpt`.
+  Management requires a direct loopback operator, same-origin browser
+  requests and the configured operator bearer when set. Responses are
+  no-store. The readiness response reports unavailable until the account
+  runtime and inference admission are ready; every other operation returns
+  the documented 503 without starting OAuth, reading credentials or making
+  network requests.

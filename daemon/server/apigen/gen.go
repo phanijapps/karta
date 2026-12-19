@@ -348,6 +348,111 @@ func (e ChatDeltaKind) Valid() bool {
 	}
 }
 
+// Defines values for ChatGPTAccountState.
+const (
+	ChatGPTAccountStateConnected               ChatGPTAccountState = "connected"
+	ChatGPTAccountStateDisabled                ChatGPTAccountState = "disabled"
+	ChatGPTAccountStateDisconnected            ChatGPTAccountState = "disconnected"
+	ChatGPTAccountStatePlanDisabled            ChatGPTAccountState = "plan_disabled"
+	ChatGPTAccountStateQuotaPaused             ChatGPTAccountState = "quota_paused"
+	ChatGPTAccountStateReauthorizationRequired ChatGPTAccountState = "reauthorization_required"
+	ChatGPTAccountStateRevocationUnconfirmed   ChatGPTAccountState = "revocation_unconfirmed"
+	ChatGPTAccountStateTemporarilyUnavailable  ChatGPTAccountState = "temporarily_unavailable"
+)
+
+// Valid indicates whether the value is a known member of the ChatGPTAccountState enum.
+func (e ChatGPTAccountState) Valid() bool {
+	switch e {
+	case ChatGPTAccountStateConnected:
+		return true
+	case ChatGPTAccountStateDisabled:
+		return true
+	case ChatGPTAccountStateDisconnected:
+		return true
+	case ChatGPTAccountStatePlanDisabled:
+		return true
+	case ChatGPTAccountStateQuotaPaused:
+		return true
+	case ChatGPTAccountStateReauthorizationRequired:
+		return true
+	case ChatGPTAccountStateRevocationUnconfirmed:
+		return true
+	case ChatGPTAccountStateTemporarilyUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChatGPTAccountStatusReason.
+const (
+	RuntimeNotReady ChatGPTAccountStatusReason = "runtime_not_ready"
+)
+
+// Valid indicates whether the value is a known member of the ChatGPTAccountStatusReason enum.
+func (e ChatGPTAccountStatusReason) Valid() bool {
+	switch e {
+	case RuntimeNotReady:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChatGPTAuthorizationAttemptState.
+const (
+	ChatGPTAuthorizationAttemptStateCanceled          ChatGPTAuthorizationAttemptState = "canceled"
+	ChatGPTAuthorizationAttemptStateConnected         ChatGPTAuthorizationAttemptState = "connected"
+	ChatGPTAuthorizationAttemptStateDenied            ChatGPTAuthorizationAttemptState = "denied"
+	ChatGPTAuthorizationAttemptStateExpired           ChatGPTAuthorizationAttemptState = "expired"
+	ChatGPTAuthorizationAttemptStateFailed            ChatGPTAuthorizationAttemptState = "failed"
+	ChatGPTAuthorizationAttemptStatePlanDisabled      ChatGPTAuthorizationAttemptState = "plan_disabled"
+	ChatGPTAuthorizationAttemptStateWaitingForBrowser ChatGPTAuthorizationAttemptState = "waiting_for_browser"
+)
+
+// Valid indicates whether the value is a known member of the ChatGPTAuthorizationAttemptState enum.
+func (e ChatGPTAuthorizationAttemptState) Valid() bool {
+	switch e {
+	case ChatGPTAuthorizationAttemptStateCanceled:
+		return true
+	case ChatGPTAuthorizationAttemptStateConnected:
+		return true
+	case ChatGPTAuthorizationAttemptStateDenied:
+		return true
+	case ChatGPTAuthorizationAttemptStateExpired:
+		return true
+	case ChatGPTAuthorizationAttemptStateFailed:
+		return true
+	case ChatGPTAuthorizationAttemptStatePlanDisabled:
+		return true
+	case ChatGPTAuthorizationAttemptStateWaitingForBrowser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChatGPTAuthorizationStartMode.
+const (
+	EnablePlan  ChatGPTAuthorizationStartMode = "enable_plan"
+	Reauthorize ChatGPTAuthorizationStartMode = "reauthorize"
+	Register    ChatGPTAuthorizationStartMode = "register"
+)
+
+// Valid indicates whether the value is a known member of the ChatGPTAuthorizationStartMode enum.
+func (e ChatGPTAuthorizationStartMode) Valid() bool {
+	switch e {
+	case EnablePlan:
+		return true
+	case Reauthorize:
+		return true
+	case Register:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ChatMessageRole.
 const (
 	ChatMessageRoleAssistant ChatMessageRole = "assistant"
@@ -2291,6 +2396,7 @@ const (
 	ProviderCredentialEnv     ProviderCredential = "env"
 	ProviderCredentialKeyring ProviderCredential = "keyring"
 	ProviderCredentialNone    ProviderCredential = "none"
+	ProviderCredentialOauth   ProviderCredential = "oauth"
 )
 
 // Valid indicates whether the value is a known member of the ProviderCredential enum.
@@ -2301,6 +2407,23 @@ func (e ProviderCredential) Valid() bool {
 	case ProviderCredentialKeyring:
 		return true
 	case ProviderCredentialNone:
+		return true
+	case ProviderCredentialOauth:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProviderCreateType.
+const (
+	ProviderCreateTypeOpenaiCompatible ProviderCreateType = "openai-compatible"
+)
+
+// Valid indicates whether the value is a known member of the ProviderCreateType enum.
+func (e ProviderCreateType) Valid() bool {
+	switch e {
+	case ProviderCreateTypeOpenaiCompatible:
 		return true
 	default:
 		return false
@@ -2384,13 +2507,16 @@ func (e ProviderMutationErrorCode) Valid() bool {
 
 // Defines values for ProviderOrigin.
 const (
-	ProviderOriginConfig ProviderOrigin = "config"
-	ProviderOriginFile   ProviderOrigin = "file"
+	ProviderOriginAccount ProviderOrigin = "account"
+	ProviderOriginConfig  ProviderOrigin = "config"
+	ProviderOriginFile    ProviderOrigin = "file"
 )
 
 // Valid indicates whether the value is a known member of the ProviderOrigin enum.
 func (e ProviderOrigin) Valid() bool {
 	switch e {
+	case ProviderOriginAccount:
+		return true
 	case ProviderOriginConfig:
 		return true
 	case ProviderOriginFile:
@@ -2402,13 +2528,16 @@ func (e ProviderOrigin) Valid() bool {
 
 // Defines values for ProviderType.
 const (
-	OpenaiCompatible ProviderType = "openai-compatible"
+	ProviderTypeChatgptPlan      ProviderType = "chatgpt-plan"
+	ProviderTypeOpenaiCompatible ProviderType = "openai-compatible"
 )
 
 // Valid indicates whether the value is a known member of the ProviderType enum.
 func (e ProviderType) Valid() bool {
 	switch e {
-	case OpenaiCompatible:
+	case ProviderTypeChatgptPlan:
+		return true
+	case ProviderTypeOpenaiCompatible:
 		return true
 	default:
 		return false
@@ -4042,6 +4171,76 @@ type ChatExchangeFailure struct {
 	// Messages Every row this exchange appended, in order.
 	Messages []ChatMessage `json:"messages"`
 }
+
+// ChatGPTAccount defines model for ChatGPTAccount.
+type ChatGPTAccount struct {
+	Enabled    bool  `json:"enabled"`
+	Generation int64 `json:"generation"`
+	Id         Id    `json:"id"`
+
+	// Label User-recognizable registration label, never a token or OAuth client ID.
+	Label    string              `json:"label"`
+	Provider Id                  `json:"provider"`
+	State    ChatGPTAccountState `json:"state"`
+}
+
+// ChatGPTAccountState defines model for ChatGPTAccount.State.
+type ChatGPTAccountState string
+
+// ChatGPTAccountEnable defines model for ChatGPTAccountEnable.
+type ChatGPTAccountEnable struct {
+	Enabled            bool  `json:"enabled"`
+	ExpectedGeneration int64 `json:"expected_generation"`
+}
+
+// ChatGPTAccountGeneration defines model for ChatGPTAccountGeneration.
+type ChatGPTAccountGeneration struct {
+	ExpectedGeneration int64 `json:"expected_generation"`
+}
+
+// ChatGPTAccountStatus defines model for ChatGPTAccountStatus.
+type ChatGPTAccountStatus struct {
+	Accounts []ChatGPTAccount `json:"accounts"`
+
+	// Available Whether the account runtime and inference admission are ready.
+	Available bool `json:"available"`
+
+	// Reason Present while account management is unavailable.
+	Reason *ChatGPTAccountStatusReason `json:"reason,omitempty"`
+}
+
+// ChatGPTAccountStatusReason Present while account management is unavailable.
+type ChatGPTAccountStatusReason string
+
+// ChatGPTAuthorizationAttempt defines model for ChatGPTAuthorizationAttempt.
+type ChatGPTAuthorizationAttempt struct {
+	Account   *ChatGPTAccount `json:"account,omitempty"`
+	ExpiresAt time.Time       `json:"expires_at"`
+	Id        Id              `json:"id"`
+
+	// Message Sanitized status or recovery guidance, never a redirect URL.
+	Message *string                          `json:"message,omitempty"`
+	State   ChatGPTAuthorizationAttemptState `json:"state"`
+}
+
+// ChatGPTAuthorizationAttemptState defines model for ChatGPTAuthorizationAttempt.State.
+type ChatGPTAuthorizationAttemptState string
+
+// ChatGPTAuthorizationStart defines model for ChatGPTAuthorizationStart.
+type ChatGPTAuthorizationStart struct {
+	// AccountId Required only for reauthorization or explicit plan consent.
+	AccountId *Id `json:"account_id,omitempty"`
+
+	// ExpectedGeneration Required for reauthorization or explicit plan consent and absent for new registration.
+	ExpectedGeneration *int64                        `json:"expected_generation,omitempty"`
+	Mode               ChatGPTAuthorizationStartMode `json:"mode"`
+
+	// ProviderName Required only for new registration.
+	ProviderName *string `json:"provider_name,omitempty"`
+}
+
+// ChatGPTAuthorizationStartMode defines model for ChatGPTAuthorizationStart.Mode.
+type ChatGPTAuthorizationStartMode string
 
 // ChatMessage defines model for ChatMessage.
 type ChatMessage struct {
@@ -5738,6 +5937,9 @@ type OriginalResearchIntentAnalysisAvailability string
 
 // Provider defines model for Provider.
 type Provider struct {
+	// AccountId Present for an account-backed provider; an opaque registration reference.
+	AccountId *Id `json:"account_id,omitempty"`
+
 	// ApiKeyEnv Environment variable NAME the daemon reads the credential from at request time. Absent when the provider needs no credential or uses the keyring.
 	ApiKeyEnv *string `json:"api_key_env,omitempty"`
 
@@ -5747,7 +5949,7 @@ type Provider struct {
 	// Catalog The model-metadata catalog vendor this provider's models qualify against first (optional). Carried, never validated at load; a vendor the active snapshot does not hold is reported as a warning and the provider qualifies by address. Absent when unset.
 	Catalog *string `json:"catalog,omitempty"`
 
-	// Credential How this provider's credential is referenced (`env` via api_key_env; `keyring` via the api_key marker, file-declared providers only; `none` when absent).
+	// Credential How this provider's credential is referenced (`env` via api_key_env; `keyring` via the api_key marker, file-declared providers only; `oauth` for account-backed providers; `none` when absent).
 	Credential *ProviderCredential `json:"credential,omitempty"`
 
 	// CredentialConfigured True when `credential_status` is `ready` (kept for compatibility; prefer `credential_status`).
@@ -5760,14 +5962,14 @@ type Provider struct {
 	Locality *ProviderLocality `json:"locality,omitempty"`
 	Name     Id                `json:"name"`
 
-	// Origin Where the provider is declared. `file` entries live in `config/providers/` and are daemon-managed (editable); `config` entries live in the user-owned `config.yaml` (read-only via API).
+	// Origin Where the provider is declared. `file` entries live in `config/providers/` and are daemon-managed (editable); `config` entries live in the user-owned `config.yaml` (read-only via API). Account-backed entries are owned by the model-account lifecycle.
 	Origin ProviderOrigin `json:"origin"`
 
-	// Type The provider connection family. Only OpenAI-compatible endpoints are supported today; the enum reserves the extension point.
+	// Type The provider connection family. ChatGPT plan connections use the account lifecycle and are excluded until the account runtime is ready.
 	Type ProviderType `json:"type"`
 }
 
-// ProviderCredential How this provider's credential is referenced (`env` via api_key_env; `keyring` via the api_key marker, file-declared providers only; `none` when absent).
+// ProviderCredential How this provider's credential is referenced (`env` via api_key_env; `keyring` via the api_key marker, file-declared providers only; `oauth` for account-backed providers; `none` when absent).
 type ProviderCredential string
 
 // ProviderCreate defines model for ProviderCreate.
@@ -5786,9 +5988,12 @@ type ProviderCreate struct {
 	// Name Daemon-managed name; becomes the file stem.
 	Name string `json:"name"`
 
-	// Type The provider connection family. Only OpenAI-compatible endpoints are supported today; the enum reserves the extension point.
-	Type *ProviderType `json:"type,omitempty"`
+	// Type Account-backed connections are created through the account lifecycle, not this operation.
+	Type *ProviderCreateType `json:"type,omitempty"`
 }
+
+// ProviderCreateType Account-backed connections are created through the account lifecycle, not this operation.
+type ProviderCreateType string
 
 // ProviderError defines model for ProviderError.
 type ProviderError struct {
@@ -5824,10 +6029,10 @@ type ProviderMutationFailure struct {
 	Message string                    `json:"message"`
 }
 
-// ProviderOrigin Where the provider is declared. `file` entries live in `config/providers/` and are daemon-managed (editable); `config` entries live in the user-owned `config.yaml` (read-only via API).
+// ProviderOrigin Where the provider is declared. `file` entries live in `config/providers/` and are daemon-managed (editable); `config` entries live in the user-owned `config.yaml` (read-only via API). Account-backed entries are owned by the model-account lifecycle.
 type ProviderOrigin string
 
-// ProviderType The provider connection family. Only OpenAI-compatible endpoints are supported today; the enum reserves the extension point.
+// ProviderType The provider connection family. ChatGPT plan connections use the account lifecycle and are excluded until the account runtime is ready.
 type ProviderType string
 
 // ProviderUpdate Absent fields keep their current values; a present `credential` replaces or clears the credential.
@@ -6814,6 +7019,12 @@ type WindowSource string
 // AgentName defines model for AgentName.
 type AgentName = Id
 
+// ChatGPTAccountID defines model for ChatGPTAccountID.
+type ChatGPTAccountID = Id
+
+// ChatGPTAttemptID defines model for ChatGPTAttemptID.
+type ChatGPTAttemptID = Id
+
 // EntityId defines model for EntityId.
 type EntityId = string
 
@@ -6841,11 +7052,23 @@ type SkillName = Id
 // BadRequest defines model for BadRequest.
 type BadRequest = Error
 
+// ChatGPTAccountConflict defines model for ChatGPTAccountConflict.
+type ChatGPTAccountConflict = Error
+
+// ChatGPTNotReady defines model for ChatGPTNotReady.
+type ChatGPTNotReady = Error
+
+// ChatGPTRequestMediaType defines model for ChatGPTRequestMediaType.
+type ChatGPTRequestMediaType = Error
+
 // Conflict defines model for Conflict.
 type Conflict = Error
 
 // InternalError defines model for InternalError.
 type InternalError = Error
+
+// LocalOperatorRequired defines model for LocalOperatorRequired.
+type LocalOperatorRequired = Error
 
 // NotFound defines model for NotFound.
 type NotFound = Error
@@ -7194,6 +7417,15 @@ type ImportMcpsJSONRequestBody = McpImportRequest
 
 // UpdateMcpJSONRequestBody defines body for UpdateMcp for application/json ContentType.
 type UpdateMcpJSONRequestBody = McpUpdate
+
+// SetChatGPTAccountEnabledJSONRequestBody defines body for SetChatGPTAccountEnabled for application/json ContentType.
+type SetChatGPTAccountEnabledJSONRequestBody = ChatGPTAccountEnable
+
+// DisconnectChatGPTAccountJSONRequestBody defines body for DisconnectChatGPTAccount for application/json ContentType.
+type DisconnectChatGPTAccountJSONRequestBody = ChatGPTAccountGeneration
+
+// BeginChatGPTAuthorizationJSONRequestBody defines body for BeginChatGPTAuthorization for application/json ContentType.
+type BeginChatGPTAuthorizationJSONRequestBody = ChatGPTAuthorizationStart
 
 // CreateProviderJSONRequestBody defines body for CreateProvider for application/json ContentType.
 type CreateProviderJSONRequestBody = ProviderCreate
@@ -7601,6 +7833,24 @@ type ServerInterface interface {
 	// GetMemoryRecordHistory The revision chain of a memory record
 	// (GET /api/memory/records/{id}/history)
 	GetMemoryRecordHistory(w http.ResponseWriter, r *http.Request, id MemoryRecordId)
+	// GetChatGPTAccountStatus Read ChatGPT account connection readiness and registrations
+	// (GET /api/model-accounts/chatgpt)
+	GetChatGPTAccountStatus(w http.ResponseWriter, r *http.Request)
+	// SetChatGPTAccountEnabled Enable or disable an account-backed model connection
+	// (PATCH /api/model-accounts/chatgpt/accounts/{account_id})
+	SetChatGPTAccountEnabled(w http.ResponseWriter, r *http.Request, accountId ChatGPTAccountID)
+	// DisconnectChatGPTAccount Disconnect an individual ChatGPT registration
+	// (POST /api/model-accounts/chatgpt/accounts/{account_id}/disconnect)
+	DisconnectChatGPTAccount(w http.ResponseWriter, r *http.Request, accountId ChatGPTAccountID)
+	// BeginChatGPTAuthorization Begin a host-local ChatGPT authorization
+	// (POST /api/model-accounts/chatgpt/authorizations)
+	BeginChatGPTAuthorization(w http.ResponseWriter, r *http.Request)
+	// CancelChatGPTAuthorization Cancel a pending authorization
+	// (DELETE /api/model-accounts/chatgpt/authorizations/{attempt_id})
+	CancelChatGPTAuthorization(w http.ResponseWriter, r *http.Request, attemptId ChatGPTAttemptID)
+	// GetChatGPTAuthorization Poll a host-local authorization attempt
+	// (GET /api/model-accounts/chatgpt/authorizations/{attempt_id})
+	GetChatGPTAuthorization(w http.ResponseWriter, r *http.Request, attemptId ChatGPTAttemptID)
 	// ListModels Read the daemon's model catalog
 	// (GET /api/models)
 	ListModels(w http.ResponseWriter, r *http.Request)
@@ -8321,6 +8571,42 @@ func (_ Unimplemented) SearchMemoryRecords(w http.ResponseWriter, r *http.Reques
 // GetMemoryRecordHistory The revision chain of a memory record
 // (GET /api/memory/records/{id}/history)
 func (_ Unimplemented) GetMemoryRecordHistory(w http.ResponseWriter, r *http.Request, id MemoryRecordId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetChatGPTAccountStatus Read ChatGPT account connection readiness and registrations
+// (GET /api/model-accounts/chatgpt)
+func (_ Unimplemented) GetChatGPTAccountStatus(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetChatGPTAccountEnabled Enable or disable an account-backed model connection
+// (PATCH /api/model-accounts/chatgpt/accounts/{account_id})
+func (_ Unimplemented) SetChatGPTAccountEnabled(w http.ResponseWriter, r *http.Request, accountId ChatGPTAccountID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DisconnectChatGPTAccount Disconnect an individual ChatGPT registration
+// (POST /api/model-accounts/chatgpt/accounts/{account_id}/disconnect)
+func (_ Unimplemented) DisconnectChatGPTAccount(w http.ResponseWriter, r *http.Request, accountId ChatGPTAccountID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// BeginChatGPTAuthorization Begin a host-local ChatGPT authorization
+// (POST /api/model-accounts/chatgpt/authorizations)
+func (_ Unimplemented) BeginChatGPTAuthorization(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CancelChatGPTAuthorization Cancel a pending authorization
+// (DELETE /api/model-accounts/chatgpt/authorizations/{attempt_id})
+func (_ Unimplemented) CancelChatGPTAuthorization(w http.ResponseWriter, r *http.Request, attemptId ChatGPTAttemptID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetChatGPTAuthorization Poll a host-local authorization attempt
+// (GET /api/model-accounts/chatgpt/authorizations/{attempt_id})
+func (_ Unimplemented) GetChatGPTAuthorization(w http.ResponseWriter, r *http.Request, attemptId ChatGPTAttemptID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -11119,6 +11405,138 @@ func (siw *ServerInterfaceWrapper) GetMemoryRecordHistory(w http.ResponseWriter,
 	handler.ServeHTTP(w, r)
 }
 
+// GetChatGPTAccountStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetChatGPTAccountStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetChatGPTAccountStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetChatGPTAccountEnabled operation middleware
+func (siw *ServerInterfaceWrapper) SetChatGPTAccountEnabled(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "account_id" -------------
+	var accountId ChatGPTAccountID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "account_id", chi.URLParam(r, "account_id"), &accountId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "account_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetChatGPTAccountEnabled(w, r, accountId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DisconnectChatGPTAccount operation middleware
+func (siw *ServerInterfaceWrapper) DisconnectChatGPTAccount(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "account_id" -------------
+	var accountId ChatGPTAccountID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "account_id", chi.URLParam(r, "account_id"), &accountId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "account_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DisconnectChatGPTAccount(w, r, accountId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// BeginChatGPTAuthorization operation middleware
+func (siw *ServerInterfaceWrapper) BeginChatGPTAuthorization(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BeginChatGPTAuthorization(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CancelChatGPTAuthorization operation middleware
+func (siw *ServerInterfaceWrapper) CancelChatGPTAuthorization(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "attempt_id" -------------
+	var attemptId ChatGPTAttemptID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "attempt_id", chi.URLParam(r, "attempt_id"), &attemptId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "attempt_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelChatGPTAuthorization(w, r, attemptId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetChatGPTAuthorization operation middleware
+func (siw *ServerInterfaceWrapper) GetChatGPTAuthorization(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "attempt_id" -------------
+	var attemptId ChatGPTAttemptID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "attempt_id", chi.URLParam(r, "attempt_id"), &attemptId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "attempt_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetChatGPTAuthorization(w, r, attemptId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListModels operation middleware
 func (siw *ServerInterfaceWrapper) ListModels(w http.ResponseWriter, r *http.Request) {
 
@@ -13052,6 +13470,24 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/providers/{name}/models", wrapper.ListProviderModels)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/model-accounts/chatgpt", wrapper.GetChatGPTAccountStatus)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/model-accounts/chatgpt/authorizations", wrapper.BeginChatGPTAuthorization)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/model-accounts/chatgpt/authorizations/{attempt_id}", wrapper.CancelChatGPTAuthorization)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/model-accounts/chatgpt/authorizations/{attempt_id}", wrapper.GetChatGPTAuthorization)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/model-accounts/chatgpt/accounts/{account_id}", wrapper.SetChatGPTAccountEnabled)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/model-accounts/chatgpt/accounts/{account_id}/disconnect", wrapper.DisconnectChatGPTAccount)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/models", wrapper.ListModels)

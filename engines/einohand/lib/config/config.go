@@ -124,9 +124,12 @@ type WardsConfig struct {
 	Root      string `yaml:"root,omitempty"` // deprecated Code Wards key
 }
 
-// ProviderTypeOpenAICompatible is the only supported provider connection
-// family today; the string reserves the extension point in config.yaml.
+// ProviderTypeOpenAICompatible is the only supported hand-configured provider connection family.
 const ProviderTypeOpenAICompatible = "openai-compatible"
+
+// ProviderTypeChatGPTPlan is reserved for daemon-managed account connections.
+// It cannot be declared in config.yaml or managed provider files.
+const ProviderTypeChatGPTPlan = "chatgpt-plan"
 
 // MaxProviders mirrors the contract's ProviderList.providers maxItems —
 // loading more than this would produce responses the contract forbids.

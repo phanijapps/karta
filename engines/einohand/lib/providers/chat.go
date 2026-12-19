@@ -113,6 +113,9 @@ func (c *ChatClient) ChatCompletion(ctx context.Context, p Provider, model, toke
 // request-body parameters merged in (provider knobs such as z.ai's
 // reasoning_effort). nil extra behaves exactly like ChatCompletion.
 func (c *ChatClient) ChatCompletionWithBody(ctx context.Context, p Provider, model, token string, messages []ChatMessage, tools []ChatToolDef, extra map[string]any) (ChatResponse, error) {
+	if err := p.CheckAdmission(); err != nil {
+		return ChatResponse{}, err
+	}
 	url := strings.TrimRight(p.BaseURL, "/") + "/chat/completions"
 	base, err := json.Marshal(chatRequest{Model: model, Messages: messages, Tools: tools})
 	if err != nil {
@@ -245,6 +248,9 @@ type chatToolCallD struct {
 // content (and reasoning, if present) delta — the stream contract holds.
 // The typed-failure taxonomy matches ChatCompletion.
 func (c *ChatClient) ChatCompletionStream(ctx context.Context, p Provider, model, token string, messages []ChatMessage, tools []ChatToolDef, onDelta func(ChatStreamDelta)) (ChatResponse, error) {
+	if err := p.CheckAdmission(); err != nil {
+		return ChatResponse{}, err
+	}
 	if onDelta == nil {
 		onDelta = func(ChatStreamDelta) {}
 	}

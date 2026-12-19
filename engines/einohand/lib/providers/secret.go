@@ -176,6 +176,9 @@ func mapKeyringErr(err error) error {
 // unreachable keyring yields ErrKeyringUnavailable so callers fail typed
 // instead of silently sending an unauthenticated request.
 func ResolveCredential(ctx context.Context, p Provider, secrets SecretStore) (string, error) {
+	if err := p.CheckAdmission(); err != nil {
+		return "", err
+	}
 	switch p.CredentialKind() {
 	case CredentialEnv:
 		return osGetenv(p.APIKeyEnv), nil // empty when unset → missing
@@ -197,6 +200,9 @@ func ResolveCredential(ctx context.Context, p Provider, secrets SecretStore) (st
 // credential. Keyring probes are deadline-bounded; a failed probe maps to
 // unavailable (never a stall and never a fallback).
 func CredentialStatusFor(ctx context.Context, p Provider, secrets SecretStore) CredentialStatus {
+	if p.CheckAdmission() != nil {
+		return CredentialUnavailable
+	}
 	switch p.CredentialKind() {
 	case CredentialEnv:
 		if osGetenv(p.APIKeyEnv) == "" {

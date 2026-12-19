@@ -22,6 +22,9 @@ import (
 // failure so callers can map it to a different contract status.
 var ErrUnknownProvider = errors.New("providers: unknown provider")
 
+// ErrChatGPTProviderNotReady fences the reserved account-backed connection kind.
+var ErrChatGPTProviderNotReady = errors.New("providers: ChatGPT account connections are not available yet")
+
 // Origin says where a provider is declared.
 type Origin string
 
@@ -30,6 +33,8 @@ const (
 	OriginConfig Origin = "config"
 	// OriginFile — daemon-managed under config/providers/ (CRUD-able).
 	OriginFile Origin = "file"
+	// OriginAccount — reserved for daemon-managed account registrations.
+	OriginAccount Origin = "account"
 )
 
 // CredentialKind mirrors the contract's credential reference on a
@@ -43,6 +48,8 @@ const (
 	CredentialEnv CredentialKind = "env"
 	// CredentialKeyring — one of the CredentialKind values.
 	CredentialKeyring CredentialKind = "keyring"
+	// CredentialOAuth is a read-only account credential reference, never a generic mutation input.
+	CredentialOAuth CredentialKind = "oauth"
 )
 
 // Provider is one resolved provider entry. CredentialKind() says how its
@@ -65,6 +72,8 @@ type Provider struct {
 // CredentialKind reports how this provider references a credential.
 func (p Provider) CredentialKind() CredentialKind {
 	switch {
+	case p.IsAccountBacked():
+		return CredentialOAuth
 	case p.APIKeyEnv != "":
 		return CredentialEnv
 	case p.UseKeyring:
@@ -72,6 +81,20 @@ func (p Provider) CredentialKind() CredentialKind {
 	default:
 		return CredentialNone
 	}
+}
+
+// IsAccountBacked identifies the account credential family independently of readiness.
+func (p Provider) IsAccountBacked() bool {
+	return p.Type == config.ProviderTypeChatGPTPlan || p.Origin == OriginAccount
+}
+
+// CheckAdmission blocks the reserved account connection kind at every existing
+// inference and credential entry point until the account runtime is ready.
+func (p Provider) CheckAdmission() error {
+	if p.IsAccountBacked() {
+		return ErrChatGPTProviderNotReady
+	}
+	return nil
 }
 
 // validCatalogName accepts a catalog vendor id — or an empty string,
@@ -118,7 +141,7 @@ func New(list []config.ProviderConfig) *Set {
 // Lookup resolves a provider by its configured name.
 func (s *Set) Lookup(name string) (Provider, error) {
 	p, ok := s.byName[name]
-	if !ok {
+	if !ok || p.CheckAdmission() != nil {
 		return Provider{}, fmt.Errorf("%w: %q", ErrUnknownProvider, name)
 	}
 	return p, nil
@@ -128,7 +151,10 @@ func (s *Set) Lookup(name string) (Provider, error) {
 func (s *Set) List() []Provider {
 	out := make([]Provider, 0, len(s.names))
 	for _, name := range s.names {
-		out = append(out, s.byName[name])
+		p := s.byName[name]
+		if p.CheckAdmission() == nil {
+			out = append(out, p)
+		}
 	}
 	return out
 }

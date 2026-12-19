@@ -118,7 +118,12 @@ func (s *Store) reloadLocked() error {
 	merged := New(s.cfg.Providers) // config.yaml entries first, origin config
 	byName := make(map[string]Provider, len(merged.names))
 	for _, name := range merged.names {
-		byName[name] = merged.byName[name]
+		p := merged.byName[name]
+		if err := p.CheckAdmission(); err != nil {
+			s.setLastErr(err)
+			return err
+		}
+		byName[name] = p
 	}
 	names := append([]string(nil), merged.names...)
 
@@ -145,6 +150,9 @@ func (s *Store) reloadLocked() error {
 
 // addLocked merges one file entry, rejecting duplicates and overflow.
 func (s *Store) addLocked(byName *map[string]Provider, names *[]string, p Provider) error {
+	if err := p.CheckAdmission(); err != nil {
+		return err
+	}
 	if _, dup := (*byName)[p.Name]; dup {
 		return fmt.Errorf("providers: duplicate provider name %q (declared in config.yaml and %s)", p.Name, providerFilePath(s.dir, p.Name))
 	}
@@ -225,6 +233,9 @@ func (s *Store) Create(ctx context.Context, entry Provider, cred *CredentialInpu
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	if err := entry.CheckAdmission(); err != nil {
+		return Provider{}, err
+	}
 	if !ValidManagedName(entry.Name) {
 		return Provider{}, fmt.Errorf("providers: name %q is not a managed name (lowercase kebab, 1-64 chars, not a reserved device name)", entry.Name)
 	}
@@ -237,7 +248,7 @@ func (s *Store) Create(ctx context.Context, entry Provider, cred *CredentialInpu
 	if !validLocality(entry.Locality) {
 		return Provider{}, errors.New("providers: invalid locality")
 	}
-	if _, err := s.snap.Load().Lookup(entry.Name); err == nil {
+	if _, occupied := s.snap.Load().byName[entry.Name]; occupied {
 		return Provider{}, fmt.Errorf("%w: %q", ErrNameExists, entry.Name)
 	}
 	if len(s.snap.Load().names) >= maxProviders {
@@ -318,7 +329,7 @@ func (s *Store) Update(ctx context.Context, name string, patch ProviderPatch) (P
 		if !ValidManagedName(*patch.Name) {
 			return Provider{}, fmt.Errorf("providers: name %q is not a managed name (lowercase kebab, 1-64 chars, not a reserved device name)", *patch.Name)
 		}
-		if _, err := s.snap.Load().Lookup(*patch.Name); err == nil {
+		if _, occupied := s.snap.Load().byName[*patch.Name]; occupied {
 			return Provider{}, fmt.Errorf("%w: %q", ErrNameExists, *patch.Name)
 		}
 		next.Name = *patch.Name

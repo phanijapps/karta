@@ -1837,6 +1837,186 @@ paths:
         '502':
           $ref: '#/components/responses/ProviderFailure'
 
+  /api/model-accounts/chatgpt:
+    get:
+      operationId: getChatGPTAccountStatus
+      summary: Read ChatGPT account connection readiness and registrations
+      description: |
+        Local operator only. Reads sanitized registration status without
+        contacting OpenAI, renewing credentials, or publishing models.
+        Until the account runtime is ready, available is false and accounts is empty.
+      responses:
+        '200':
+          description: Account management availability and registered accounts.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatGPTAccountStatus'
+        '403':
+          $ref: '#/components/responses/LocalOperatorRequired'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/model-accounts/chatgpt/authorizations:
+    post:
+      operationId: beginChatGPTAuthorization
+      summary: Begin a host-local ChatGPT authorization
+      description: |
+        Starts a bounded, one-use authorization in the host's system browser.
+        Registration requires a new provider_name; reauthorization or enabling
+        plan usage requires the existing account_id and expected_generation. Credential values,
+        callback codes, and authorization URLs never cross this API.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatGPTAuthorizationStart'
+      responses:
+        '202':
+          description: Authorization attempt created.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatGPTAuthorizationAttempt'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/LocalOperatorRequired'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ChatGPTAccountConflict'
+        '415':
+          $ref: '#/components/responses/ChatGPTRequestMediaType'
+        '503':
+          $ref: '#/components/responses/ChatGPTNotReady'
+
+  /api/model-accounts/chatgpt/authorizations/{attempt_id}:
+    parameters:
+      - $ref: '#/components/parameters/ChatGPTAttemptID'
+    get:
+      operationId: getChatGPTAuthorization
+      summary: Poll a host-local authorization attempt
+      responses:
+        '200':
+          description: Sanitized authorization attempt state.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatGPTAuthorizationAttempt'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/LocalOperatorRequired'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ChatGPTNotReady'
+    delete:
+      operationId: cancelChatGPTAuthorization
+      summary: Cancel a pending authorization
+      responses:
+        '204':
+          description: Attempt canceled; late callbacks cannot publish credentials.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/LocalOperatorRequired'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ChatGPTAccountConflict'
+        '503':
+          $ref: '#/components/responses/ChatGPTNotReady'
+
+  /api/model-accounts/chatgpt/accounts/{account_id}:
+    parameters:
+      - $ref: '#/components/parameters/ChatGPTAccountID'
+    patch:
+      operationId: setChatGPTAccountEnabled
+      summary: Enable or disable an account-backed model connection
+      description: Disable fences new admissions and cancels active model requests; it retains the registration.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatGPTAccountEnable'
+      responses:
+        '200':
+          description: Updated account state.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatGPTAccount'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/LocalOperatorRequired'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ChatGPTAccountConflict'
+        '415':
+          $ref: '#/components/responses/ChatGPTRequestMediaType'
+        '503':
+          $ref: '#/components/responses/ChatGPTNotReady'
+
+  /api/model-accounts/chatgpt/accounts/{account_id}/disconnect:
+    parameters:
+      - $ref: '#/components/parameters/ChatGPTAccountID'
+    post:
+      operationId: disconnectChatGPTAccount
+      summary: Disconnect an individual ChatGPT registration
+      description: Fences admissions, attempts renewable-session revocation, clears local tokens, and retains the registration for reauthorization.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatGPTAccountGeneration'
+      responses:
+        '200':
+          description: Account state including confirmed or unconfirmed remote revocation.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatGPTAccount'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/LocalOperatorRequired'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ChatGPTAccountConflict'
+        '415':
+          $ref: '#/components/responses/ChatGPTRequestMediaType'
+        '503':
+          $ref: '#/components/responses/ChatGPTNotReady'
+
   /api/models:
     get:
       operationId: listModels
@@ -4888,6 +5068,22 @@ components:
       schema:
         $ref: '#/components/schemas/Id'
 
+    ChatGPTAttemptID:
+      name: attempt_id
+      in: path
+      required: true
+      description: Opaque authorization attempt identifier, not an OAuth code.
+      schema:
+        $ref: '#/components/schemas/Id'
+
+    ChatGPTAccountID:
+      name: account_id
+      in: path
+      required: true
+      description: Stable opaque account registration identifier.
+      schema:
+        $ref: '#/components/schemas/Id'
+
     McpName:
       name: name
       in: path
@@ -4977,6 +5173,42 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ProviderMutationFailure'
+    LocalOperatorRequired:
+      description: Account management requires a direct local operator request.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    ChatGPTAccountConflict:
+      description: The registration generation is stale, the provider name is occupied, or the requested lifecycle transition conflicts.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    ChatGPTRequestMediaType:
+      description: Account mutations require application/json.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    ChatGPTNotReady:
+      description: ChatGPT account runtime is unavailable (chatgpt_provider_not_ready); no operation was admitted.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
     ServiceUnavailable:
       description: The operation cannot run because a dependency is not
         wired (for the shutdown — no stop path was configured).
@@ -6586,16 +6818,17 @@ components:
 
     ProviderType:
       type: string
-      description: The provider connection family. Only OpenAI-compatible
-        endpoints are supported today; the enum reserves the extension point.
-      enum: [openai-compatible]
+      description: The provider connection family. ChatGPT plan connections use
+        the account lifecycle and are excluded until the account runtime is ready.
+      enum: [openai-compatible, chatgpt-plan]
 
     ProviderOrigin:
       type: string
       description: Where the provider is declared. `file` entries live in
         `config/providers/` and are daemon-managed (editable); `config`
         entries live in the user-owned `config.yaml` (read-only via API).
-      enum: [file, config]
+        Account-backed entries are owned by the model-account lifecycle.
+      enum: [file, config, account]
 
     CredentialStatus:
       type: string
@@ -6642,8 +6875,10 @@ components:
           pattern: '^[a-z0-9][a-z0-9-]{0,63}$'
           description: Daemon-managed name; becomes the file stem.
         type:
-          $ref: '#/components/schemas/ProviderType'
+          type: string
+          enum: [openai-compatible]
           default: openai-compatible
+          description: Account-backed connections are created through the account lifecycle, not this operation.
         base_url:
           type: string
           minLength: 8
@@ -6732,10 +6967,10 @@ components:
             no credential or uses the keyring.
         credential:
           type: string
-          enum: [none, env, keyring]
+          enum: [none, env, keyring, oauth]
           description: How this provider's credential is referenced (`env`
             via api_key_env; `keyring` via the api_key marker, file-declared
-            providers only; `none` when absent).
+            providers only; `oauth` for account-backed providers; `none` when absent).
         origin:
           $ref: '#/components/schemas/ProviderOrigin'
         credential_status:
@@ -6744,6 +6979,116 @@ components:
           type: boolean
           description: True when `credential_status` is `ready` (kept for
             compatibility; prefer `credential_status`).
+        account_id:
+          allOf:
+            - $ref: '#/components/schemas/Id'
+          description: Present for an account-backed provider; an opaque registration reference.
+
+    ChatGPTAccountStatus:
+      type: object
+      additionalProperties: false
+      required: [available, accounts]
+      properties:
+        available:
+          type: boolean
+          description: Whether the account runtime and inference admission are ready.
+        reason:
+          type: string
+          enum: [runtime_not_ready]
+          description: Present while account management is unavailable.
+        accounts:
+          type: array
+          maxItems: 64
+          items:
+            $ref: '#/components/schemas/ChatGPTAccount'
+
+    ChatGPTAccount:
+      type: object
+      additionalProperties: false
+      required: [id, provider, label, generation, enabled, state]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        provider:
+          $ref: '#/components/schemas/Id'
+        label:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: User-recognizable registration label, never a token or OAuth client ID.
+        generation:
+          type: integer
+          format: int64
+          minimum: 1
+        enabled:
+          type: boolean
+        state:
+          type: string
+          enum: [connected, plan_disabled, disabled, reauthorization_required, temporarily_unavailable, quota_paused, disconnected, revocation_unconfirmed]
+
+    ChatGPTAuthorizationStart:
+      type: object
+      additionalProperties: false
+      required: [mode]
+      properties:
+        mode:
+          type: string
+          enum: [register, reauthorize, enable_plan]
+        provider_name:
+          type: string
+          pattern: '^[a-z0-9][a-z0-9-]{0,63}$'
+          description: Required only for new registration.
+        account_id:
+          allOf:
+            - $ref: '#/components/schemas/Id'
+          description: Required only for reauthorization or explicit plan consent.
+        expected_generation:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Required for reauthorization or explicit plan consent and absent for new registration.
+
+    ChatGPTAuthorizationAttempt:
+      type: object
+      additionalProperties: false
+      required: [id, state, expires_at]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        state:
+          type: string
+          enum: [waiting_for_browser, connected, plan_disabled, denied, expired, canceled, failed]
+        expires_at:
+          type: string
+          format: date-time
+        account:
+          $ref: '#/components/schemas/ChatGPTAccount'
+        message:
+          type: string
+          maxLength: 512
+          description: Sanitized status or recovery guidance, never a redirect URL.
+
+    ChatGPTAccountGeneration:
+      type: object
+      additionalProperties: false
+      required: [expected_generation]
+      properties:
+        expected_generation:
+          type: integer
+          format: int64
+          minimum: 1
+
+    ChatGPTAccountEnable:
+      type: object
+      additionalProperties: false
+      required: [expected_generation, enabled]
+      properties:
+        expected_generation:
+          type: integer
+          format: int64
+          minimum: 1
+        enabled:
+          type: boolean
 
     ProviderList:
       type: object

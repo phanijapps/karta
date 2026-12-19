@@ -99,6 +99,9 @@ func NewClient() *Client {
 // ResolveCredential); the client itself never touches secrets or the
 // environment.
 func (c *Client) ListModels(ctx context.Context, p Provider, token string) ([]Model, error) {
+	if err := p.CheckAdmission(); err != nil {
+		return nil, err
+	}
 	// base_url is the provider's API root used verbatim; tolerate a
 	// trailing slash so "http://host/v1/" and "http://host/v1" behave alike.
 	url := strings.TrimRight(p.BaseURL, "/") + "/models"

@@ -380,6 +380,14 @@ func TestLoadProviderBoundaries(t *testing.T) {
 		}
 	})
 
+	t.Run("ChatGPT plan provider cannot be hand configured", func(t *testing.T) {
+		_, paths := tempHome(t)
+		writeConfig(t, paths, base+"providers:\n    - name: chatgpt\n      type: chatgpt-plan\n      base_url: https://api.openai.com/v1\n")
+		if _, err := Load(paths); err == nil || !strings.Contains(err.Error(), "unsupported provider type") {
+			t.Fatalf("want reserved provider type rejection, got: %v", err)
+		}
+	})
+
 	t.Run("more than 64 providers rejected", func(t *testing.T) {
 		_, paths := tempHome(t)
 		yaml := base + "providers:\n"

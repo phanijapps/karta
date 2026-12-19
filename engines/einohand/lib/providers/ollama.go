@@ -40,7 +40,7 @@ func ollamaRoot(baseURL string) string {
 // absent. Per-model failures leave that model's window absent — window
 // discovery never fails a refresh.
 func (c *Client) DiscoverWindows(ctx context.Context, p Provider, token string, models []Model) []Model {
-	if len(models) == 0 {
+	if len(models) == 0 || p.CheckAdmission() != nil {
 		return models
 	}
 	ctx, cancel := context.WithTimeout(ctx, windowsBudget)

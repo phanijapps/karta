@@ -32,6 +32,10 @@ var exposedBind bool
 
 func guardMutations(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		accountManagement := r.URL.Path == chatGPTAccountPath || strings.HasPrefix(r.URL.Path, chatGPTAccountPath+"/")
+		if accountManagement {
+			w.Header().Set("Cache-Control", "no-store")
+		}
 		if !exposedBind && !trustedHost(r.Host) {
 			writeError(w, http.StatusForbidden, "host_forbidden", "requests must target the daemon's loopback address")
 			return
@@ -41,6 +45,10 @@ func guardMutations(next http.Handler) http.Handler {
 			multipart := r.URL.Path == "/api/skills/import/preview" &&
 				strings.HasPrefix(strings.ToLower(r.Header.Get("Content-Type")), "multipart/form-data")
 			kind, _, mediaErr := mime.ParseMediaType(r.Header.Get("Content-Type"))
+			if accountManagement && r.Method != http.MethodDelete && (mediaErr != nil || kind != "application/json") {
+				writeError(w, http.StatusUnsupportedMediaType, "unsupported_media_type", "ChatGPT account mutations require application/json")
+				return
+			}
 			session, attachmentRoute := strings.CutPrefix(r.URL.Path, "/api/sessions/")
 			session, suffix := strings.CutSuffix(session, "/attachments")
 			binaryUpload := r.Method == http.MethodPost && attachmentRoute && suffix && session != "" &&

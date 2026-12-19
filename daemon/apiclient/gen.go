@@ -351,6 +351,111 @@ func (e ChatDeltaKind) Valid() bool {
 	}
 }
 
+// Defines values for ChatGPTAccountState.
+const (
+	ChatGPTAccountStateConnected               ChatGPTAccountState = "connected"
+	ChatGPTAccountStateDisabled                ChatGPTAccountState = "disabled"
+	ChatGPTAccountStateDisconnected            ChatGPTAccountState = "disconnected"
+	ChatGPTAccountStatePlanDisabled            ChatGPTAccountState = "plan_disabled"
+	ChatGPTAccountStateQuotaPaused             ChatGPTAccountState = "quota_paused"
+	ChatGPTAccountStateReauthorizationRequired ChatGPTAccountState = "reauthorization_required"
+	ChatGPTAccountStateRevocationUnconfirmed   ChatGPTAccountState = "revocation_unconfirmed"
+	ChatGPTAccountStateTemporarilyUnavailable  ChatGPTAccountState = "temporarily_unavailable"
+)
+
+// Valid indicates whether the value is a known member of the ChatGPTAccountState enum.
+func (e ChatGPTAccountState) Valid() bool {
+	switch e {
+	case ChatGPTAccountStateConnected:
+		return true
+	case ChatGPTAccountStateDisabled:
+		return true
+	case ChatGPTAccountStateDisconnected:
+		return true
+	case ChatGPTAccountStatePlanDisabled:
+		return true
+	case ChatGPTAccountStateQuotaPaused:
+		return true
+	case ChatGPTAccountStateReauthorizationRequired:
+		return true
+	case ChatGPTAccountStateRevocationUnconfirmed:
+		return true
+	case ChatGPTAccountStateTemporarilyUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChatGPTAccountStatusReason.
+const (
+	RuntimeNotReady ChatGPTAccountStatusReason = "runtime_not_ready"
+)
+
+// Valid indicates whether the value is a known member of the ChatGPTAccountStatusReason enum.
+func (e ChatGPTAccountStatusReason) Valid() bool {
+	switch e {
+	case RuntimeNotReady:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChatGPTAuthorizationAttemptState.
+const (
+	ChatGPTAuthorizationAttemptStateCanceled          ChatGPTAuthorizationAttemptState = "canceled"
+	ChatGPTAuthorizationAttemptStateConnected         ChatGPTAuthorizationAttemptState = "connected"
+	ChatGPTAuthorizationAttemptStateDenied            ChatGPTAuthorizationAttemptState = "denied"
+	ChatGPTAuthorizationAttemptStateExpired           ChatGPTAuthorizationAttemptState = "expired"
+	ChatGPTAuthorizationAttemptStateFailed            ChatGPTAuthorizationAttemptState = "failed"
+	ChatGPTAuthorizationAttemptStatePlanDisabled      ChatGPTAuthorizationAttemptState = "plan_disabled"
+	ChatGPTAuthorizationAttemptStateWaitingForBrowser ChatGPTAuthorizationAttemptState = "waiting_for_browser"
+)
+
+// Valid indicates whether the value is a known member of the ChatGPTAuthorizationAttemptState enum.
+func (e ChatGPTAuthorizationAttemptState) Valid() bool {
+	switch e {
+	case ChatGPTAuthorizationAttemptStateCanceled:
+		return true
+	case ChatGPTAuthorizationAttemptStateConnected:
+		return true
+	case ChatGPTAuthorizationAttemptStateDenied:
+		return true
+	case ChatGPTAuthorizationAttemptStateExpired:
+		return true
+	case ChatGPTAuthorizationAttemptStateFailed:
+		return true
+	case ChatGPTAuthorizationAttemptStatePlanDisabled:
+		return true
+	case ChatGPTAuthorizationAttemptStateWaitingForBrowser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChatGPTAuthorizationStartMode.
+const (
+	EnablePlan  ChatGPTAuthorizationStartMode = "enable_plan"
+	Reauthorize ChatGPTAuthorizationStartMode = "reauthorize"
+	Register    ChatGPTAuthorizationStartMode = "register"
+)
+
+// Valid indicates whether the value is a known member of the ChatGPTAuthorizationStartMode enum.
+func (e ChatGPTAuthorizationStartMode) Valid() bool {
+	switch e {
+	case EnablePlan:
+		return true
+	case Reauthorize:
+		return true
+	case Register:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ChatMessageRole.
 const (
 	ChatMessageRoleAssistant ChatMessageRole = "assistant"
@@ -2513,6 +2618,7 @@ const (
 	ProviderCredentialEnv     ProviderCredential = "env"
 	ProviderCredentialKeyring ProviderCredential = "keyring"
 	ProviderCredentialNone    ProviderCredential = "none"
+	ProviderCredentialOauth   ProviderCredential = "oauth"
 )
 
 // Valid indicates whether the value is a known member of the ProviderCredential enum.
@@ -2523,6 +2629,23 @@ func (e ProviderCredential) Valid() bool {
 	case ProviderCredentialKeyring:
 		return true
 	case ProviderCredentialNone:
+		return true
+	case ProviderCredentialOauth:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProviderCreateType.
+const (
+	ProviderCreateTypeOpenaiCompatible ProviderCreateType = "openai-compatible"
+)
+
+// Valid indicates whether the value is a known member of the ProviderCreateType enum.
+func (e ProviderCreateType) Valid() bool {
+	switch e {
+	case ProviderCreateTypeOpenaiCompatible:
 		return true
 	default:
 		return false
@@ -2606,13 +2729,16 @@ func (e ProviderMutationErrorCode) Valid() bool {
 
 // Defines values for ProviderOrigin.
 const (
-	ProviderOriginConfig ProviderOrigin = "config"
-	ProviderOriginFile   ProviderOrigin = "file"
+	ProviderOriginAccount ProviderOrigin = "account"
+	ProviderOriginConfig  ProviderOrigin = "config"
+	ProviderOriginFile    ProviderOrigin = "file"
 )
 
 // Valid indicates whether the value is a known member of the ProviderOrigin enum.
 func (e ProviderOrigin) Valid() bool {
 	switch e {
+	case ProviderOriginAccount:
+		return true
 	case ProviderOriginConfig:
 		return true
 	case ProviderOriginFile:
@@ -2624,13 +2750,16 @@ func (e ProviderOrigin) Valid() bool {
 
 // Defines values for ProviderType.
 const (
-	OpenaiCompatible ProviderType = "openai-compatible"
+	ProviderTypeChatgptPlan      ProviderType = "chatgpt-plan"
+	ProviderTypeOpenaiCompatible ProviderType = "openai-compatible"
 )
 
 // Valid indicates whether the value is a known member of the ProviderType enum.
 func (e ProviderType) Valid() bool {
 	switch e {
-	case OpenaiCompatible:
+	case ProviderTypeChatgptPlan:
+		return true
+	case ProviderTypeOpenaiCompatible:
 		return true
 	default:
 		return false
@@ -4264,6 +4393,76 @@ type ChatExchangeFailure struct {
 	// Messages Every row this exchange appended, in order.
 	Messages []ChatMessage `json:"messages"`
 }
+
+// ChatGPTAccount defines model for ChatGPTAccount.
+type ChatGPTAccount struct {
+	Enabled    bool  `json:"enabled"`
+	Generation int64 `json:"generation"`
+	Id         Id    `json:"id"`
+
+	// Label User-recognizable registration label, never a token or OAuth client ID.
+	Label    string              `json:"label"`
+	Provider Id                  `json:"provider"`
+	State    ChatGPTAccountState `json:"state"`
+}
+
+// ChatGPTAccountState defines model for ChatGPTAccount.State.
+type ChatGPTAccountState string
+
+// ChatGPTAccountEnable defines model for ChatGPTAccountEnable.
+type ChatGPTAccountEnable struct {
+	Enabled            bool  `json:"enabled"`
+	ExpectedGeneration int64 `json:"expected_generation"`
+}
+
+// ChatGPTAccountGeneration defines model for ChatGPTAccountGeneration.
+type ChatGPTAccountGeneration struct {
+	ExpectedGeneration int64 `json:"expected_generation"`
+}
+
+// ChatGPTAccountStatus defines model for ChatGPTAccountStatus.
+type ChatGPTAccountStatus struct {
+	Accounts []ChatGPTAccount `json:"accounts"`
+
+	// Available Whether the account runtime and inference admission are ready.
+	Available bool `json:"available"`
+
+	// Reason Present while account management is unavailable.
+	Reason *ChatGPTAccountStatusReason `json:"reason,omitempty"`
+}
+
+// ChatGPTAccountStatusReason Present while account management is unavailable.
+type ChatGPTAccountStatusReason string
+
+// ChatGPTAuthorizationAttempt defines model for ChatGPTAuthorizationAttempt.
+type ChatGPTAuthorizationAttempt struct {
+	Account   *ChatGPTAccount `json:"account,omitempty"`
+	ExpiresAt time.Time       `json:"expires_at"`
+	Id        Id              `json:"id"`
+
+	// Message Sanitized status or recovery guidance, never a redirect URL.
+	Message *string                          `json:"message,omitempty"`
+	State   ChatGPTAuthorizationAttemptState `json:"state"`
+}
+
+// ChatGPTAuthorizationAttemptState defines model for ChatGPTAuthorizationAttempt.State.
+type ChatGPTAuthorizationAttemptState string
+
+// ChatGPTAuthorizationStart defines model for ChatGPTAuthorizationStart.
+type ChatGPTAuthorizationStart struct {
+	// AccountId Required only for reauthorization or explicit plan consent.
+	AccountId *Id `json:"account_id,omitempty"`
+
+	// ExpectedGeneration Required for reauthorization or explicit plan consent and absent for new registration.
+	ExpectedGeneration *int64                        `json:"expected_generation,omitempty"`
+	Mode               ChatGPTAuthorizationStartMode `json:"mode"`
+
+	// ProviderName Required only for new registration.
+	ProviderName *string `json:"provider_name,omitempty"`
+}
+
+// ChatGPTAuthorizationStartMode defines model for ChatGPTAuthorizationStart.Mode.
+type ChatGPTAuthorizationStartMode string
 
 // ChatMessage defines model for ChatMessage.
 type ChatMessage struct {
@@ -6191,6 +6390,9 @@ type OriginalResearchIntentAnalysisAvailability string
 
 // Provider defines model for Provider.
 type Provider struct {
+	// AccountId Present for an account-backed provider; an opaque registration reference.
+	AccountId *Id `json:"account_id,omitempty"`
+
 	// ApiKeyEnv Environment variable NAME the daemon reads the credential from at request time. Absent when the provider needs no credential or uses the keyring.
 	ApiKeyEnv *string `json:"api_key_env,omitempty"`
 
@@ -6200,7 +6402,7 @@ type Provider struct {
 	// Catalog The model-metadata catalog vendor this provider's models qualify against first (optional). Carried, never validated at load; a vendor the active snapshot does not hold is reported as a warning and the provider qualifies by address. Absent when unset.
 	Catalog *string `json:"catalog,omitempty"`
 
-	// Credential How this provider's credential is referenced (`env` via api_key_env; `keyring` via the api_key marker, file-declared providers only; `none` when absent).
+	// Credential How this provider's credential is referenced (`env` via api_key_env; `keyring` via the api_key marker, file-declared providers only; `oauth` for account-backed providers; `none` when absent).
 	Credential *ProviderCredential `json:"credential,omitempty"`
 
 	// CredentialConfigured True when `credential_status` is `ready` (kept for compatibility; prefer `credential_status`).
@@ -6213,14 +6415,14 @@ type Provider struct {
 	Locality *ProviderLocality `json:"locality,omitempty"`
 	Name     Id                `json:"name"`
 
-	// Origin Where the provider is declared. `file` entries live in `config/providers/` and are daemon-managed (editable); `config` entries live in the user-owned `config.yaml` (read-only via API).
+	// Origin Where the provider is declared. `file` entries live in `config/providers/` and are daemon-managed (editable); `config` entries live in the user-owned `config.yaml` (read-only via API). Account-backed entries are owned by the model-account lifecycle.
 	Origin ProviderOrigin `json:"origin"`
 
-	// Type The provider connection family. Only OpenAI-compatible endpoints are supported today; the enum reserves the extension point.
+	// Type The provider connection family. ChatGPT plan connections use the account lifecycle and are excluded until the account runtime is ready.
 	Type ProviderType `json:"type"`
 }
 
-// ProviderCredential How this provider's credential is referenced (`env` via api_key_env; `keyring` via the api_key marker, file-declared providers only; `none` when absent).
+// ProviderCredential How this provider's credential is referenced (`env` via api_key_env; `keyring` via the api_key marker, file-declared providers only; `oauth` for account-backed providers; `none` when absent).
 type ProviderCredential string
 
 // ProviderCreate defines model for ProviderCreate.
@@ -6239,9 +6441,12 @@ type ProviderCreate struct {
 	// Name Daemon-managed name; becomes the file stem.
 	Name string `json:"name"`
 
-	// Type The provider connection family. Only OpenAI-compatible endpoints are supported today; the enum reserves the extension point.
-	Type *ProviderType `json:"type,omitempty"`
+	// Type Account-backed connections are created through the account lifecycle, not this operation.
+	Type *ProviderCreateType `json:"type,omitempty"`
 }
+
+// ProviderCreateType Account-backed connections are created through the account lifecycle, not this operation.
+type ProviderCreateType string
 
 // ProviderError defines model for ProviderError.
 type ProviderError struct {
@@ -6277,10 +6482,10 @@ type ProviderMutationFailure struct {
 	Message string                    `json:"message"`
 }
 
-// ProviderOrigin Where the provider is declared. `file` entries live in `config/providers/` and are daemon-managed (editable); `config` entries live in the user-owned `config.yaml` (read-only via API).
+// ProviderOrigin Where the provider is declared. `file` entries live in `config/providers/` and are daemon-managed (editable); `config` entries live in the user-owned `config.yaml` (read-only via API). Account-backed entries are owned by the model-account lifecycle.
 type ProviderOrigin string
 
-// ProviderType The provider connection family. Only OpenAI-compatible endpoints are supported today; the enum reserves the extension point.
+// ProviderType The provider connection family. ChatGPT plan connections use the account lifecycle and are excluded until the account runtime is ready.
 type ProviderType string
 
 // ProviderUpdate Absent fields keep their current values; a present `credential` replaces or clears the credential.
@@ -7267,6 +7472,12 @@ type WindowSource string
 // AgentName defines model for AgentName.
 type AgentName = Id
 
+// ChatGPTAccountID defines model for ChatGPTAccountID.
+type ChatGPTAccountID = Id
+
+// ChatGPTAttemptID defines model for ChatGPTAttemptID.
+type ChatGPTAttemptID = Id
+
 // EntityId defines model for EntityId.
 type EntityId = string
 
@@ -7294,6 +7505,15 @@ type SkillName = Id
 // BadRequest defines model for BadRequest.
 type BadRequest = Error
 
+// ChatGPTAccountConflict defines model for ChatGPTAccountConflict.
+type ChatGPTAccountConflict = Error
+
+// ChatGPTNotReady defines model for ChatGPTNotReady.
+type ChatGPTNotReady = Error
+
+// ChatGPTRequestMediaType defines model for ChatGPTRequestMediaType.
+type ChatGPTRequestMediaType = Error
+
 // Conflict defines model for Conflict.
 type Conflict = Error
 
@@ -7302,6 +7522,9 @@ type ConnectorWorkerUnauthenticated = ConnectorWorkerProblem
 
 // InternalError defines model for InternalError.
 type InternalError = Error
+
+// LocalOperatorRequired defines model for LocalOperatorRequired.
+type LocalOperatorRequired = Error
 
 // NotFound defines model for NotFound.
 type NotFound = Error
@@ -7668,6 +7891,15 @@ type ImportMcpsJSONRequestBody = McpImportRequest
 
 // UpdateMcpJSONRequestBody defines body for UpdateMcp for application/json ContentType.
 type UpdateMcpJSONRequestBody = McpUpdate
+
+// SetChatGPTAccountEnabledJSONRequestBody defines body for SetChatGPTAccountEnabled for application/json ContentType.
+type SetChatGPTAccountEnabledJSONRequestBody = ChatGPTAccountEnable
+
+// DisconnectChatGPTAccountJSONRequestBody defines body for DisconnectChatGPTAccount for application/json ContentType.
+type DisconnectChatGPTAccountJSONRequestBody = ChatGPTAccountGeneration
+
+// BeginChatGPTAuthorizationJSONRequestBody defines body for BeginChatGPTAuthorization for application/json ContentType.
+type BeginChatGPTAuthorizationJSONRequestBody = ChatGPTAuthorizationStart
 
 // CreateProviderJSONRequestBody defines body for CreateProvider for application/json ContentType.
 type CreateProviderJSONRequestBody = ProviderCreate
@@ -9969,6 +10201,85 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/memory/records/{id}/history (the `GetMemoryRecordHistory` operationId).
 	GetMemoryRecordHistory(ctx context.Context, id MemoryRecordId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetChatGPTAccountStatus Read ChatGPT account connection readiness and registrations
+	//
+	// Local operator only. Reads sanitized registration status without
+	// contacting OpenAI, renewing credentials, or publishing models.
+	// Until the account runtime is ready, available is false and accounts is empty.
+	//
+	// Corresponds with GET /api/model-accounts/chatgpt (the `GetChatGPTAccountStatus` operationId).
+	GetChatGPTAccountStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetChatGPTAccountEnabledWithBody Enable or disable an account-backed model connection
+	//
+	// Disable fences new admissions and cancels active model requests; it retains the registration.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /api/model-accounts/chatgpt/accounts/{account_id} (the `SetChatGPTAccountEnabled` operationId).
+	SetChatGPTAccountEnabledWithBody(ctx context.Context, accountId ChatGPTAccountID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetChatGPTAccountEnabled Enable or disable an account-backed model connection
+	//
+	// Disable fences new admissions and cancels active model requests; it retains the registration.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /api/model-accounts/chatgpt/accounts/{account_id} (the `SetChatGPTAccountEnabled` operationId).
+	SetChatGPTAccountEnabled(ctx context.Context, accountId ChatGPTAccountID, body SetChatGPTAccountEnabledJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DisconnectChatGPTAccountWithBody Disconnect an individual ChatGPT registration
+	//
+	// Fences admissions, attempts renewable-session revocation, clears local tokens, and retains the registration for reauthorization.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/model-accounts/chatgpt/accounts/{account_id}/disconnect (the `DisconnectChatGPTAccount` operationId).
+	DisconnectChatGPTAccountWithBody(ctx context.Context, accountId ChatGPTAccountID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DisconnectChatGPTAccount Disconnect an individual ChatGPT registration
+	//
+	// Fences admissions, attempts renewable-session revocation, clears local tokens, and retains the registration for reauthorization.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/model-accounts/chatgpt/accounts/{account_id}/disconnect (the `DisconnectChatGPTAccount` operationId).
+	DisconnectChatGPTAccount(ctx context.Context, accountId ChatGPTAccountID, body DisconnectChatGPTAccountJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// BeginChatGPTAuthorizationWithBody Begin a host-local ChatGPT authorization
+	//
+	// Starts a bounded, one-use authorization in the host's system browser.
+	// Registration requires a new provider_name; reauthorization or enabling
+	// plan usage requires the existing account_id and expected_generation. Credential values,
+	// callback codes, and authorization URLs never cross this API.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/model-accounts/chatgpt/authorizations (the `BeginChatGPTAuthorization` operationId).
+	BeginChatGPTAuthorizationWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// BeginChatGPTAuthorization Begin a host-local ChatGPT authorization
+	//
+	// Starts a bounded, one-use authorization in the host's system browser.
+	// Registration requires a new provider_name; reauthorization or enabling
+	// plan usage requires the existing account_id and expected_generation. Credential values,
+	// callback codes, and authorization URLs never cross this API.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/model-accounts/chatgpt/authorizations (the `BeginChatGPTAuthorization` operationId).
+	BeginChatGPTAuthorization(ctx context.Context, body BeginChatGPTAuthorizationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CancelChatGPTAuthorization Cancel a pending authorization
+	//
+	// Corresponds with DELETE /api/model-accounts/chatgpt/authorizations/{attempt_id} (the `CancelChatGPTAuthorization` operationId).
+	CancelChatGPTAuthorization(ctx context.Context, attemptId ChatGPTAttemptID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetChatGPTAuthorization Poll a host-local authorization attempt
+	//
+	// Corresponds with GET /api/model-accounts/chatgpt/authorizations/{attempt_id} (the `GetChatGPTAuthorization` operationId).
+	GetChatGPTAuthorization(ctx context.Context, attemptId ChatGPTAttemptID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListModels Read the daemon's model catalog
 	//
@@ -13449,6 +13760,175 @@ func (c *Client) SearchMemoryRecords(ctx context.Context, params *SearchMemoryRe
 // Corresponds with GET /api/memory/records/{id}/history (the `GetMemoryRecordHistory` operationId).
 func (c *Client) GetMemoryRecordHistory(ctx context.Context, id MemoryRecordId, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetMemoryRecordHistoryRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetChatGPTAccountStatus Read ChatGPT account connection readiness and registrations
+//
+// Local operator only. Reads sanitized registration status without
+// contacting OpenAI, renewing credentials, or publishing models.
+// Until the account runtime is ready, available is false and accounts is empty.
+//
+// Corresponds with GET /api/model-accounts/chatgpt (the `GetChatGPTAccountStatus` operationId).
+func (c *Client) GetChatGPTAccountStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetChatGPTAccountStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetChatGPTAccountEnabledWithBody Enable or disable an account-backed model connection
+//
+// Disable fences new admissions and cancels active model requests; it retains the registration.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /api/model-accounts/chatgpt/accounts/{account_id} (the `SetChatGPTAccountEnabled` operationId).
+func (c *Client) SetChatGPTAccountEnabledWithBody(ctx context.Context, accountId ChatGPTAccountID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetChatGPTAccountEnabledRequestWithBody(c.Server, accountId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetChatGPTAccountEnabled Enable or disable an account-backed model connection
+//
+// Disable fences new admissions and cancels active model requests; it retains the registration.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /api/model-accounts/chatgpt/accounts/{account_id} (the `SetChatGPTAccountEnabled` operationId).
+func (c *Client) SetChatGPTAccountEnabled(ctx context.Context, accountId ChatGPTAccountID, body SetChatGPTAccountEnabledJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetChatGPTAccountEnabledRequest(c.Server, accountId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DisconnectChatGPTAccountWithBody Disconnect an individual ChatGPT registration
+//
+// Fences admissions, attempts renewable-session revocation, clears local tokens, and retains the registration for reauthorization.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/model-accounts/chatgpt/accounts/{account_id}/disconnect (the `DisconnectChatGPTAccount` operationId).
+func (c *Client) DisconnectChatGPTAccountWithBody(ctx context.Context, accountId ChatGPTAccountID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDisconnectChatGPTAccountRequestWithBody(c.Server, accountId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DisconnectChatGPTAccount Disconnect an individual ChatGPT registration
+//
+// Fences admissions, attempts renewable-session revocation, clears local tokens, and retains the registration for reauthorization.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/model-accounts/chatgpt/accounts/{account_id}/disconnect (the `DisconnectChatGPTAccount` operationId).
+func (c *Client) DisconnectChatGPTAccount(ctx context.Context, accountId ChatGPTAccountID, body DisconnectChatGPTAccountJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDisconnectChatGPTAccountRequest(c.Server, accountId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// BeginChatGPTAuthorizationWithBody Begin a host-local ChatGPT authorization
+//
+// Starts a bounded, one-use authorization in the host's system browser.
+// Registration requires a new provider_name; reauthorization or enabling
+// plan usage requires the existing account_id and expected_generation. Credential values,
+// callback codes, and authorization URLs never cross this API.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/model-accounts/chatgpt/authorizations (the `BeginChatGPTAuthorization` operationId).
+func (c *Client) BeginChatGPTAuthorizationWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewBeginChatGPTAuthorizationRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// BeginChatGPTAuthorization Begin a host-local ChatGPT authorization
+//
+// Starts a bounded, one-use authorization in the host's system browser.
+// Registration requires a new provider_name; reauthorization or enabling
+// plan usage requires the existing account_id and expected_generation. Credential values,
+// callback codes, and authorization URLs never cross this API.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/model-accounts/chatgpt/authorizations (the `BeginChatGPTAuthorization` operationId).
+func (c *Client) BeginChatGPTAuthorization(ctx context.Context, body BeginChatGPTAuthorizationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewBeginChatGPTAuthorizationRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CancelChatGPTAuthorization Cancel a pending authorization
+//
+// Corresponds with DELETE /api/model-accounts/chatgpt/authorizations/{attempt_id} (the `CancelChatGPTAuthorization` operationId).
+func (c *Client) CancelChatGPTAuthorization(ctx context.Context, attemptId ChatGPTAttemptID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCancelChatGPTAuthorizationRequest(c.Server, attemptId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetChatGPTAuthorization Poll a host-local authorization attempt
+//
+// Corresponds with GET /api/model-accounts/chatgpt/authorizations/{attempt_id} (the `GetChatGPTAuthorization` operationId).
+func (c *Client) GetChatGPTAuthorization(ctx context.Context, attemptId ChatGPTAttemptID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetChatGPTAuthorizationRequest(c.Server, attemptId)
 	if err != nil {
 		return nil, err
 	}
@@ -19469,6 +19949,235 @@ func NewGetMemoryRecordHistoryRequest(server string, id MemoryRecordId) (*http.R
 	return req, nil
 }
 
+// NewGetChatGPTAccountStatusRequest constructs an http.Request for the GetChatGPTAccountStatus method
+func NewGetChatGPTAccountStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/model-accounts/chatgpt")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetChatGPTAccountEnabledRequest calls the generic SetChatGPTAccountEnabled builder with application/json body
+func NewSetChatGPTAccountEnabledRequest(server string, accountId ChatGPTAccountID, body SetChatGPTAccountEnabledJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetChatGPTAccountEnabledRequestWithBody(server, accountId, "application/json", bodyReader)
+}
+
+// NewSetChatGPTAccountEnabledRequestWithBody constructs an http.Request for the SetChatGPTAccountEnabled method, with any body, and a specified content type
+func NewSetChatGPTAccountEnabledRequestWithBody(server string, accountId ChatGPTAccountID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "account_id", accountId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/model-accounts/chatgpt/accounts/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDisconnectChatGPTAccountRequest calls the generic DisconnectChatGPTAccount builder with application/json body
+func NewDisconnectChatGPTAccountRequest(server string, accountId ChatGPTAccountID, body DisconnectChatGPTAccountJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewDisconnectChatGPTAccountRequestWithBody(server, accountId, "application/json", bodyReader)
+}
+
+// NewDisconnectChatGPTAccountRequestWithBody constructs an http.Request for the DisconnectChatGPTAccount method, with any body, and a specified content type
+func NewDisconnectChatGPTAccountRequestWithBody(server string, accountId ChatGPTAccountID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "account_id", accountId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/model-accounts/chatgpt/accounts/%s/disconnect", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewBeginChatGPTAuthorizationRequest calls the generic BeginChatGPTAuthorization builder with application/json body
+func NewBeginChatGPTAuthorizationRequest(server string, body BeginChatGPTAuthorizationJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewBeginChatGPTAuthorizationRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewBeginChatGPTAuthorizationRequestWithBody constructs an http.Request for the BeginChatGPTAuthorization method, with any body, and a specified content type
+func NewBeginChatGPTAuthorizationRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/model-accounts/chatgpt/authorizations")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewCancelChatGPTAuthorizationRequest constructs an http.Request for the CancelChatGPTAuthorization method
+func NewCancelChatGPTAuthorizationRequest(server string, attemptId ChatGPTAttemptID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "attempt_id", attemptId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/model-accounts/chatgpt/authorizations/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetChatGPTAuthorizationRequest constructs an http.Request for the GetChatGPTAuthorization method
+func NewGetChatGPTAuthorizationRequest(server string, attemptId ChatGPTAttemptID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "attempt_id", attemptId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/model-accounts/chatgpt/authorizations/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListModelsRequest constructs an http.Request for the ListModels method
 func NewListModelsRequest(server string) (*http.Request, error) {
 	var err error
@@ -23534,6 +24243,91 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/memory/records/{id}/history (the `GetMemoryRecordHistory` operationId).
 	GetMemoryRecordHistoryWithResponse(ctx context.Context, id MemoryRecordId, reqEditors ...RequestEditorFn) (*GetMemoryRecordHistoryResponse, error)
+
+	// GetChatGPTAccountStatusWithResponse Read ChatGPT account connection readiness and registrations
+	//
+	// Local operator only. Reads sanitized registration status without
+	// contacting OpenAI, renewing credentials, or publishing models.
+	// Until the account runtime is ready, available is false and accounts is empty.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/model-accounts/chatgpt (the `GetChatGPTAccountStatus` operationId).
+	GetChatGPTAccountStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetChatGPTAccountStatusResponse, error)
+
+	// SetChatGPTAccountEnabledWithBodyWithResponse Enable or disable an account-backed model connection
+	//
+	// Disable fences new admissions and cancels active model requests; it retains the registration.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/model-accounts/chatgpt/accounts/{account_id} (the `SetChatGPTAccountEnabled` operationId).
+	SetChatGPTAccountEnabledWithBodyWithResponse(ctx context.Context, accountId ChatGPTAccountID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetChatGPTAccountEnabledResponse, error)
+
+	// SetChatGPTAccountEnabledWithResponse Enable or disable an account-backed model connection
+	//
+	// Disable fences new admissions and cancels active model requests; it retains the registration.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/model-accounts/chatgpt/accounts/{account_id} (the `SetChatGPTAccountEnabled` operationId).
+	SetChatGPTAccountEnabledWithResponse(ctx context.Context, accountId ChatGPTAccountID, body SetChatGPTAccountEnabledJSONRequestBody, reqEditors ...RequestEditorFn) (*SetChatGPTAccountEnabledResponse, error)
+
+	// DisconnectChatGPTAccountWithBodyWithResponse Disconnect an individual ChatGPT registration
+	//
+	// Fences admissions, attempts renewable-session revocation, clears local tokens, and retains the registration for reauthorization.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/model-accounts/chatgpt/accounts/{account_id}/disconnect (the `DisconnectChatGPTAccount` operationId).
+	DisconnectChatGPTAccountWithBodyWithResponse(ctx context.Context, accountId ChatGPTAccountID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DisconnectChatGPTAccountResponse, error)
+
+	// DisconnectChatGPTAccountWithResponse Disconnect an individual ChatGPT registration
+	//
+	// Fences admissions, attempts renewable-session revocation, clears local tokens, and retains the registration for reauthorization.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/model-accounts/chatgpt/accounts/{account_id}/disconnect (the `DisconnectChatGPTAccount` operationId).
+	DisconnectChatGPTAccountWithResponse(ctx context.Context, accountId ChatGPTAccountID, body DisconnectChatGPTAccountJSONRequestBody, reqEditors ...RequestEditorFn) (*DisconnectChatGPTAccountResponse, error)
+
+	// BeginChatGPTAuthorizationWithBodyWithResponse Begin a host-local ChatGPT authorization
+	//
+	// Starts a bounded, one-use authorization in the host's system browser.
+	// Registration requires a new provider_name; reauthorization or enabling
+	// plan usage requires the existing account_id and expected_generation. Credential values,
+	// callback codes, and authorization URLs never cross this API.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/model-accounts/chatgpt/authorizations (the `BeginChatGPTAuthorization` operationId).
+	BeginChatGPTAuthorizationWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*BeginChatGPTAuthorizationResponse, error)
+
+	// BeginChatGPTAuthorizationWithResponse Begin a host-local ChatGPT authorization
+	//
+	// Starts a bounded, one-use authorization in the host's system browser.
+	// Registration requires a new provider_name; reauthorization or enabling
+	// plan usage requires the existing account_id and expected_generation. Credential values,
+	// callback codes, and authorization URLs never cross this API.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/model-accounts/chatgpt/authorizations (the `BeginChatGPTAuthorization` operationId).
+	BeginChatGPTAuthorizationWithResponse(ctx context.Context, body BeginChatGPTAuthorizationJSONRequestBody, reqEditors ...RequestEditorFn) (*BeginChatGPTAuthorizationResponse, error)
+
+	// CancelChatGPTAuthorizationWithResponse Cancel a pending authorization
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/model-accounts/chatgpt/authorizations/{attempt_id} (the `CancelChatGPTAuthorization` operationId).
+	CancelChatGPTAuthorizationWithResponse(ctx context.Context, attemptId ChatGPTAttemptID, reqEditors ...RequestEditorFn) (*CancelChatGPTAuthorizationResponse, error)
+
+	// GetChatGPTAuthorizationWithResponse Poll a host-local authorization attempt
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/model-accounts/chatgpt/authorizations/{attempt_id} (the `GetChatGPTAuthorization` operationId).
+	GetChatGPTAuthorizationWithResponse(ctx context.Context, attemptId ChatGPTAttemptID, reqEditors ...RequestEditorFn) (*GetChatGPTAuthorizationResponse, error)
 
 	// ListModelsWithResponse Read the daemon's model catalog
 	//
@@ -30962,6 +31756,630 @@ func (r GetMemoryRecordHistoryResponse) ContentType() string {
 	return ""
 }
 
+// GetChatGPTAccountStatusResponse200Headers the declared response headers of an HTTP 200 response for GetChatGPTAccountStatus
+type GetChatGPTAccountStatusResponse200Headers struct {
+	CacheControl *string
+}
+
+// GetChatGPTAccountStatusResponse403Headers the declared response headers of an HTTP 403 response for GetChatGPTAccountStatus
+type GetChatGPTAccountStatusResponse403Headers struct {
+	CacheControl *string
+}
+
+type GetChatGPTAccountStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ChatGPTAccountStatus
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *LocalOperatorRequired
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetChatGPTAccountStatusResponse200Headers
+	// Headers403 the parsed response headers for an HTTP 403 response
+	Headers403 *GetChatGPTAccountStatusResponse403Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetChatGPTAccountStatusResponse) GetJSON200() *ChatGPTAccountStatus {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetChatGPTAccountStatusResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetChatGPTAccountStatusResponse) GetJSON403() *LocalOperatorRequired {
+	return r.JSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r GetChatGPTAccountStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetChatGPTAccountStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetChatGPTAccountStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetChatGPTAccountStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// SetChatGPTAccountEnabledResponse200Headers the declared response headers of an HTTP 200 response for SetChatGPTAccountEnabled
+type SetChatGPTAccountEnabledResponse200Headers struct {
+	CacheControl *string
+}
+
+// SetChatGPTAccountEnabledResponse403Headers the declared response headers of an HTTP 403 response for SetChatGPTAccountEnabled
+type SetChatGPTAccountEnabledResponse403Headers struct {
+	CacheControl *string
+}
+
+// SetChatGPTAccountEnabledResponse409Headers the declared response headers of an HTTP 409 response for SetChatGPTAccountEnabled
+type SetChatGPTAccountEnabledResponse409Headers struct {
+	CacheControl *string
+}
+
+// SetChatGPTAccountEnabledResponse415Headers the declared response headers of an HTTP 415 response for SetChatGPTAccountEnabled
+type SetChatGPTAccountEnabledResponse415Headers struct {
+	CacheControl *string
+}
+
+// SetChatGPTAccountEnabledResponse503Headers the declared response headers of an HTTP 503 response for SetChatGPTAccountEnabled
+type SetChatGPTAccountEnabledResponse503Headers struct {
+	CacheControl *string
+}
+
+type SetChatGPTAccountEnabledResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ChatGPTAccount
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *LocalOperatorRequired
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *ChatGPTAccountConflict
+	// JSON415 the response for an HTTP 415 `application/json` response
+	JSON415 *ChatGPTRequestMediaType
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ChatGPTNotReady
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *SetChatGPTAccountEnabledResponse200Headers
+	// Headers403 the parsed response headers for an HTTP 403 response
+	Headers403 *SetChatGPTAccountEnabledResponse403Headers
+	// Headers409 the parsed response headers for an HTTP 409 response
+	Headers409 *SetChatGPTAccountEnabledResponse409Headers
+	// Headers415 the parsed response headers for an HTTP 415 response
+	Headers415 *SetChatGPTAccountEnabledResponse415Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *SetChatGPTAccountEnabledResponse503Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetChatGPTAccountEnabledResponse) GetJSON200() *ChatGPTAccount {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SetChatGPTAccountEnabledResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r SetChatGPTAccountEnabledResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r SetChatGPTAccountEnabledResponse) GetJSON403() *LocalOperatorRequired {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r SetChatGPTAccountEnabledResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r SetChatGPTAccountEnabledResponse) GetJSON409() *ChatGPTAccountConflict {
+	return r.JSON409
+}
+
+// GetJSON415 returns the response for an HTTP 415 `application/json` response
+func (r SetChatGPTAccountEnabledResponse) GetJSON415() *ChatGPTRequestMediaType {
+	return r.JSON415
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r SetChatGPTAccountEnabledResponse) GetJSON503() *ChatGPTNotReady {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SetChatGPTAccountEnabledResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetChatGPTAccountEnabledResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetChatGPTAccountEnabledResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetChatGPTAccountEnabledResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// DisconnectChatGPTAccountResponse200Headers the declared response headers of an HTTP 200 response for DisconnectChatGPTAccount
+type DisconnectChatGPTAccountResponse200Headers struct {
+	CacheControl *string
+}
+
+// DisconnectChatGPTAccountResponse403Headers the declared response headers of an HTTP 403 response for DisconnectChatGPTAccount
+type DisconnectChatGPTAccountResponse403Headers struct {
+	CacheControl *string
+}
+
+// DisconnectChatGPTAccountResponse409Headers the declared response headers of an HTTP 409 response for DisconnectChatGPTAccount
+type DisconnectChatGPTAccountResponse409Headers struct {
+	CacheControl *string
+}
+
+// DisconnectChatGPTAccountResponse415Headers the declared response headers of an HTTP 415 response for DisconnectChatGPTAccount
+type DisconnectChatGPTAccountResponse415Headers struct {
+	CacheControl *string
+}
+
+// DisconnectChatGPTAccountResponse503Headers the declared response headers of an HTTP 503 response for DisconnectChatGPTAccount
+type DisconnectChatGPTAccountResponse503Headers struct {
+	CacheControl *string
+}
+
+type DisconnectChatGPTAccountResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ChatGPTAccount
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *LocalOperatorRequired
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *ChatGPTAccountConflict
+	// JSON415 the response for an HTTP 415 `application/json` response
+	JSON415 *ChatGPTRequestMediaType
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ChatGPTNotReady
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *DisconnectChatGPTAccountResponse200Headers
+	// Headers403 the parsed response headers for an HTTP 403 response
+	Headers403 *DisconnectChatGPTAccountResponse403Headers
+	// Headers409 the parsed response headers for an HTTP 409 response
+	Headers409 *DisconnectChatGPTAccountResponse409Headers
+	// Headers415 the parsed response headers for an HTTP 415 response
+	Headers415 *DisconnectChatGPTAccountResponse415Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *DisconnectChatGPTAccountResponse503Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DisconnectChatGPTAccountResponse) GetJSON200() *ChatGPTAccount {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r DisconnectChatGPTAccountResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DisconnectChatGPTAccountResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DisconnectChatGPTAccountResponse) GetJSON403() *LocalOperatorRequired {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DisconnectChatGPTAccountResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r DisconnectChatGPTAccountResponse) GetJSON409() *ChatGPTAccountConflict {
+	return r.JSON409
+}
+
+// GetJSON415 returns the response for an HTTP 415 `application/json` response
+func (r DisconnectChatGPTAccountResponse) GetJSON415() *ChatGPTRequestMediaType {
+	return r.JSON415
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r DisconnectChatGPTAccountResponse) GetJSON503() *ChatGPTNotReady {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DisconnectChatGPTAccountResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DisconnectChatGPTAccountResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DisconnectChatGPTAccountResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DisconnectChatGPTAccountResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// BeginChatGPTAuthorizationResponse202Headers the declared response headers of an HTTP 202 response for BeginChatGPTAuthorization
+type BeginChatGPTAuthorizationResponse202Headers struct {
+	CacheControl *string
+}
+
+// BeginChatGPTAuthorizationResponse403Headers the declared response headers of an HTTP 403 response for BeginChatGPTAuthorization
+type BeginChatGPTAuthorizationResponse403Headers struct {
+	CacheControl *string
+}
+
+// BeginChatGPTAuthorizationResponse409Headers the declared response headers of an HTTP 409 response for BeginChatGPTAuthorization
+type BeginChatGPTAuthorizationResponse409Headers struct {
+	CacheControl *string
+}
+
+// BeginChatGPTAuthorizationResponse415Headers the declared response headers of an HTTP 415 response for BeginChatGPTAuthorization
+type BeginChatGPTAuthorizationResponse415Headers struct {
+	CacheControl *string
+}
+
+// BeginChatGPTAuthorizationResponse503Headers the declared response headers of an HTTP 503 response for BeginChatGPTAuthorization
+type BeginChatGPTAuthorizationResponse503Headers struct {
+	CacheControl *string
+}
+
+type BeginChatGPTAuthorizationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *ChatGPTAuthorizationAttempt
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *LocalOperatorRequired
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *ChatGPTAccountConflict
+	// JSON415 the response for an HTTP 415 `application/json` response
+	JSON415 *ChatGPTRequestMediaType
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ChatGPTNotReady
+	// Headers202 the parsed response headers for an HTTP 202 response
+	Headers202 *BeginChatGPTAuthorizationResponse202Headers
+	// Headers403 the parsed response headers for an HTTP 403 response
+	Headers403 *BeginChatGPTAuthorizationResponse403Headers
+	// Headers409 the parsed response headers for an HTTP 409 response
+	Headers409 *BeginChatGPTAuthorizationResponse409Headers
+	// Headers415 the parsed response headers for an HTTP 415 response
+	Headers415 *BeginChatGPTAuthorizationResponse415Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *BeginChatGPTAuthorizationResponse503Headers
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r BeginChatGPTAuthorizationResponse) GetJSON202() *ChatGPTAuthorizationAttempt {
+	return r.JSON202
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r BeginChatGPTAuthorizationResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r BeginChatGPTAuthorizationResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r BeginChatGPTAuthorizationResponse) GetJSON403() *LocalOperatorRequired {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r BeginChatGPTAuthorizationResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r BeginChatGPTAuthorizationResponse) GetJSON409() *ChatGPTAccountConflict {
+	return r.JSON409
+}
+
+// GetJSON415 returns the response for an HTTP 415 `application/json` response
+func (r BeginChatGPTAuthorizationResponse) GetJSON415() *ChatGPTRequestMediaType {
+	return r.JSON415
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r BeginChatGPTAuthorizationResponse) GetJSON503() *ChatGPTNotReady {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r BeginChatGPTAuthorizationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r BeginChatGPTAuthorizationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r BeginChatGPTAuthorizationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r BeginChatGPTAuthorizationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// CancelChatGPTAuthorizationResponse403Headers the declared response headers of an HTTP 403 response for CancelChatGPTAuthorization
+type CancelChatGPTAuthorizationResponse403Headers struct {
+	CacheControl *string
+}
+
+// CancelChatGPTAuthorizationResponse409Headers the declared response headers of an HTTP 409 response for CancelChatGPTAuthorization
+type CancelChatGPTAuthorizationResponse409Headers struct {
+	CacheControl *string
+}
+
+// CancelChatGPTAuthorizationResponse503Headers the declared response headers of an HTTP 503 response for CancelChatGPTAuthorization
+type CancelChatGPTAuthorizationResponse503Headers struct {
+	CacheControl *string
+}
+
+type CancelChatGPTAuthorizationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *LocalOperatorRequired
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *ChatGPTAccountConflict
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ChatGPTNotReady
+	// Headers403 the parsed response headers for an HTTP 403 response
+	Headers403 *CancelChatGPTAuthorizationResponse403Headers
+	// Headers409 the parsed response headers for an HTTP 409 response
+	Headers409 *CancelChatGPTAuthorizationResponse409Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CancelChatGPTAuthorizationResponse503Headers
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CancelChatGPTAuthorizationResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CancelChatGPTAuthorizationResponse) GetJSON403() *LocalOperatorRequired {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CancelChatGPTAuthorizationResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r CancelChatGPTAuthorizationResponse) GetJSON409() *ChatGPTAccountConflict {
+	return r.JSON409
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CancelChatGPTAuthorizationResponse) GetJSON503() *ChatGPTNotReady {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r CancelChatGPTAuthorizationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CancelChatGPTAuthorizationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CancelChatGPTAuthorizationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CancelChatGPTAuthorizationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetChatGPTAuthorizationResponse200Headers the declared response headers of an HTTP 200 response for GetChatGPTAuthorization
+type GetChatGPTAuthorizationResponse200Headers struct {
+	CacheControl *string
+}
+
+// GetChatGPTAuthorizationResponse403Headers the declared response headers of an HTTP 403 response for GetChatGPTAuthorization
+type GetChatGPTAuthorizationResponse403Headers struct {
+	CacheControl *string
+}
+
+// GetChatGPTAuthorizationResponse503Headers the declared response headers of an HTTP 503 response for GetChatGPTAuthorization
+type GetChatGPTAuthorizationResponse503Headers struct {
+	CacheControl *string
+}
+
+type GetChatGPTAuthorizationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ChatGPTAuthorizationAttempt
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *LocalOperatorRequired
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ChatGPTNotReady
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetChatGPTAuthorizationResponse200Headers
+	// Headers403 the parsed response headers for an HTTP 403 response
+	Headers403 *GetChatGPTAuthorizationResponse403Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *GetChatGPTAuthorizationResponse503Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetChatGPTAuthorizationResponse) GetJSON200() *ChatGPTAuthorizationAttempt {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetChatGPTAuthorizationResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetChatGPTAuthorizationResponse) GetJSON403() *LocalOperatorRequired {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetChatGPTAuthorizationResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetChatGPTAuthorizationResponse) GetJSON503() *ChatGPTNotReady {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetChatGPTAuthorizationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetChatGPTAuthorizationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetChatGPTAuthorizationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetChatGPTAuthorizationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListModelsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -37007,6 +38425,145 @@ func (c *ClientWithResponses) GetMemoryRecordHistoryWithResponse(ctx context.Con
 		return nil, err
 	}
 	return ParseGetMemoryRecordHistoryResponse(rsp)
+}
+
+// GetChatGPTAccountStatusWithResponse Read ChatGPT account connection readiness and registrations
+//
+// Local operator only. Reads sanitized registration status without
+// contacting OpenAI, renewing credentials, or publishing models.
+// Until the account runtime is ready, available is false and accounts is empty.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/model-accounts/chatgpt (the `GetChatGPTAccountStatus` operationId).
+func (c *ClientWithResponses) GetChatGPTAccountStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetChatGPTAccountStatusResponse, error) {
+	rsp, err := c.GetChatGPTAccountStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetChatGPTAccountStatusResponse(rsp)
+}
+
+// SetChatGPTAccountEnabledWithBodyWithResponse Enable or disable an account-backed model connection
+//
+// Disable fences new admissions and cancels active model requests; it retains the registration.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/model-accounts/chatgpt/accounts/{account_id} (the `SetChatGPTAccountEnabled` operationId).
+func (c *ClientWithResponses) SetChatGPTAccountEnabledWithBodyWithResponse(ctx context.Context, accountId ChatGPTAccountID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetChatGPTAccountEnabledResponse, error) {
+	rsp, err := c.SetChatGPTAccountEnabledWithBody(ctx, accountId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetChatGPTAccountEnabledResponse(rsp)
+}
+
+// SetChatGPTAccountEnabledWithResponse Enable or disable an account-backed model connection
+//
+// Disable fences new admissions and cancels active model requests; it retains the registration.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/model-accounts/chatgpt/accounts/{account_id} (the `SetChatGPTAccountEnabled` operationId).
+func (c *ClientWithResponses) SetChatGPTAccountEnabledWithResponse(ctx context.Context, accountId ChatGPTAccountID, body SetChatGPTAccountEnabledJSONRequestBody, reqEditors ...RequestEditorFn) (*SetChatGPTAccountEnabledResponse, error) {
+	rsp, err := c.SetChatGPTAccountEnabled(ctx, accountId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetChatGPTAccountEnabledResponse(rsp)
+}
+
+// DisconnectChatGPTAccountWithBodyWithResponse Disconnect an individual ChatGPT registration
+//
+// Fences admissions, attempts renewable-session revocation, clears local tokens, and retains the registration for reauthorization.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/model-accounts/chatgpt/accounts/{account_id}/disconnect (the `DisconnectChatGPTAccount` operationId).
+func (c *ClientWithResponses) DisconnectChatGPTAccountWithBodyWithResponse(ctx context.Context, accountId ChatGPTAccountID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DisconnectChatGPTAccountResponse, error) {
+	rsp, err := c.DisconnectChatGPTAccountWithBody(ctx, accountId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDisconnectChatGPTAccountResponse(rsp)
+}
+
+// DisconnectChatGPTAccountWithResponse Disconnect an individual ChatGPT registration
+//
+// Fences admissions, attempts renewable-session revocation, clears local tokens, and retains the registration for reauthorization.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/model-accounts/chatgpt/accounts/{account_id}/disconnect (the `DisconnectChatGPTAccount` operationId).
+func (c *ClientWithResponses) DisconnectChatGPTAccountWithResponse(ctx context.Context, accountId ChatGPTAccountID, body DisconnectChatGPTAccountJSONRequestBody, reqEditors ...RequestEditorFn) (*DisconnectChatGPTAccountResponse, error) {
+	rsp, err := c.DisconnectChatGPTAccount(ctx, accountId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDisconnectChatGPTAccountResponse(rsp)
+}
+
+// BeginChatGPTAuthorizationWithBodyWithResponse Begin a host-local ChatGPT authorization
+//
+// Starts a bounded, one-use authorization in the host's system browser.
+// Registration requires a new provider_name; reauthorization or enabling
+// plan usage requires the existing account_id and expected_generation. Credential values,
+// callback codes, and authorization URLs never cross this API.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/model-accounts/chatgpt/authorizations (the `BeginChatGPTAuthorization` operationId).
+func (c *ClientWithResponses) BeginChatGPTAuthorizationWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*BeginChatGPTAuthorizationResponse, error) {
+	rsp, err := c.BeginChatGPTAuthorizationWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseBeginChatGPTAuthorizationResponse(rsp)
+}
+
+// BeginChatGPTAuthorizationWithResponse Begin a host-local ChatGPT authorization
+//
+// Starts a bounded, one-use authorization in the host's system browser.
+// Registration requires a new provider_name; reauthorization or enabling
+// plan usage requires the existing account_id and expected_generation. Credential values,
+// callback codes, and authorization URLs never cross this API.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/model-accounts/chatgpt/authorizations (the `BeginChatGPTAuthorization` operationId).
+func (c *ClientWithResponses) BeginChatGPTAuthorizationWithResponse(ctx context.Context, body BeginChatGPTAuthorizationJSONRequestBody, reqEditors ...RequestEditorFn) (*BeginChatGPTAuthorizationResponse, error) {
+	rsp, err := c.BeginChatGPTAuthorization(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseBeginChatGPTAuthorizationResponse(rsp)
+}
+
+// CancelChatGPTAuthorizationWithResponse Cancel a pending authorization
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/model-accounts/chatgpt/authorizations/{attempt_id} (the `CancelChatGPTAuthorization` operationId).
+func (c *ClientWithResponses) CancelChatGPTAuthorizationWithResponse(ctx context.Context, attemptId ChatGPTAttemptID, reqEditors ...RequestEditorFn) (*CancelChatGPTAuthorizationResponse, error) {
+	rsp, err := c.CancelChatGPTAuthorization(ctx, attemptId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCancelChatGPTAuthorizationResponse(rsp)
+}
+
+// GetChatGPTAuthorizationWithResponse Poll a host-local authorization attempt
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/model-accounts/chatgpt/authorizations/{attempt_id} (the `GetChatGPTAuthorization` operationId).
+func (c *ClientWithResponses) GetChatGPTAuthorizationWithResponse(ctx context.Context, attemptId ChatGPTAttemptID, reqEditors ...RequestEditorFn) (*GetChatGPTAuthorizationResponse, error) {
+	rsp, err := c.GetChatGPTAuthorization(ctx, attemptId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetChatGPTAuthorizationResponse(rsp)
 }
 
 // ListModelsWithResponse Read the daemon's model catalog
@@ -43843,6 +45400,630 @@ func ParseGetMemoryRecordHistoryResponse(rsp *http.Response) (*GetMemoryRecordHi
 		response.Headers500 = &headers
 	case rsp.StatusCode == 503:
 		var headers GetMemoryRecordHistoryResponse503Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetChatGPTAccountStatusResponse parses an HTTP response from a GetChatGPTAccountStatusWithResponse call
+func ParseGetChatGPTAccountStatusResponse(rsp *http.Response) (*GetChatGPTAccountStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetChatGPTAccountStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ChatGPTAccountStatus
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest LocalOperatorRequired
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetChatGPTAccountStatusResponse200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 403:
+		var headers GetChatGPTAccountStatusResponse403Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers403 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseSetChatGPTAccountEnabledResponse parses an HTTP response from a SetChatGPTAccountEnabledWithResponse call
+func ParseSetChatGPTAccountEnabledResponse(rsp *http.Response) (*SetChatGPTAccountEnabledResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetChatGPTAccountEnabledResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ChatGPTAccount
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest LocalOperatorRequired
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ChatGPTAccountConflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest ChatGPTRequestMediaType
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ChatGPTNotReady
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers SetChatGPTAccountEnabledResponse200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 403:
+		var headers SetChatGPTAccountEnabledResponse403Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers403 = &headers
+	case rsp.StatusCode == 409:
+		var headers SetChatGPTAccountEnabledResponse409Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers409 = &headers
+	case rsp.StatusCode == 415:
+		var headers SetChatGPTAccountEnabledResponse415Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers415 = &headers
+	case rsp.StatusCode == 503:
+		var headers SetChatGPTAccountEnabledResponse503Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseDisconnectChatGPTAccountResponse parses an HTTP response from a DisconnectChatGPTAccountWithResponse call
+func ParseDisconnectChatGPTAccountResponse(rsp *http.Response) (*DisconnectChatGPTAccountResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DisconnectChatGPTAccountResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ChatGPTAccount
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest LocalOperatorRequired
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ChatGPTAccountConflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest ChatGPTRequestMediaType
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ChatGPTNotReady
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers DisconnectChatGPTAccountResponse200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 403:
+		var headers DisconnectChatGPTAccountResponse403Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers403 = &headers
+	case rsp.StatusCode == 409:
+		var headers DisconnectChatGPTAccountResponse409Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers409 = &headers
+	case rsp.StatusCode == 415:
+		var headers DisconnectChatGPTAccountResponse415Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers415 = &headers
+	case rsp.StatusCode == 503:
+		var headers DisconnectChatGPTAccountResponse503Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseBeginChatGPTAuthorizationResponse parses an HTTP response from a BeginChatGPTAuthorizationWithResponse call
+func ParseBeginChatGPTAuthorizationResponse(rsp *http.Response) (*BeginChatGPTAuthorizationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &BeginChatGPTAuthorizationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest ChatGPTAuthorizationAttempt
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest LocalOperatorRequired
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ChatGPTAccountConflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest ChatGPTRequestMediaType
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ChatGPTNotReady
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 202:
+		var headers BeginChatGPTAuthorizationResponse202Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers202 = &headers
+	case rsp.StatusCode == 403:
+		var headers BeginChatGPTAuthorizationResponse403Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers403 = &headers
+	case rsp.StatusCode == 409:
+		var headers BeginChatGPTAuthorizationResponse409Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers409 = &headers
+	case rsp.StatusCode == 415:
+		var headers BeginChatGPTAuthorizationResponse415Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers415 = &headers
+	case rsp.StatusCode == 503:
+		var headers BeginChatGPTAuthorizationResponse503Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseCancelChatGPTAuthorizationResponse parses an HTTP response from a CancelChatGPTAuthorizationWithResponse call
+func ParseCancelChatGPTAuthorizationResponse(rsp *http.Response) (*CancelChatGPTAuthorizationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CancelChatGPTAuthorizationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest LocalOperatorRequired
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ChatGPTAccountConflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ChatGPTNotReady
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 403:
+		var headers CancelChatGPTAuthorizationResponse403Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers403 = &headers
+	case rsp.StatusCode == 409:
+		var headers CancelChatGPTAuthorizationResponse409Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers409 = &headers
+	case rsp.StatusCode == 503:
+		var headers CancelChatGPTAuthorizationResponse503Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetChatGPTAuthorizationResponse parses an HTTP response from a GetChatGPTAuthorizationWithResponse call
+func ParseGetChatGPTAuthorizationResponse(rsp *http.Response) (*GetChatGPTAuthorizationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetChatGPTAuthorizationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ChatGPTAuthorizationAttempt
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest LocalOperatorRequired
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ChatGPTNotReady
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetChatGPTAuthorizationResponse200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 403:
+		var headers GetChatGPTAuthorizationResponse403Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers403 = &headers
+	case rsp.StatusCode == 503:
+		var headers GetChatGPTAuthorizationResponse503Headers
 		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {

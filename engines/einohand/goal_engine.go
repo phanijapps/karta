@@ -169,6 +169,9 @@ func New(d Deps) *Engine {
 type localModelContextKey struct{}
 
 func (e *Engine) newModel(ctx context.Context, provider providers.Provider, token, modelID string, localOnly bool) (model.ToolCallingChatModel, error) {
+	if err := provider.CheckAdmission(); err != nil {
+		return nil, err
+	}
 	if localOnly {
 		ctx = context.WithValue(ctx, localModelContextKey{}, true)
 	}

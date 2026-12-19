@@ -71,7 +71,7 @@ func (s *Server) CreateProvider(w http.ResponseWriter, r *http.Request) {
 	if err := decodeJSON(w, r, &req); err != nil {
 		return // decodeJSON already wrote the 400.
 	}
-	providerType := apigen.OpenaiCompatible
+	providerType := apigen.ProviderCreateTypeOpenaiCompatible
 	if req.Type != nil && *req.Type != "" {
 		providerType = *req.Type
 	}

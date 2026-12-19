@@ -102,3 +102,10 @@ code.
 Boot also uses the platform keyring adapter for connector setup, under a namespace distinct from model-provider credentials.
 
 Chat picker eligibility is a read-only presentation fact from endpoint-bound discovery and bound catalog modalities. Known specialist families and routing-only entries are excluded; missing evidence remains unknown. No routing rule changes.
+
+- ChatGPT plan connections reserve `chatgpt-plan` and the account origin.
+  Before the account runtime is ready, `Provider.CheckAdmission` refuses
+  them in the store, credential resolution, model discovery and chat
+  transport. Listings and ordinary model routing exclude provisional entries.
+  Generic configuration and CRUD reject enrollment. No account credentials
+  or network access are implemented at this stage.

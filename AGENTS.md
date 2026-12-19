@@ -101,6 +101,32 @@ the rebrand does not authorize an API or data migration.
    no remote state, and no other data leaving the device.
    (e) **local speech model provisioning and playback.** An explicit operator setup may retrieve a pinned public speech runtime and model archive from its reviewed distribution source, carrying no conversation or credential data. Model files and an isolated runtime live in `~/.zbot/models/speech/`, with daemon-owned immutable model profiles and the default selection in `~/.zbot/config/speech.json`. Imported files are fingerprinted. Synthesis runs in a local child process or a configured loopback speech endpoint. Audio is bounded ephemeral memory, returned only on capability-authorized same-origin job requests over the existing daemon transport. No background downloads, cloud synthesis or durable audio recording.
    (f) **published artifacts.** The daemon owns immutable artifact bytes, revision manifests and feature settings under `~/.zbot/data/artifacts/`. An explicit approved agent publication snapshots one bounded file through the active ward or run source authority. The daemon serves published bytes over its existing transport; disabled or unpublished artifacts deny new content requests and preserve committed revisions. Optional Office and interactive HTML previews run in bounded, network-disabled local processes. Office runtime installation is an explicit local package download. External sharing is disabled by default and requires operator configuration of a dedicated loopback guest listener and optional HTTPS reverse proxy. Guest access is confined to an expiring, revocable immutable revision grant; local-only sources cannot be shared. No remote storage.
+   (g) **ChatGPT plan
+   provider authorization** — the reserved `chatgpt-plan` connection kind is
+   unavailable until the account runtime and inference admission are ready.
+   Once enabled, nonsecret registration references, a stable opaque host ID,
+   and generation metadata live under `~/.zbot/config/model-accounts/chatgpt/`.
+   OAuth access, refresh and ID tokens are stored in protected platform
+   keyring entries in a separate per-home model-account namespace. Pending
+   state, nonce and PKCE values are bounded to the local authorization
+   attempt in daemon memory. Reuse the daemon home lock for renewal ownership.
+   Account enrollment, reauthorization, enable/disable and disconnect require
+   a direct loopback operator, strict same-origin browser requests, and the
+   configured operator bearer when one exists. Remote clients cannot perform
+   account management. An explicit host-local authorization opens the
+   system browser to OpenAI; the daemon's dedicated loopback callback
+   exchanges the code, verifies the ID token using the official JWKS and
+   renews or revokes tokens only against the documented OpenAI auth endpoints.
+   An admitted account connection may use the official public
+   `https://api.openai.com/v1/models` and `/v1/responses` endpoints for
+   discovery and stateless inference under its granted plan scope. Respect
+   local-only routing and do not substitute a billed API-key connection on
+   account or quota failure. No credentials,
+   authorization URLs containing token hints, or callback codes cross the
+   ordinary API, logs or WebView. No account egress happens on boot or passive
+   status reads. Generic provider CRUD and hand-authored provider configuration
+   cannot enroll, alter or activate account-backed providers.
+
 2. **Contract-first API.** `contracts/openapi.yaml` is the single source of
    truth for the daemon HTTP/SSE API. Endpoint changes update the contract
    first, then regenerate clients (`task codegen`), then implement handlers.

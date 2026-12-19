@@ -587,6 +587,12 @@ type WardNodeKind string
 // AgentName defines model for AgentName.
 type AgentName = Id
 
+// ChatGPTAccountID defines model for ChatGPTAccountID.
+type ChatGPTAccountID = Id
+
+// ChatGPTAttemptID defines model for ChatGPTAttemptID.
+type ChatGPTAttemptID = Id
+
 // McpName defines model for McpName.
 type McpName = Id
 
