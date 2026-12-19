@@ -4,7 +4,10 @@ Owns the local ChatGPT registration manifest and protected credential bundle
 transactions. No OAuth requests, token refresh, UI, server imports, or model
 routing live here. The daemon opens this store under its exclusive home lock.
 A missing store is read-only until an authorized enrollment asks for a host ID.
-Use the provider store's namespace reservation before committing a registration.
+Reserve the provider name before authorization begins; RegisterReserved
+consumes the reservation on commit and releases it on failure. The publication
+gate fences staged credentials against cancellation just before durable commit.
+The oauth/ subpackage owns host-local authorization, not inference.
 
 The manifest is an atomic pointer to immutable, generation-addressed keyring
 chunks. Before writing chunks, persist their cleanup reference. After commit,

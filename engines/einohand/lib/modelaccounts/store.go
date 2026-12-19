@@ -190,12 +190,32 @@ func (s *Store) checkedIndex(id string, generation int64) (int, error) {
 // Register reserves a provider identity and publishes a registration only
 // after its complete credential generation has been staged in the keyring.
 func (s *Store) Register(ctx context.Context, ns Namespace, provider, label string, identity VerifiedIdentity, tokens Credentials) (Registration, error) {
+	reservation, err := ReserveName(ns, provider)
+	if err != nil {
+		return Registration{}, err
+	}
+	return s.RegisterReserved(ctx, reservation, label, identity, tokens, nil)
+}
+
+// RegisterReserved consumes the preauthorization name reservation and
+// publishes only after staging and passing the attempt's publication gate.
+func (s *Store) RegisterReserved(ctx context.Context, reservation *Reservation, label string, identity VerifiedIdentity, tokens Credentials, gate PublicationGate) (Registration, error) {
+	if reservation == nil {
+		return Registration{}, ErrInvalidRegistration
+	}
+	reservation.mu.Lock()
+	defer reservation.mu.Unlock()
+	if !reservation.held {
+		return Registration{}, ErrInvalidRegistration
+	}
+	defer reservation.releaseLocked(false)
+	provider := reservation.provider
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.faulted {
 		return Registration{}, ErrRecoveryRequired
 	}
-	if ns == nil || s.state.HostID == "" || !providers.ValidManagedName(provider) ||
+	if s.state.HostID == "" || !providers.ValidManagedName(provider) ||
 		!validLabel(label) || !validIdentity(identity) || !validCredentials(tokens) {
 		return Registration{}, ErrInvalidRegistration
 	}
@@ -207,15 +227,10 @@ func (s *Store) Register(ctx context.Context, ns Namespace, provider, label stri
 	if len(s.state.Accounts) >= config.MaxProviders {
 		return Registration{}, providers.ErrCapacity
 	}
-	if err := ns.ReserveAccountName(provider); err != nil {
-		return Registration{}, err
-	}
 	r := Registration{ID: randomID("acct-"), Provider: provider, Label: label, Identity: identity, Generation: 1, Enabled: tokens.planGranted(), PlanGranted: tokens.planGranted()}
 	defer func() {
-		if s.index(r.ID) < 0 {
-			ns.ReleaseAccountName(provider)
-		} else {
-			ns.CommitAccountName(provider)
+		if s.index(r.ID) >= 0 {
+			reservation.releaseLocked(true)
 		}
 	}()
 	defer s.cleanup(ctx)
@@ -223,9 +238,17 @@ func (s *Store) Register(ctx context.Context, ns Namespace, provider, label stri
 	if err != nil {
 		return Registration{}, err
 	}
+	if ctx.Err() != nil {
+		return Registration{}, ErrCredentialsUnavailable
+	}
 	next := s.state.clone()
 	next.Accounts = append(next.Accounts, accountRecord{Registration: r, Bundle: &ref})
 	next.Pending = removePending(next.Pending, ref.ID)
+	if gate != nil {
+		if err := gate(); err != nil {
+			return Registration{}, err
+		}
+	}
 	if err := s.save(next); err != nil {
 		return Registration{}, err
 	}
@@ -247,6 +270,16 @@ func (s *Store) ReadCredentials(ctx context.Context, id string, generation int64
 // immutable registration identity. An explicit enable transition is owned
 // by the later lifecycle service; renewal never silently enables an account.
 func (s *Store) ReplaceCredentials(ctx context.Context, id string, generation int64, identity VerifiedIdentity, tokens Credentials) (Registration, error) {
+	return s.replaceCredentials(ctx, id, generation, identity, tokens, false, false, nil)
+}
+
+// ReauthorizeCredentials commits a verified returning sign-in. Explicit
+// consent or reauthorization of a signed-out account may enable plan use.
+func (s *Store) ReauthorizeCredentials(ctx context.Context, id string, generation int64, identity VerifiedIdentity, tokens Credentials, enablePlan bool, gate PublicationGate) (Registration, error) {
+	return s.replaceCredentials(ctx, id, generation, identity, tokens, true, enablePlan, gate)
+}
+
+func (s *Store) replaceCredentials(ctx context.Context, id string, generation int64, identity VerifiedIdentity, tokens Credentials, reauthorize, enablePlan bool, gate PublicationGate) (Registration, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	i, err := s.checkedIndex(id, generation)
@@ -261,17 +294,25 @@ func (s *Store) ReplaceCredentials(ctx context.Context, id string, generation in
 	r.Generation++
 	r.Identity = identity
 	r.PlanGranted = tokens.planGranted()
-	r.Enabled = r.Enabled && r.PlanGranted
+	r.Enabled = (r.Enabled || enablePlan || (reauthorize && old.Bundle == nil)) && r.PlanGranted
 	defer s.cleanup(ctx)
 	ref, err := s.stageBundle(ctx, r, tokens)
 	if err != nil {
 		return Registration{}, err
+	}
+	if ctx.Err() != nil {
+		return Registration{}, ErrCredentialsUnavailable
 	}
 	next := s.state.clone()
 	next.Accounts[i] = accountRecord{Registration: r, Bundle: &ref}
 	next.Pending = removePending(next.Pending, ref.ID)
 	if old.Bundle != nil {
 		next.Pending = append(next.Pending, *old.Bundle)
+	}
+	if gate != nil {
+		if err := gate(); err != nil {
+			return Registration{}, err
+		}
 	}
 	if err := s.save(next); err != nil {
 		return Registration{}, err
