@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"sync"
 	"time"
 
@@ -61,6 +62,9 @@ type KeyringStore struct {
 	homeNS string
 	kind   string
 	opMu   sync.Mutex
+	// accountGate admits account operations before spawning a blocking call.
+	// An expired waiter never becomes a delayed write.
+	accountGate chan struct{}
 	// ops is the keyring implementation (injectable for fence tests).
 	ops keyringOps
 }
@@ -86,6 +90,26 @@ func NewConnectorKeyringStore(home string) *KeyringStore {
 	store := NewKeyringStore(home)
 	store.kind = "connector"
 	return store
+}
+
+// NewModelAccountKeyringStore isolates OAuth credential chunks from provider
+// API keys and connectors. Its longer home digest avoids short namespace collisions.
+func NewModelAccountKeyringStore(home string) (*KeyringStore, error) {
+	physical, err := filepath.EvalSymlinks(home)
+	if err != nil {
+		return nil, ErrKeyringUnavailable
+	}
+	physical, err = filepath.Abs(physical)
+	if err != nil {
+		return nil, ErrKeyringUnavailable
+	}
+	home = physical
+	store := NewKeyringStore(home)
+	sum := sha256.Sum256([]byte(home))
+	store.homeNS = hex.EncodeToString(sum[:])
+	store.kind = "model-account"
+	store.accountGate = make(chan struct{}, 1)
+	return store, nil
 }
 
 func (k *KeyringStore) user(name string) string {
@@ -126,11 +150,40 @@ func callWithin[T any](ctx context.Context, deadline time.Duration, op func() (T
 	}
 }
 
+// keyringCall bounds both account-operation admission and execution. Once
+// admitted, the gate is held until the OS operation actually finishes, even
+// if its caller's deadline passes. A waiting cleanup cannot overtake a
+// previously admitted chunk write.
+func keyringCall[T any](ctx context.Context, k *KeyringStore, op func() (T, error)) (T, error) {
+	if k.accountGate == nil {
+		return call(ctx, func() (T, error) {
+			k.opMu.Lock()
+			defer k.opMu.Unlock()
+			return op()
+		})
+	}
+	ctx, cancel := context.WithTimeout(ctx, secretDeadline)
+	defer cancel()
+	select {
+	case k.accountGate <- struct{}{}:
+	case <-ctx.Done():
+		var zero T
+		return zero, ctx.Err()
+	}
+	if err := ctx.Err(); err != nil {
+		<-k.accountGate
+		var zero T
+		return zero, err
+	}
+	return call(ctx, func() (T, error) {
+		defer func() { <-k.accountGate }()
+		return op()
+	})
+}
+
 // Set stores a provider credential value.
 func (k *KeyringStore) Set(ctx context.Context, name, value string) error {
-	_, err := call(ctx, func() (struct{}, error) {
-		k.opMu.Lock()
-		defer k.opMu.Unlock()
+	_, err := keyringCall(ctx, k, func() (struct{}, error) {
 		return struct{}{}, k.ops.set(keyringService, k.user(name), value)
 	})
 	return mapKeyringErr(err)
@@ -138,9 +191,7 @@ func (k *KeyringStore) Set(ctx context.Context, name, value string) error {
 
 // Get retrieves a provider credential value.
 func (k *KeyringStore) Get(ctx context.Context, name string) (string, error) {
-	val, err := call(ctx, func() (string, error) {
-		k.opMu.Lock()
-		defer k.opMu.Unlock()
+	val, err := keyringCall(ctx, k, func() (string, error) {
 		return k.ops.get(keyringService, k.user(name))
 	})
 	if err != nil {
@@ -151,9 +202,7 @@ func (k *KeyringStore) Get(ctx context.Context, name string) (string, error) {
 
 // Delete removes a provider credential value.
 func (k *KeyringStore) Delete(ctx context.Context, name string) error {
-	_, err := call(ctx, func() (struct{}, error) {
-		k.opMu.Lock()
-		defer k.opMu.Unlock()
+	_, err := keyringCall(ctx, k, func() (struct{}, error) {
 		return struct{}{}, k.ops.delete(keyringService, k.user(name))
 	})
 	return mapKeyringErr(err)

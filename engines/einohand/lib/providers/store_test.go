@@ -330,3 +330,35 @@ func waitFor(t *testing.T, what string, cond func() bool) {
 	}
 	t.Fatalf("timed out waiting for: %s", what)
 }
+
+func TestAccountNameReservations(t *testing.T) {
+	s, secrets, paths := newTestStore(t)
+	if err := s.ReserveAccountName("account"); err != nil {
+		t.Fatal(err)
+	}
+	s.CommitAccountName("account")
+	s.ReleaseAccountName("account")
+	if _, err := s.Create(t.Context(), Provider{Name: "account", Type: configProviderType, BaseURL: "http://localhost:1/v1"}, nil); !errors.Is(err, ErrNameExists) {
+		t.Fatal("durable account name reused", err)
+	}
+	if err := s.ReserveAccountName("staged"); err != nil {
+		t.Fatal(err)
+	}
+	s.ReleaseAccountName("staged")
+	mustCreate(t, s, "staged", "http://localhost:1/v1", nil)
+	if len(s.List()) != 1 {
+		t.Fatal("account leaked into generic provider listing")
+	}
+	if err := os.WriteFile(filepath.Join(paths.ProvidersDir, "account.yaml"), []byte("name: account\nbase_url: http://localhost:2/v1\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Reload(); err == nil {
+		t.Fatal("external conflict accepted")
+	}
+	s.Close()
+	cfg := config.Default()
+	if next, err := NewStore(paths, cfg, secrets, "account"); err == nil {
+		next.Close()
+		t.Fatal("boot accepted historical account collision")
+	}
+}

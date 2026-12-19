@@ -27,6 +27,8 @@ type Store struct {
 	dataDir string
 	cfg     config.Config // config.yaml providers (origin config, read-only)
 	secrets SecretStore
+	// Account registrations reserve names without admitting hidden connections.
+	reservedAccounts map[string]bool
 
 	mu      sync.Mutex // serializes mutations and reloads
 	snap    atomic.Pointer[Set]
@@ -75,8 +77,11 @@ type CredentialInput struct {
 // NewStore loads the merged set (config.yaml entries first, then provider
 // files) and starts the directory watcher. The initial load fails hard —
 // a broken startup state must not serve a partial set silently.
-func NewStore(paths config.Paths, cfg config.Config, secrets SecretStore) (*Store, error) {
-	s := &Store{dir: paths.ProvidersDir, dataDir: paths.DataDir, cfg: cfg, secrets: secrets, quit: make(chan struct{})}
+func NewStore(paths config.Paths, cfg config.Config, secrets SecretStore, accountNames ...string) (*Store, error) {
+	s := &Store{dir: paths.ProvidersDir, dataDir: paths.DataDir, cfg: cfg, secrets: secrets, quit: make(chan struct{}), reservedAccounts: make(map[string]bool, len(accountNames))}
+	if err := s.restoreAccountNames(accountNames); err != nil {
+		return nil, err
+	}
 	s.limits.Store(BuiltinLimits())
 	s.catalogDefaults()
 	if err := s.Reload(); err != nil {
@@ -116,9 +121,18 @@ func (s *Store) Reload() error {
 // reloadLocked rebuilds and swaps the snapshot; caller holds s.mu.
 func (s *Store) reloadLocked() error {
 	merged := New(s.cfg.Providers) // config.yaml entries first, origin config
+	if len(merged.names)+len(s.reservedAccounts) > maxProviders {
+		s.setLastErr(ErrCapacity)
+		return ErrCapacity
+	}
 	byName := make(map[string]Provider, len(merged.names))
 	for _, name := range merged.names {
 		p := merged.byName[name]
+		if _, reserved := s.reservedAccounts[name]; reserved {
+			err := fmt.Errorf("%w: %q is reserved for an account registration", ErrNameExists, name)
+			s.setLastErr(err)
+			return err
+		}
 		if err := p.CheckAdmission(); err != nil {
 			s.setLastErr(err)
 			return err
@@ -153,10 +167,13 @@ func (s *Store) addLocked(byName *map[string]Provider, names *[]string, p Provid
 	if err := p.CheckAdmission(); err != nil {
 		return err
 	}
+	if _, reserved := s.reservedAccounts[p.Name]; reserved {
+		return fmt.Errorf("%w: %q is reserved for an account registration", ErrNameExists, p.Name)
+	}
 	if _, dup := (*byName)[p.Name]; dup {
 		return fmt.Errorf("providers: duplicate provider name %q (declared in config.yaml and %s)", p.Name, providerFilePath(s.dir, p.Name))
 	}
-	if len(*names) >= maxProviders {
+	if len(*names)+len(s.reservedAccounts) >= maxProviders {
 		return fmt.Errorf("providers: combined provider sources exceed the %d-entry list bound", maxProviders)
 	}
 	(*byName)[p.Name] = p
@@ -248,10 +265,10 @@ func (s *Store) Create(ctx context.Context, entry Provider, cred *CredentialInpu
 	if !validLocality(entry.Locality) {
 		return Provider{}, errors.New("providers: invalid locality")
 	}
-	if _, occupied := s.snap.Load().byName[entry.Name]; occupied {
+	if s.nameOccupiedLocked(entry.Name) {
 		return Provider{}, fmt.Errorf("%w: %q", ErrNameExists, entry.Name)
 	}
-	if len(s.snap.Load().names) >= maxProviders {
+	if len(s.snap.Load().names)+len(s.reservedAccounts) >= maxProviders {
 		return Provider{}, ErrCapacity
 	}
 	if entry.Catalog != "" && !validCatalogName(entry.Catalog) {
@@ -329,7 +346,7 @@ func (s *Store) Update(ctx context.Context, name string, patch ProviderPatch) (P
 		if !ValidManagedName(*patch.Name) {
 			return Provider{}, fmt.Errorf("providers: name %q is not a managed name (lowercase kebab, 1-64 chars, not a reserved device name)", *patch.Name)
 		}
-		if _, occupied := s.snap.Load().byName[*patch.Name]; occupied {
+		if s.nameOccupiedLocked(*patch.Name) {
 			return Provider{}, fmt.Errorf("%w: %q", ErrNameExists, *patch.Name)
 		}
 		next.Name = *patch.Name
@@ -467,15 +484,6 @@ func (s *Store) mergeAndPublish(delta func(byName *map[string]Provider, names *[
 		return
 	}
 	s.publish(byName, names)
-}
-
-func removeName(names []string, name string) []string {
-	for i, n := range names {
-		if n == name {
-			return append(names[:i], names[i+1:]...)
-		}
-	}
-	return names
 }
 
 // compensate deletes a secret best-effort and logs the orphan otherwise.

@@ -253,3 +253,7 @@ and then noticed at boot.
 Connector operator management can open an existing connector ledger while its worker port is off. The recovery loop reconciles known outcomes and cutoffs while fresh connector admissions remain queued.
 
 Daemon boot obtains an exclusive home lock before bootstrap or orphan reconciliation. The private managed connector supervisor entrypoint handles worker lifetime ownership independently of the ordinary product startup.
+
+- Model accounts: under the exclusive daemon home lock, open the registration
+  manifest and reconcile pending keyring cleanup before initializing providers.
+  Durable account names reserve provider identities even while sign-in is fenced.

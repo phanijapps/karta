@@ -109,3 +109,9 @@ Chat picker eligibility is a read-only presentation fact from endpoint-bound dis
   transport. Listings and ordinary model routing exclude provisional entries.
   Generic configuration and CRUD reject enrollment. No account credentials
   or network access are implemented at this stage.
+
+- ChatGPT registration names are reserved in the same provider namespace,
+  including disconnected registrations. Staged reservations may be released;
+  committed reservations are permanent. Account credentials use a separate
+  keyring namespace derived from the canonical home path and serialize
+  admitted operations until the platform call finishes.

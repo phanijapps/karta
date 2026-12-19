@@ -37,6 +37,7 @@ import (
 	"zbot/daemon/skillhub"
 	"zbot/engine/einohand/lib/compaction"
 	"zbot/engine/einohand/lib/config"
+	"zbot/engine/einohand/lib/modelaccounts"
 	"zbot/engine/einohand/lib/modelrouting"
 	"zbot/engine/einohand/lib/providers"
 	"zbot/engine/einohand/lib/registry"
@@ -108,7 +109,22 @@ func Run(ctx context.Context, prod Config, homeFlag, seedPath string) error {
 	// config/providers/ directory and watches it for external changes.
 	// Close is deferred IMMEDIATELY: every later early-return (vault
 	// bootstrap, engine wiring, listen) must still stop the watcher.
-	provStore, err := providers.NewStore(paths, cfg, providers.NewKeyringStore(home))
+	// Read the registration manifest under the home lock before loading
+	// generic providers, so even disabled accounts reserve their names.
+	accountSecrets, err := providers.NewModelAccountKeyringStore(home)
+	if err != nil {
+		return err
+	}
+	accounts, err := modelaccounts.Open(paths, accountSecrets)
+	if err != nil {
+		return fmt.Errorf("model accounts: %w", err)
+	}
+	recoveryCtx, recoveryCancel := context.WithTimeout(ctx, 5*time.Second)
+	if err := accounts.Recover(recoveryCtx); err != nil {
+		log.Printf("%s: model account credential cleanup remains pending", prod.Name)
+	}
+	recoveryCancel()
+	provStore, err := providers.NewStore(paths, cfg, providers.NewKeyringStore(home), accounts.ReservedProviderNames()...)
 	if err != nil {
 		return fmt.Errorf("providers: %w", err)
 	}

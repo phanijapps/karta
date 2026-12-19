@@ -63,6 +63,11 @@ func (p Paths) ConfigDir(kind string) string {
 	return filepath.Join(p.Home, "config", kind)
 }
 
+// ChatGPTAccountDir locates the lazy, daemon-owned registration manifest.
+func (p Paths) ChatGPTAccountDir() string {
+	return filepath.Join(p.ConfigDir("model-accounts"), "chatgpt")
+}
+
 // AllConfigDirs returns every config subdirectory path in canonical order.
 func (p Paths) AllConfigDirs() []string {
 	dirs := make([]string, 0, len(Subdirs))

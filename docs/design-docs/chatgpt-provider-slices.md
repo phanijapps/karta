@@ -1,6 +1,6 @@
 # Provider cards and ChatGPT sign-in
 
-Status: approved and in progress. Slices 01–03 are implemented on the feature branch. The account contract reports unavailable and rejects lifecycle changes while the runtime is fenced. Slice 04 introduces crash-consistent registration storage. This plan refines the [ChatGPT plan provider proposal](chatgpt-plan-provider-proposal.md).
+Status: approved and in progress. Slices 01–04 are implemented on the feature branch. The account contract reports unavailable and rejects lifecycle changes while the runtime is fenced. Registration storage journals protected credential chunks before writing, reserves historical provider names, and recovers retired chunks under the daemon home lock. Slice 05 introduces the OAuth flow. This plan refines the [ChatGPT plan provider proposal](chatgpt-plan-provider-proposal.md).
 
 ## Visual review
 
